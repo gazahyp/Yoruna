@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Colors for Kaca malam (night glass) -->
+<resources>
+    <color name="kacamalam_primary">#8FB2FF</color>
+    <color name="kacamalam_onPrimary">#0A1A40</color>
+    <color name="kacamalam_primaryContainer">#24407F</color>
+    <color name="kacamalam_onPrimaryContainer">#D9E4FF</color>
+    <color name="kacamalam_secondary">#7FDDF5</color>
+    <color name="kacamalam_onSecondary">#04303A</color>
+    <color name="kacamalam_secondaryContainer">#1D3A6B</color>
+    <color name="kacamalam_onSecondaryContainer">#D2EDFF</color>
+    <color name="kacamalam_tertiary">#B7A6FF</color>
+    <color name="kacamalam_onTertiary">#1E1245</color>
+    <color name="kacamalam_tertiaryContainer">#3A2F73</color>
+    <color name="kacamalam_onTertiaryContainer">#E6DFFF</color>
+    <color name="kacamalam_error">#FF8A93</color>
+    <color name="kacamalam_onError">#3F0A12</color>
+    <color name="kacamalam_errorContainer">#7A2433</color>
+    <color name="kacamalam_onErrorContainer">#FFDADD</color>
+    <color name="kacamalam_background">#0A1230</color>
+    <color name="kacamalam_onBackground">#E8EEFF</color>
+    <color name="kacamalam_surface">#0A1230</color>
+    <color name="kacamalam_onSurface">#E8EEFF</color>
+    <color name="kacamalam_surfaceVariant">#1C2A55</color>
+    <color name="kacamalam_onSurfaceVariant">#B4C2E8</color>
+    <color name="kacamalam_outline">#7C8CBC</color>
+    <color name="kacamalam_outlineVariant">#2B3A69</color>
+    <color name="kacamalam_scrim">#000000</color>
+    <color name="kacamalam_inverseSurface">#E1E8FF</color>
+    <color name="kacamalam_inverseOnSurface">#131D42</color>
+    <color name="kacamalam_inversePrimary">#2F5BD0</color>
+    <color name="kacamalam_surfaceContainerLowest">#070D24</color>
+    <color name="kacamalam_surfaceDim">#0A1230</color>
+    <color name="kacamalam_surfaceContainerLow">#101A3E</color>
+    <color name="kacamalam_surfaceContainer">#14204A</color>
+    <color name="kacamalam_surfaceContainerHigh">#1A2857</color>
+    <color name="kacamalam_surfaceContainerHighest">#223264</color>
+    <color name="kacamalam_surfaceBright">#2A3B72</color>
+</resources>

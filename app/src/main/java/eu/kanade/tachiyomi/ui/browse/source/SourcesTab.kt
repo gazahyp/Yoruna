@@ -1,0 +1,107 @@
+package eu.kanade.tachiyomi.ui.browse.source
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import cafe.adriel.voyager.core.screen.Screen
+import cafe.adriel.voyager.navigator.LocalNavigator
+import cafe.adriel.voyager.navigator.currentOrThrow
+import dev.zacsweers.metrox.viewmodel.metroViewModel
+import eu.kanade.presentation.browse.SourceOptionsDialog
+import eu.kanade.presentation.browse.SourcesScreen
+import eu.kanade.presentation.browse.WebsiteDialog
+import eu.kanade.presentation.components.AppBar
+import eu.kanade.presentation.components.TabContent
+import eu.kanade.tachiyomi.ui.browse.source.browse.BrowseSourceScreen
+import eu.kanade.tachiyomi.ui.browse.source.browse.BrowseSourceViewModel
+import eu.kanade.tachiyomi.ui.browse.source.globalsearch.GlobalSearchScreen
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Add
+import mihon.icons.materialsymbols.rounded.FilterList
+import mihon.icons.materialsymbols.rounded.TravelExplore
+import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.i18n.stringResource
+
+@Composable
+fun Screen.sourcesTab(): TabContent {
+    val navigator = LocalNavigator.currentOrThrow
+    val viewModel = metroViewModel<SourcesViewModel>()
+    val state by viewModel.state.collectAsStateWithLifecycle()
+
+    return TabContent(
+        titleRes = MR.strings.label_sources,
+        actions = listOf(
+            AppBar.Action(
+                title = stringResource(MR.strings.action_add_website),
+                icon = MaterialSymbols.Rounded.Add,
+                onClick = viewModel::showAddWebsiteDialog,
+            ),
+            AppBar.Action(
+                title = stringResource(MR.strings.action_global_search),
+                icon = MaterialSymbols.Rounded.TravelExplore,
+                onClick = { navigator.push(GlobalSearchScreen()) },
+            ),
+            AppBar.Action(
+                title = stringResource(MR.strings.action_filter),
+                icon = MaterialSymbols.Rounded.FilterList,
+                onClick = { navigator.push(SourcesFilterScreen()) },
+            ),
+        ),
+        content = { contentPadding, snackbarHostState ->
+            SourcesScreen(
+                state = state,
+                contentPadding = contentPadding,
+                onClickItem = { source, listing ->
+                    navigator.push(BrowseSourceScreen(source.id, listing.query))
+                },
+                onClickPin = viewModel::togglePin,
+                onLongClickItem = viewModel::showSourceDialog,
+            )
+
+            when (val dialog = state.dialog) {
+                is SourcesViewModel.Dialog.Options -> {
+                    val source = dialog.source
+                    SourceOptionsDialog(
+                        source = source,
+                        onClickPin = {
+                            viewModel.togglePin(source)
+                            viewModel.closeDialog()
+                        },
+                        onClickDisable = {
+                            viewModel.toggleSource(source)
+                            viewModel.closeDialog()
+                        },
+                        onClickEdit = { viewModel.showEditWebsiteDialog(source) },
+                        onClickDelete = { viewModel.removeWebsite(source) },
+                        onDismiss = viewModel::closeDialog,
+                    )
+                }
+                is SourcesViewModel.Dialog.EditWebsite -> {
+                    WebsiteDialog(
+                        website = dialog.website,
+                        onSave = { name, url ->
+                            viewModel.saveWebsite(dialog.website, name, url)?.let {
+                                navigator.push(BrowseSourceScreen(it, BrowseSourceViewModel.Listing.Popular.query))
+                            }
+                        },
+                        onDismiss = viewModel::closeDialog,
+                    )
+                }
+                null -> {}
+            }
+            val internalErrString = stringResource(MR.strings.internal_error)
+            LaunchedEffect(Unit) {
+                viewModel.events.collectLatest { event ->
+                    when (event) {
+                        SourcesViewModel.Event.FailedFetchingSources -> {
+                            launch { snackbarHostState.showSnackbar(internalErrString) }
+                        }
+                    }
+                }
+            }
+        },
+    )
+}

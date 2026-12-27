@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="appwidget_background">#0E1638</color>
+    <color name="appwidget_coverscreen_background">#00000000</color>
+    <color name="appwidget_on_background">#E8ECFF</color>
+    <color name="appwidget_surface_variant">#1E2A5C</color>
+    <color name="appwidget_on_surface_variant">#B9C4EC</color>
+    <color name="appwidget_secondary_container">#2C3B7C</color>
+    <color name="appwidget_on_secondary_container">#DCE4FF</color>
+</resources>

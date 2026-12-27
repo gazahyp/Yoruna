@@ -1,0 +1,578 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+
+    <!--============-->
+    <!-- Base Theme -->
+    <!--============-->
+
+    <!--== Theme Base ==-->
+    <style name="Base.Theme.Tachiyomi" parent="Theme.Material3.DayNight.NoActionBar">
+        <!-- Disallow "Force dark theme" -->
+        <item name="android:forceDarkAllowed" tools:targetApi="Q">false</item>
+
+        <!-- Theme Colors -->
+        <item name="colorPrimary">@color/kacamalam_primary</item>
+        <item name="colorOnPrimary">@color/kacamalam_onPrimary</item>
+        <item name="colorPrimaryContainer">@color/kacamalam_primaryContainer</item>
+        <item name="colorOnPrimaryContainer">@color/kacamalam_onPrimaryContainer</item>
+        <item name="colorPrimaryInverse">@color/kacamalam_inversePrimary</item>
+        <item name="colorSecondary">@color/kacamalam_secondary</item>
+        <item name="colorOnSecondary">@color/kacamalam_onSecondary</item>
+        <item name="colorSecondaryContainer">@color/kacamalam_secondaryContainer</item>
+        <item name="colorOnSecondaryContainer">@color/kacamalam_onSecondaryContainer</item>
+        <item name="colorTertiary">@color/kacamalam_tertiary</item>
+        <item name="colorOnTertiary">@color/kacamalam_onTertiary</item>
+        <item name="colorTertiaryContainer">@color/kacamalam_tertiaryContainer</item>
+        <item name="colorOnTertiaryContainer">@color/kacamalam_onTertiaryContainer</item>
+        <item name="android:colorBackground">@color/kacamalam_background</item>
+        <item name="colorOnBackground">@color/kacamalam_onBackground</item>
+        <item name="colorSurface">@color/kacamalam_surface</item>
+        <item name="colorOnSurface">@color/kacamalam_onSurface</item>
+        <item name="colorSurfaceVariant">@color/kacamalam_surfaceVariant</item>
+        <item name="colorOnSurfaceVariant">@color/kacamalam_onSurfaceVariant</item>
+        <item name="elevationOverlayColor">@color/kacamalam_primary</item>
+        <item name="colorSurfaceInverse">@color/kacamalam_inverseSurface</item>
+        <item name="colorOnSurfaceInverse">@color/kacamalam_inverseOnSurface</item>
+        <item name="colorError">@color/kacamalam_error</item>
+        <item name="colorOnError">@color/kacamalam_onError</item>
+        <item name="colorErrorContainer">@color/kacamalam_errorContainer</item>
+        <item name="colorOnErrorContainer">@color/kacamalam_onErrorContainer</item>
+        <item name="colorOutline">@color/kacamalam_outline</item>
+        <item name="colorOutlineVariant">@color/kacamalam_outlineVariant</item>
+        <item name="colorSurfaceContainer">@color/kacamalam_surfaceContainer</item>
+        <item name="colorSurfaceContainerHigh">@color/kacamalam_surfaceContainerHigh</item>
+        <item name="colorSurfaceContainerHighest">@color/kacamalam_surfaceContainerHighest</item>
+        <item name="colorSurfaceContainerLow">@color/kacamalam_surfaceContainerLow</item>
+        <item name="colorSurfaceContainerLowest">@color/kacamalam_surfaceContainerLowest</item>
+
+        <item name="android:divider">@color/divider_default</item>
+        <item name="android:listDivider">@drawable/line_divider</item>
+        <item name="materialDividerStyle">@style/Widget.Tachiyomi.MaterialDivider</item>
+
+        <!-- Ripples -->
+        <item name="colorControlHighlight">?attr/colorSurfaceVariant</item>
+
+        <!-- Handles RTL Text -->
+        <item name="android:textAlignment">gravity</item>
+        <item name="android:textDirection">locale</item>
+
+        <!-- Themes -->
+        <item name="android:windowLightStatusBar">@bool/lightStatusBar</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@color/amoled_surface</item>
+        <item name="android:navigationBarDividerColor" tools:targetApi="o_mr1">@null</item>
+        <item name="android:enforceNavigationBarContrast" tools:targetApi="Q">false</item>
+        <item name="android:enforceStatusBarContrast" tools:targetApi="Q">false</item>
+        <item name="android:itemTextAppearance">@style/TextAppearance.Widget.Menu</item>
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.Tachiyomi.MaterialAlertDialog</item>
+        <item name="alertDialogTheme">@style/ThemeOverlay.Tachiyomi.MaterialAlertDialog</item>
+        <item name="textAppearanceButton">@style/TextAppearance.Widget.Button</item>
+        <item name="android:buttonStyle">?attr/borderlessButtonStyle</item>
+        <item name="android:backgroundDimAmount">0.32</item>
+        <item name="windowActionModeOverlay">true</item>
+        <item name="actionOverflowButtonStyle">@style/Theme.Tachiyomi.ActionButton.Overflow</item>
+        <item name="preferenceTheme">@style/PreferenceThemeOverlay.Tachiyomi</item>
+        <item name="textInputStyle">@style/Widget.Material3.TextInputLayout.OutlinedBox</item>
+        <item name="appBarLayoutStyle">@style/Widget.Material3.AppBarLayout</item>
+        <item name="toolbarStyle">@style/Widget.Material3.Toolbar.Surface</item>
+        <item name="switchStyle">@style/Widget.Tachiyomi.Switch</item>
+        <item name="materialSwitchStyle">@style/Widget.Material3.CompoundButton.MaterialSwitch</item>
+        <item name="switchPreferenceCompatStyle">@style/Widget.Tachiyomi.Switch</item>
+        <item name="materialCardViewStyle">@style/Widget.Material3.CardView.Elevated</item>
+
+        <!-- Preference text appearance -->
+        <item name="android:textAppearanceListItem">?attr/textAppearanceBodyLarge</item>
+        <item name="android:textAppearanceListItemSecondary">@style/TextAppearance.Tachiyomi.Preference.Secondary</item>
+    </style>
+
+    <!--== Default Theme ==-->
+    <style name="Theme.Tachiyomi" parent="Base.Theme.Tachiyomi" />
+
+    <!--== Yoruna themes ==-->
+    <style name="Theme.Tachiyomi.KacaMalam">
+        <!-- Theme Colors -->
+        <item name="colorPrimary">@color/kacamalam_primary</item>
+        <item name="colorOnPrimary">@color/kacamalam_onPrimary</item>
+        <item name="colorPrimaryContainer">@color/kacamalam_primaryContainer</item>
+        <item name="colorOnPrimaryContainer">@color/kacamalam_onPrimaryContainer</item>
+        <item name="colorPrimaryInverse">@color/kacamalam_inversePrimary</item>
+        <item name="colorSecondary">@color/kacamalam_secondary</item>
+        <item name="colorOnSecondary">@color/kacamalam_onSecondary</item>
+        <item name="colorSecondaryContainer">@color/kacamalam_secondaryContainer</item>
+        <item name="colorOnSecondaryContainer">@color/kacamalam_onSecondaryContainer</item>
+        <item name="colorTertiary">@color/kacamalam_tertiary</item>
+        <item name="colorOnTertiary">@color/kacamalam_onTertiary</item>
+        <item name="colorTertiaryContainer">@color/kacamalam_tertiaryContainer</item>
+        <item name="colorOnTertiaryContainer">@color/kacamalam_onTertiaryContainer</item>
+        <item name="android:colorBackground">@color/kacamalam_background</item>
+        <item name="colorOnBackground">@color/kacamalam_onBackground</item>
+        <item name="colorSurface">@color/kacamalam_surface</item>
+        <item name="colorOnSurface">@color/kacamalam_onSurface</item>
+        <item name="colorSurfaceVariant">@color/kacamalam_surfaceVariant</item>
+        <item name="colorOnSurfaceVariant">@color/kacamalam_onSurfaceVariant</item>
+        <item name="colorSurfaceInverse">@color/kacamalam_inverseSurface</item>
+        <item name="colorOnSurfaceInverse">@color/kacamalam_inverseOnSurface</item>
+        <item name="colorError">@color/kacamalam_error</item>
+        <item name="colorOnError">@color/kacamalam_onError</item>
+        <item name="colorErrorContainer">@color/kacamalam_errorContainer</item>
+        <item name="colorOnErrorContainer">@color/kacamalam_onErrorContainer</item>
+        <item name="colorOutline">@color/kacamalam_outline</item>
+        <item name="colorOutlineVariant">@color/kacamalam_outlineVariant</item>
+        <item name="scrimBackground">@color/kacamalam_scrim</item>
+        <item name="colorSurfaceBright">@color/kacamalam_surfaceBright</item>
+        <item name="colorSurfaceDim">@color/kacamalam_surfaceDim</item>
+        <item name="colorSurfaceContainer">@color/kacamalam_surfaceContainer</item>
+        <item name="colorSurfaceContainerHigh">@color/kacamalam_surfaceContainerHigh</item>
+        <item name="colorSurfaceContainerHighest">@color/kacamalam_surfaceContainerHighest</item>
+        <item name="colorSurfaceContainerLow">@color/kacamalam_surfaceContainerLow</item>
+        <item name="colorSurfaceContainerLowest">@color/kacamalam_surfaceContainerLowest</item>
+    </style>
+
+    <style name="Theme.Tachiyomi.Halloween">
+        <!-- Theme Colors -->
+        <item name="colorPrimary">@color/halloween_primary</item>
+        <item name="colorOnPrimary">@color/halloween_onPrimary</item>
+        <item name="colorPrimaryContainer">@color/halloween_primaryContainer</item>
+        <item name="colorOnPrimaryContainer">@color/halloween_onPrimaryContainer</item>
+        <item name="colorPrimaryInverse">@color/halloween_inversePrimary</item>
+        <item name="colorSecondary">@color/halloween_secondary</item>
+        <item name="colorOnSecondary">@color/halloween_onSecondary</item>
+        <item name="colorSecondaryContainer">@color/halloween_secondaryContainer</item>
+        <item name="colorOnSecondaryContainer">@color/halloween_onSecondaryContainer</item>
+        <item name="colorTertiary">@color/halloween_tertiary</item>
+        <item name="colorOnTertiary">@color/halloween_onTertiary</item>
+        <item name="colorTertiaryContainer">@color/halloween_tertiaryContainer</item>
+        <item name="colorOnTertiaryContainer">@color/halloween_onTertiaryContainer</item>
+        <item name="android:colorBackground">@color/halloween_background</item>
+        <item name="colorOnBackground">@color/halloween_onBackground</item>
+        <item name="colorSurface">@color/halloween_surface</item>
+        <item name="colorOnSurface">@color/halloween_onSurface</item>
+        <item name="colorSurfaceVariant">@color/halloween_surfaceVariant</item>
+        <item name="colorOnSurfaceVariant">@color/halloween_onSurfaceVariant</item>
+        <item name="colorSurfaceInverse">@color/halloween_inverseSurface</item>
+        <item name="colorOnSurfaceInverse">@color/halloween_inverseOnSurface</item>
+        <item name="colorError">@color/halloween_error</item>
+        <item name="colorOnError">@color/halloween_onError</item>
+        <item name="colorErrorContainer">@color/halloween_errorContainer</item>
+        <item name="colorOnErrorContainer">@color/halloween_onErrorContainer</item>
+        <item name="colorOutline">@color/halloween_outline</item>
+        <item name="colorOutlineVariant">@color/halloween_outlineVariant</item>
+        <item name="scrimBackground">@color/halloween_scrim</item>
+        <item name="colorSurfaceBright">@color/halloween_surfaceBright</item>
+        <item name="colorSurfaceDim">@color/halloween_surfaceDim</item>
+        <item name="colorSurfaceContainer">@color/halloween_surfaceContainer</item>
+        <item name="colorSurfaceContainerHigh">@color/halloween_surfaceContainerHigh</item>
+        <item name="colorSurfaceContainerHighest">@color/halloween_surfaceContainerHighest</item>
+        <item name="colorSurfaceContainerLow">@color/halloween_surfaceContainerLow</item>
+        <item name="colorSurfaceContainerLowest">@color/halloween_surfaceContainerLowest</item>
+    </style>
+
+    <style name="Theme.Tachiyomi.Snow">
+        <!-- Theme Colors -->
+        <item name="colorPrimary">@color/snow_primary</item>
+        <item name="colorOnPrimary">@color/snow_onPrimary</item>
+        <item name="colorPrimaryContainer">@color/snow_primaryContainer</item>
+        <item name="colorOnPrimaryContainer">@color/snow_onPrimaryContainer</item>
+        <item name="colorPrimaryInverse">@color/snow_inversePrimary</item>
+        <item name="colorSecondary">@color/snow_secondary</item>
+        <item name="colorOnSecondary">@color/snow_onSecondary</item>
+        <item name="colorSecondaryContainer">@color/snow_secondaryContainer</item>
+        <item name="colorOnSecondaryContainer">@color/snow_onSecondaryContainer</item>
+        <item name="colorTertiary">@color/snow_tertiary</item>
+        <item name="colorOnTertiary">@color/snow_onTertiary</item>
+        <item name="colorTertiaryContainer">@color/snow_tertiaryContainer</item>
+        <item name="colorOnTertiaryContainer">@color/snow_onTertiaryContainer</item>
+        <item name="android:colorBackground">@color/snow_background</item>
+        <item name="colorOnBackground">@color/snow_onBackground</item>
+        <item name="colorSurface">@color/snow_surface</item>
+        <item name="colorOnSurface">@color/snow_onSurface</item>
+        <item name="colorSurfaceVariant">@color/snow_surfaceVariant</item>
+        <item name="colorOnSurfaceVariant">@color/snow_onSurfaceVariant</item>
+        <item name="colorSurfaceInverse">@color/snow_inverseSurface</item>
+        <item name="colorOnSurfaceInverse">@color/snow_inverseOnSurface</item>
+        <item name="colorError">@color/snow_error</item>
+        <item name="colorOnError">@color/snow_onError</item>
+        <item name="colorErrorContainer">@color/snow_errorContainer</item>
+        <item name="colorOnErrorContainer">@color/snow_onErrorContainer</item>
+        <item name="colorOutline">@color/snow_outline</item>
+        <item name="colorOutlineVariant">@color/snow_outlineVariant</item>
+        <item name="scrimBackground">@color/snow_scrim</item>
+        <item name="colorSurfaceBright">@color/snow_surfaceBright</item>
+        <item name="colorSurfaceDim">@color/snow_surfaceDim</item>
+        <item name="colorSurfaceContainer">@color/snow_surfaceContainer</item>
+        <item name="colorSurfaceContainerHigh">@color/snow_surfaceContainerHigh</item>
+        <item name="colorSurfaceContainerHighest">@color/snow_surfaceContainerHighest</item>
+        <item name="colorSurfaceContainerLow">@color/snow_surfaceContainerLow</item>
+        <item name="colorSurfaceContainerLowest">@color/snow_surfaceContainerLowest</item>
+    </style>
+
+    <style name="Theme.Tachiyomi.Ocean">
+        <!-- Theme Colors -->
+        <item name="colorPrimary">@color/ocean_primary</item>
+        <item name="colorOnPrimary">@color/ocean_onPrimary</item>
+        <item name="colorPrimaryContainer">@color/ocean_primaryContainer</item>
+        <item name="colorOnPrimaryContainer">@color/ocean_onPrimaryContainer</item>
+        <item name="colorPrimaryInverse">@color/ocean_inversePrimary</item>
+        <item name="colorSecondary">@color/ocean_secondary</item>
+        <item name="colorOnSecondary">@color/ocean_onSecondary</item>
+        <item name="colorSecondaryContainer">@color/ocean_secondaryContainer</item>
+        <item name="colorOnSecondaryContainer">@color/ocean_onSecondaryContainer</item>
+        <item name="colorTertiary">@color/ocean_tertiary</item>
+        <item name="colorOnTertiary">@color/ocean_onTertiary</item>
+        <item name="colorTertiaryContainer">@color/ocean_tertiaryContainer</item>
+        <item name="colorOnTertiaryContainer">@color/ocean_onTertiaryContainer</item>
+        <item name="android:colorBackground">@color/ocean_background</item>
+        <item name="colorOnBackground">@color/ocean_onBackground</item>
+        <item name="colorSurface">@color/ocean_surface</item>
+        <item name="colorOnSurface">@color/ocean_onSurface</item>
+        <item name="colorSurfaceVariant">@color/ocean_surfaceVariant</item>
+        <item name="colorOnSurfaceVariant">@color/ocean_onSurfaceVariant</item>
+        <item name="colorSurfaceInverse">@color/ocean_inverseSurface</item>
+        <item name="colorOnSurfaceInverse">@color/ocean_inverseOnSurface</item>
+        <item name="colorError">@color/ocean_error</item>
+        <item name="colorOnError">@color/ocean_onError</item>
+        <item name="colorErrorContainer">@color/ocean_errorContainer</item>
+        <item name="colorOnErrorContainer">@color/ocean_onErrorContainer</item>
+        <item name="colorOutline">@color/ocean_outline</item>
+        <item name="colorOutlineVariant">@color/ocean_outlineVariant</item>
+        <item name="scrimBackground">@color/ocean_scrim</item>
+        <item name="colorSurfaceBright">@color/ocean_surfaceBright</item>
+        <item name="colorSurfaceDim">@color/ocean_surfaceDim</item>
+        <item name="colorSurfaceContainer">@color/ocean_surfaceContainer</item>
+        <item name="colorSurfaceContainerHigh">@color/ocean_surfaceContainerHigh</item>
+        <item name="colorSurfaceContainerHighest">@color/ocean_surfaceContainerHighest</item>
+        <item name="colorSurfaceContainerLow">@color/ocean_surfaceContainerLow</item>
+        <item name="colorSurfaceContainerLowest">@color/ocean_surfaceContainerLowest</item>
+    </style>
+
+    <style name="Theme.Tachiyomi.Sakura">
+        <!-- Theme Colors -->
+        <item name="colorPrimary">@color/sakura_primary</item>
+        <item name="colorOnPrimary">@color/sakura_onPrimary</item>
+        <item name="colorPrimaryContainer">@color/sakura_primaryContainer</item>
+        <item name="colorOnPrimaryContainer">@color/sakura_onPrimaryContainer</item>
+        <item name="colorPrimaryInverse">@color/sakura_inversePrimary</item>
+        <item name="colorSecondary">@color/sakura_secondary</item>
+        <item name="colorOnSecondary">@color/sakura_onSecondary</item>
+        <item name="colorSecondaryContainer">@color/sakura_secondaryContainer</item>
+        <item name="colorOnSecondaryContainer">@color/sakura_onSecondaryContainer</item>
+        <item name="colorTertiary">@color/sakura_tertiary</item>
+        <item name="colorOnTertiary">@color/sakura_onTertiary</item>
+        <item name="colorTertiaryContainer">@color/sakura_tertiaryContainer</item>
+        <item name="colorOnTertiaryContainer">@color/sakura_onTertiaryContainer</item>
+        <item name="android:colorBackground">@color/sakura_background</item>
+        <item name="colorOnBackground">@color/sakura_onBackground</item>
+        <item name="colorSurface">@color/sakura_surface</item>
+        <item name="colorOnSurface">@color/sakura_onSurface</item>
+        <item name="colorSurfaceVariant">@color/sakura_surfaceVariant</item>
+        <item name="colorOnSurfaceVariant">@color/sakura_onSurfaceVariant</item>
+        <item name="colorSurfaceInverse">@color/sakura_inverseSurface</item>
+        <item name="colorOnSurfaceInverse">@color/sakura_inverseOnSurface</item>
+        <item name="colorError">@color/sakura_error</item>
+        <item name="colorOnError">@color/sakura_onError</item>
+        <item name="colorErrorContainer">@color/sakura_errorContainer</item>
+        <item name="colorOnErrorContainer">@color/sakura_onErrorContainer</item>
+        <item name="colorOutline">@color/sakura_outline</item>
+        <item name="colorOutlineVariant">@color/sakura_outlineVariant</item>
+        <item name="scrimBackground">@color/sakura_scrim</item>
+        <item name="colorSurfaceBright">@color/sakura_surfaceBright</item>
+        <item name="colorSurfaceDim">@color/sakura_surfaceDim</item>
+        <item name="colorSurfaceContainer">@color/sakura_surfaceContainer</item>
+        <item name="colorSurfaceContainerHigh">@color/sakura_surfaceContainerHigh</item>
+        <item name="colorSurfaceContainerHighest">@color/sakura_surfaceContainerHighest</item>
+        <item name="colorSurfaceContainerLow">@color/sakura_surfaceContainerLow</item>
+        <item name="colorSurfaceContainerLowest">@color/sakura_surfaceContainerLowest</item>
+    </style>
+
+    <style name="Theme.Tachiyomi.Aurora">
+        <!-- Theme Colors -->
+        <item name="colorPrimary">@color/aurora_primary</item>
+        <item name="colorOnPrimary">@color/aurora_onPrimary</item>
+        <item name="colorPrimaryContainer">@color/aurora_primaryContainer</item>
+        <item name="colorOnPrimaryContainer">@color/aurora_onPrimaryContainer</item>
+        <item name="colorPrimaryInverse">@color/aurora_inversePrimary</item>
+        <item name="colorSecondary">@color/aurora_secondary</item>
+        <item name="colorOnSecondary">@color/aurora_onSecondary</item>
+        <item name="colorSecondaryContainer">@color/aurora_secondaryContainer</item>
+        <item name="colorOnSecondaryContainer">@color/aurora_onSecondaryContainer</item>
+        <item name="colorTertiary">@color/aurora_tertiary</item>
+        <item name="colorOnTertiary">@color/aurora_onTertiary</item>
+        <item name="colorTertiaryContainer">@color/aurora_tertiaryContainer</item>
+        <item name="colorOnTertiaryContainer">@color/aurora_onTertiaryContainer</item>
+        <item name="android:colorBackground">@color/aurora_background</item>
+        <item name="colorOnBackground">@color/aurora_onBackground</item>
+        <item name="colorSurface">@color/aurora_surface</item>
+        <item name="colorOnSurface">@color/aurora_onSurface</item>
+        <item name="colorSurfaceVariant">@color/aurora_surfaceVariant</item>
+        <item name="colorOnSurfaceVariant">@color/aurora_onSurfaceVariant</item>
+        <item name="colorSurfaceInverse">@color/aurora_inverseSurface</item>
+        <item name="colorOnSurfaceInverse">@color/aurora_inverseOnSurface</item>
+        <item name="colorError">@color/aurora_error</item>
+        <item name="colorOnError">@color/aurora_onError</item>
+        <item name="colorErrorContainer">@color/aurora_errorContainer</item>
+        <item name="colorOnErrorContainer">@color/aurora_onErrorContainer</item>
+        <item name="colorOutline">@color/aurora_outline</item>
+        <item name="colorOutlineVariant">@color/aurora_outlineVariant</item>
+        <item name="scrimBackground">@color/aurora_scrim</item>
+        <item name="colorSurfaceBright">@color/aurora_surfaceBright</item>
+        <item name="colorSurfaceDim">@color/aurora_surfaceDim</item>
+        <item name="colorSurfaceContainer">@color/aurora_surfaceContainer</item>
+        <item name="colorSurfaceContainerHigh">@color/aurora_surfaceContainerHigh</item>
+        <item name="colorSurfaceContainerHighest">@color/aurora_surfaceContainerHighest</item>
+        <item name="colorSurfaceContainerLow">@color/aurora_surfaceContainerLow</item>
+        <item name="colorSurfaceContainerLowest">@color/aurora_surfaceContainerLowest</item>
+    </style>
+
+    <style name="Theme.Tachiyomi.Sunset">
+        <!-- Theme Colors -->
+        <item name="colorPrimary">@color/sunset_primary</item>
+        <item name="colorOnPrimary">@color/sunset_onPrimary</item>
+        <item name="colorPrimaryContainer">@color/sunset_primaryContainer</item>
+        <item name="colorOnPrimaryContainer">@color/sunset_onPrimaryContainer</item>
+        <item name="colorPrimaryInverse">@color/sunset_inversePrimary</item>
+        <item name="colorSecondary">@color/sunset_secondary</item>
+        <item name="colorOnSecondary">@color/sunset_onSecondary</item>
+        <item name="colorSecondaryContainer">@color/sunset_secondaryContainer</item>
+        <item name="colorOnSecondaryContainer">@color/sunset_onSecondaryContainer</item>
+        <item name="colorTertiary">@color/sunset_tertiary</item>
+        <item name="colorOnTertiary">@color/sunset_onTertiary</item>
+        <item name="colorTertiaryContainer">@color/sunset_tertiaryContainer</item>
+        <item name="colorOnTertiaryContainer">@color/sunset_onTertiaryContainer</item>
+        <item name="android:colorBackground">@color/sunset_background</item>
+        <item name="colorOnBackground">@color/sunset_onBackground</item>
+        <item name="colorSurface">@color/sunset_surface</item>
+        <item name="colorOnSurface">@color/sunset_onSurface</item>
+        <item name="colorSurfaceVariant">@color/sunset_surfaceVariant</item>
+        <item name="colorOnSurfaceVariant">@color/sunset_onSurfaceVariant</item>
+        <item name="colorSurfaceInverse">@color/sunset_inverseSurface</item>
+        <item name="colorOnSurfaceInverse">@color/sunset_inverseOnSurface</item>
+        <item name="colorError">@color/sunset_error</item>
+        <item name="colorOnError">@color/sunset_onError</item>
+        <item name="colorErrorContainer">@color/sunset_errorContainer</item>
+        <item name="colorOnErrorContainer">@color/sunset_onErrorContainer</item>
+        <item name="colorOutline">@color/sunset_outline</item>
+        <item name="colorOutlineVariant">@color/sunset_outlineVariant</item>
+        <item name="scrimBackground">@color/sunset_scrim</item>
+        <item name="colorSurfaceBright">@color/sunset_surfaceBright</item>
+        <item name="colorSurfaceDim">@color/sunset_surfaceDim</item>
+        <item name="colorSurfaceContainer">@color/sunset_surfaceContainer</item>
+        <item name="colorSurfaceContainerHigh">@color/sunset_surfaceContainerHigh</item>
+        <item name="colorSurfaceContainerHighest">@color/sunset_surfaceContainerHighest</item>
+        <item name="colorSurfaceContainerLow">@color/sunset_surfaceContainerLow</item>
+        <item name="colorSurfaceContainerLowest">@color/sunset_surfaceContainerLowest</item>
+    </style>
+
+    <style name="Theme.Tachiyomi.Galaxy">
+        <!-- Theme Colors -->
+        <item name="colorPrimary">@color/galaxy_primary</item>
+        <item name="colorOnPrimary">@color/galaxy_onPrimary</item>
+        <item name="colorPrimaryContainer">@color/galaxy_primaryContainer</item>
+        <item name="colorOnPrimaryContainer">@color/galaxy_onPrimaryContainer</item>
+        <item name="colorPrimaryInverse">@color/galaxy_inversePrimary</item>
+        <item name="colorSecondary">@color/galaxy_secondary</item>
+        <item name="colorOnSecondary">@color/galaxy_onSecondary</item>
+        <item name="colorSecondaryContainer">@color/galaxy_secondaryContainer</item>
+        <item name="colorOnSecondaryContainer">@color/galaxy_onSecondaryContainer</item>
+        <item name="colorTertiary">@color/galaxy_tertiary</item>
+        <item name="colorOnTertiary">@color/galaxy_onTertiary</item>
+        <item name="colorTertiaryContainer">@color/galaxy_tertiaryContainer</item>
+        <item name="colorOnTertiaryContainer">@color/galaxy_onTertiaryContainer</item>
+        <item name="android:colorBackground">@color/galaxy_background</item>
+        <item name="colorOnBackground">@color/galaxy_onBackground</item>
+        <item name="colorSurface">@color/galaxy_surface</item>
+        <item name="colorOnSurface">@color/galaxy_onSurface</item>
+        <item name="colorSurfaceVariant">@color/galaxy_surfaceVariant</item>
+        <item name="colorOnSurfaceVariant">@color/galaxy_onSurfaceVariant</item>
+        <item name="colorSurfaceInverse">@color/galaxy_inverseSurface</item>
+        <item name="colorOnSurfaceInverse">@color/galaxy_inverseOnSurface</item>
+        <item name="colorError">@color/galaxy_error</item>
+        <item name="colorOnError">@color/galaxy_onError</item>
+        <item name="colorErrorContainer">@color/galaxy_errorContainer</item>
+        <item name="colorOnErrorContainer">@color/galaxy_onErrorContainer</item>
+        <item name="colorOutline">@color/galaxy_outline</item>
+        <item name="colorOutlineVariant">@color/galaxy_outlineVariant</item>
+        <item name="scrimBackground">@color/galaxy_scrim</item>
+        <item name="colorSurfaceBright">@color/galaxy_surfaceBright</item>
+        <item name="colorSurfaceDim">@color/galaxy_surfaceDim</item>
+        <item name="colorSurfaceContainer">@color/galaxy_surfaceContainer</item>
+        <item name="colorSurfaceContainerHigh">@color/galaxy_surfaceContainerHigh</item>
+        <item name="colorSurfaceContainerHighest">@color/galaxy_surfaceContainerHighest</item>
+        <item name="colorSurfaceContainerLow">@color/galaxy_surfaceContainerLow</item>
+        <item name="colorSurfaceContainerLowest">@color/galaxy_surfaceContainerLowest</item>
+    </style>
+
+    <style name="Theme.Tachiyomi.Forest">
+        <!-- Theme Colors -->
+        <item name="colorPrimary">@color/forest_primary</item>
+        <item name="colorOnPrimary">@color/forest_onPrimary</item>
+        <item name="colorPrimaryContainer">@color/forest_primaryContainer</item>
+        <item name="colorOnPrimaryContainer">@color/forest_onPrimaryContainer</item>
+        <item name="colorPrimaryInverse">@color/forest_inversePrimary</item>
+        <item name="colorSecondary">@color/forest_secondary</item>
+        <item name="colorOnSecondary">@color/forest_onSecondary</item>
+        <item name="colorSecondaryContainer">@color/forest_secondaryContainer</item>
+        <item name="colorOnSecondaryContainer">@color/forest_onSecondaryContainer</item>
+        <item name="colorTertiary">@color/forest_tertiary</item>
+        <item name="colorOnTertiary">@color/forest_onTertiary</item>
+        <item name="colorTertiaryContainer">@color/forest_tertiaryContainer</item>
+        <item name="colorOnTertiaryContainer">@color/forest_onTertiaryContainer</item>
+        <item name="android:colorBackground">@color/forest_background</item>
+        <item name="colorOnBackground">@color/forest_onBackground</item>
+        <item name="colorSurface">@color/forest_surface</item>
+        <item name="colorOnSurface">@color/forest_onSurface</item>
+        <item name="colorSurfaceVariant">@color/forest_surfaceVariant</item>
+        <item name="colorOnSurfaceVariant">@color/forest_onSurfaceVariant</item>
+        <item name="colorSurfaceInverse">@color/forest_inverseSurface</item>
+        <item name="colorOnSurfaceInverse">@color/forest_inverseOnSurface</item>
+        <item name="colorError">@color/forest_error</item>
+        <item name="colorOnError">@color/forest_onError</item>
+        <item name="colorErrorContainer">@color/forest_errorContainer</item>
+        <item name="colorOnErrorContainer">@color/forest_onErrorContainer</item>
+        <item name="colorOutline">@color/forest_outline</item>
+        <item name="colorOutlineVariant">@color/forest_outlineVariant</item>
+        <item name="scrimBackground">@color/forest_scrim</item>
+        <item name="colorSurfaceBright">@color/forest_surfaceBright</item>
+        <item name="colorSurfaceDim">@color/forest_surfaceDim</item>
+        <item name="colorSurfaceContainer">@color/forest_surfaceContainer</item>
+        <item name="colorSurfaceContainerHigh">@color/forest_surfaceContainerHigh</item>
+        <item name="colorSurfaceContainerHighest">@color/forest_surfaceContainerHighest</item>
+        <item name="colorSurfaceContainerLow">@color/forest_surfaceContainerLow</item>
+        <item name="colorSurfaceContainerLowest">@color/forest_surfaceContainerLowest</item>
+    </style>
+
+    <style name="Theme.Tachiyomi.Christmas">
+        <!-- Theme Colors -->
+        <item name="colorPrimary">@color/christmas_primary</item>
+        <item name="colorOnPrimary">@color/christmas_onPrimary</item>
+        <item name="colorPrimaryContainer">@color/christmas_primaryContainer</item>
+        <item name="colorOnPrimaryContainer">@color/christmas_onPrimaryContainer</item>
+        <item name="colorPrimaryInverse">@color/christmas_inversePrimary</item>
+        <item name="colorSecondary">@color/christmas_secondary</item>
+        <item name="colorOnSecondary">@color/christmas_onSecondary</item>
+        <item name="colorSecondaryContainer">@color/christmas_secondaryContainer</item>
+        <item name="colorOnSecondaryContainer">@color/christmas_onSecondaryContainer</item>
+        <item name="colorTertiary">@color/christmas_tertiary</item>
+        <item name="colorOnTertiary">@color/christmas_onTertiary</item>
+        <item name="colorTertiaryContainer">@color/christmas_tertiaryContainer</item>
+        <item name="colorOnTertiaryContainer">@color/christmas_onTertiaryContainer</item>
+        <item name="android:colorBackground">@color/christmas_background</item>
+        <item name="colorOnBackground">@color/christmas_onBackground</item>
+        <item name="colorSurface">@color/christmas_surface</item>
+        <item name="colorOnSurface">@color/christmas_onSurface</item>
+        <item name="colorSurfaceVariant">@color/christmas_surfaceVariant</item>
+        <item name="colorOnSurfaceVariant">@color/christmas_onSurfaceVariant</item>
+        <item name="colorSurfaceInverse">@color/christmas_inverseSurface</item>
+        <item name="colorOnSurfaceInverse">@color/christmas_inverseOnSurface</item>
+        <item name="colorError">@color/christmas_error</item>
+        <item name="colorOnError">@color/christmas_onError</item>
+        <item name="colorErrorContainer">@color/christmas_errorContainer</item>
+        <item name="colorOnErrorContainer">@color/christmas_onErrorContainer</item>
+        <item name="colorOutline">@color/christmas_outline</item>
+        <item name="colorOutlineVariant">@color/christmas_outlineVariant</item>
+        <item name="scrimBackground">@color/christmas_scrim</item>
+        <item name="colorSurfaceBright">@color/christmas_surfaceBright</item>
+        <item name="colorSurfaceDim">@color/christmas_surfaceDim</item>
+        <item name="colorSurfaceContainer">@color/christmas_surfaceContainer</item>
+        <item name="colorSurfaceContainerHigh">@color/christmas_surfaceContainerHigh</item>
+        <item name="colorSurfaceContainerHighest">@color/christmas_surfaceContainerHighest</item>
+        <item name="colorSurfaceContainerLow">@color/christmas_surfaceContainerLow</item>
+        <item name="colorSurfaceContainerLowest">@color/christmas_surfaceContainerLowest</item>
+    </style>
+
+    <style name="Theme.Tachiyomi.Lava">
+        <!-- Theme Colors -->
+        <item name="colorPrimary">@color/lava_primary</item>
+        <item name="colorOnPrimary">@color/lava_onPrimary</item>
+        <item name="colorPrimaryContainer">@color/lava_primaryContainer</item>
+        <item name="colorOnPrimaryContainer">@color/lava_onPrimaryContainer</item>
+        <item name="colorPrimaryInverse">@color/lava_inversePrimary</item>
+        <item name="colorSecondary">@color/lava_secondary</item>
+        <item name="colorOnSecondary">@color/lava_onSecondary</item>
+        <item name="colorSecondaryContainer">@color/lava_secondaryContainer</item>
+        <item name="colorOnSecondaryContainer">@color/lava_onSecondaryContainer</item>
+        <item name="colorTertiary">@color/lava_tertiary</item>
+        <item name="colorOnTertiary">@color/lava_onTertiary</item>
+        <item name="colorTertiaryContainer">@color/lava_tertiaryContainer</item>
+        <item name="colorOnTertiaryContainer">@color/lava_onTertiaryContainer</item>
+        <item name="android:colorBackground">@color/lava_background</item>
+        <item name="colorOnBackground">@color/lava_onBackground</item>
+        <item name="colorSurface">@color/lava_surface</item>
+        <item name="colorOnSurface">@color/lava_onSurface</item>
+        <item name="colorSurfaceVariant">@color/lava_surfaceVariant</item>
+        <item name="colorOnSurfaceVariant">@color/lava_onSurfaceVariant</item>
+        <item name="colorSurfaceInverse">@color/lava_inverseSurface</item>
+        <item name="colorOnSurfaceInverse">@color/lava_inverseOnSurface</item>
+        <item name="colorError">@color/lava_error</item>
+        <item name="colorOnError">@color/lava_onError</item>
+        <item name="colorErrorContainer">@color/lava_errorContainer</item>
+        <item name="colorOnErrorContainer">@color/lava_onErrorContainer</item>
+        <item name="colorOutline">@color/lava_outline</item>
+        <item name="colorOutlineVariant">@color/lava_outlineVariant</item>
+        <item name="scrimBackground">@color/lava_scrim</item>
+        <item name="colorSurfaceBright">@color/lava_surfaceBright</item>
+        <item name="colorSurfaceDim">@color/lava_surfaceDim</item>
+        <item name="colorSurfaceContainer">@color/lava_surfaceContainer</item>
+        <item name="colorSurfaceContainerHigh">@color/lava_surfaceContainerHigh</item>
+        <item name="colorSurfaceContainerHighest">@color/lava_surfaceContainerHighest</item>
+        <item name="colorSurfaceContainerLow">@color/lava_surfaceContainerLow</item>
+        <item name="colorSurfaceContainerLowest">@color/lava_surfaceContainerLowest</item>
+    </style>
+
+    <style name="Theme.Tachiyomi.Coffee">
+        <!-- Theme Colors -->
+        <item name="colorPrimary">@color/coffee_primary</item>
+        <item name="colorOnPrimary">@color/coffee_onPrimary</item>
+        <item name="colorPrimaryContainer">@color/coffee_primaryContainer</item>
+        <item name="colorOnPrimaryContainer">@color/coffee_onPrimaryContainer</item>
+        <item name="colorPrimaryInverse">@color/coffee_inversePrimary</item>
+        <item name="colorSecondary">@color/coffee_secondary</item>
+        <item name="colorOnSecondary">@color/coffee_onSecondary</item>
+        <item name="colorSecondaryContainer">@color/coffee_secondaryContainer</item>
+        <item name="colorOnSecondaryContainer">@color/coffee_onSecondaryContainer</item>
+        <item name="colorTertiary">@color/coffee_tertiary</item>
+        <item name="colorOnTertiary">@color/coffee_onTertiary</item>
+        <item name="colorTertiaryContainer">@color/coffee_tertiaryContainer</item>
+        <item name="colorOnTertiaryContainer">@color/coffee_onTertiaryContainer</item>
+        <item name="android:colorBackground">@color/coffee_background</item>
+        <item name="colorOnBackground">@color/coffee_onBackground</item>
+        <item name="colorSurface">@color/coffee_surface</item>
+        <item name="colorOnSurface">@color/coffee_onSurface</item>
+        <item name="colorSurfaceVariant">@color/coffee_surfaceVariant</item>
+        <item name="colorOnSurfaceVariant">@color/coffee_onSurfaceVariant</item>
+        <item name="colorSurfaceInverse">@color/coffee_inverseSurface</item>
+        <item name="colorOnSurfaceInverse">@color/coffee_inverseOnSurface</item>
+        <item name="colorError">@color/coffee_error</item>
+        <item name="colorOnError">@color/coffee_onError</item>
+        <item name="colorErrorContainer">@color/coffee_errorContainer</item>
+        <item name="colorOnErrorContainer">@color/coffee_onErrorContainer</item>
+        <item name="colorOutline">@color/coffee_outline</item>
+        <item name="colorOutlineVariant">@color/coffee_outlineVariant</item>
+        <item name="scrimBackground">@color/coffee_scrim</item>
+        <item name="colorSurfaceBright">@color/coffee_surfaceBright</item>
+        <item name="colorSurfaceDim">@color/coffee_surfaceDim</item>
+        <item name="colorSurfaceContainer">@color/coffee_surfaceContainer</item>
+        <item name="colorSurfaceContainerHigh">@color/coffee_surfaceContainerHigh</item>
+        <item name="colorSurfaceContainerHighest">@color/coffee_surfaceContainerHighest</item>
+        <item name="colorSurfaceContainerLow">@color/coffee_surfaceContainerLow</item>
+        <item name="colorSurfaceContainerLowest">@color/coffee_surfaceContainerLowest</item>
+    </style>
+
+    <!--== AMOLED Mode Overlay ==-->
+    <style name="ThemeOverlay.Tachiyomi.Amoled" parent="" />
+
+    <!--===============-->
+    <!-- Launch Screen -->
+    <!--===============-->
+
+    <!--== Splash Theme ==-->
+    <style name="Theme.Tachiyomi.SplashScreen" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_mihon_splash</item>
+        <item name="windowSplashScreenBackground">@color/splash</item>
+        <item name="postSplashScreenTheme">@style/Theme.Tachiyomi</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="o_mr1">false</item>
+    </style>
+
+</resources>

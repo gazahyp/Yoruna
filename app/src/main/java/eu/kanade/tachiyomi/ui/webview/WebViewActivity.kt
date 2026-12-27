@@ -10,6 +10,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.core.net.toUri
 import dev.zacsweers.metro.Inject
+import eu.kanade.presentation.music.addMusicOverlay
 import eu.kanade.presentation.webview.WebViewScreenContent
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.network.NetworkHelper
@@ -26,6 +27,7 @@ import kotlinx.coroutines.withContext
 import logcat.LogPriority
 import mihon.app.di.appGraph
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.source.service.SourceManager
 import tachiyomi.i18n.MR
@@ -71,6 +73,8 @@ class WebViewActivity : BaseActivity() {
             val headers by produceState<Map<String, String>?>(initialValue = null) {
                 val source = sourceManager.get(intent.extras!!.getLong(SOURCE_KEY)) as? HttpSource
                 value = withContext(Dispatchers.IO) {
+                    // The first page must already use the chosen DNS
+                    network.webViewDns.apply()
                     try {
                         source?.headers?.toWebViewHeaders().orEmpty()
                     } catch (e: Exception) {
@@ -95,8 +99,11 @@ class WebViewActivity : BaseActivity() {
                 onShare = this::shareWebpage,
                 onOpenInBrowser = this::openInBrowser,
                 onClearCookies = this::clearCookies,
+                canSwitchDns = network.webViewDns::canSwitch,
+                onSwitchDns = this::switchDns,
             )
         }
+        addMusicOverlay(onlyWithTrack = true)
     }
 
     override fun onProvideAssistContent(outContent: AssistContent) {
@@ -133,6 +140,16 @@ class WebViewActivity : BaseActivity() {
     private fun clearCookies(url: String) {
         val cleared = network.cookieJar.remove(url.toHttpUrl())
         logcat { "Cleared $cleared cookies for: $url" }
+    }
+
+    private suspend fun switchDns(): Boolean {
+        val dns = network.webViewDns.switchToFastest()
+        if (dns != null) {
+            toast(stringResource(MR.strings.web_dns_switched, dns.label), Toast.LENGTH_LONG)
+        } else {
+            toast(MR.strings.web_dns_none, Toast.LENGTH_LONG)
+        }
+        return dns != null
     }
 
     companion object {

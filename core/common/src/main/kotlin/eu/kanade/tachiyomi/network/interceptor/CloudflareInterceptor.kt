@@ -38,6 +38,7 @@ class CloudflareInterceptor(
     private val cookieManager: AndroidCookieJar,
     scope: CoroutineScope,
     defaultUserAgentProvider: () -> String,
+    private val prepareNetwork: () -> Unit,
 ) : WebViewInterceptor(context, scope, defaultUserAgentProvider) {
 
     private val executor = ContextCompat.getMainExecutor(context)
@@ -119,6 +120,7 @@ class CloudflareInterceptor(
     private fun resolveWithWebView(originalRequest: Request, originalClearance: String?) {
         // We need to lock this thread until the WebView finds the challenge solution url, because
         // OkHttp doesn't support asynchronous interceptors.
+        prepareNetwork()
         val latch = CountDownLatch(1)
 
         var webview: WebView? = null

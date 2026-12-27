@@ -2,6 +2,15 @@
 
 Riwayat sebelum Yoruna ada di [catatan perubahan Mihon](https://github.com/mihonapp/mihon/blob/main/CHANGELOG.md).
 
+## 1.1.0
+
+- Halaman web tidak lagi hitam: ada pesan yang jelas, tombol coba lagi, dan tombol ganti DNS
+- Daftar ekstensi langsung terisi, tidak perlu menempel link repo
+- YouTube Music di dalam aplikasi, bisa masuk akun, dengan ikon kecil yang bisa digeser
+- Ikon di Pustaka saat ada versi baru
+- Layar kosong baru dan keterangan lebih singkat
+- Memori halaman web dilepas saat ditutup
+
 ## 1.0.2
 
 - Ikon baru bergaya langit malam: bulan sabit di atas buku kaca, juga di layar pembuka dan notifikasi

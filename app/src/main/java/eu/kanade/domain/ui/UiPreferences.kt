@@ -42,6 +42,12 @@ class UiPreferences(
 
     val imagesInDescription: Preference<Boolean> = preferenceStore.getBoolean("pref_render_images_description", true)
 
+    val musicBubble: Preference<Boolean> = preferenceStore.getBoolean("music_bubble", true)
+
+    /** Where the music bubble is, as a part of the free width and height: 0 is left or top, 1 is right or bottom. */
+    val musicBubbleX: Preference<Float> = preferenceStore.getFloat("music_bubble_x", 1f)
+    val musicBubbleY: Preference<Float> = preferenceStore.getFloat("music_bubble_y", 0.7f)
+
     companion object {
         fun dateFormat(format: String, locale: Locale): DateTimeFormatter = when (format) {
             "" -> DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT).withLocale(locale)

@@ -7,6 +7,7 @@ import eu.kanade.tachiyomi.extension.ExtensionManager
 import eu.kanade.tachiyomi.extension.model.Extension
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import mihon.domain.extension.model.ContentWarning
 
 @Inject
 class GetExtensionsByType(
@@ -48,7 +49,9 @@ class GetExtensionsByType(
                         }
                 }
                 .sortedWith(
-                    compareBy<Extension.Available, String>(String.CASE_INSENSITIVE_ORDER) { it.name }
+                    // Adult content isn't the first thing to see
+                    compareBy<Extension.Available> { it.contentWarning == ContentWarning.NSFW }
+                        .thenBy(String.CASE_INSENSITIVE_ORDER) { it.name }
                         .thenBy { it.store.signingKey },
                 )
 

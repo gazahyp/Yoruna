@@ -3,13 +3,18 @@ package eu.kanade.presentation.webview
 import android.content.pm.ApplicationInfo
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.net.http.SslError
 import android.os.Message
+import android.os.SystemClock
+import android.view.ViewGroup
 import android.webkit.JsPromptResult
 import android.webkit.JsResult
 import android.webkit.RenderProcessGoneDetail
+import android.webkit.SslErrorHandler
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,8 +22,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -38,24 +45,51 @@ import com.kevinnzou.web.WebViewNavigator
 import com.kevinnzou.web.WebViewState
 import eu.kanade.tachiyomi.BuildConfig
 import eu.kanade.tachiyomi.util.system.getHtml
+import eu.kanade.tachiyomi.util.system.isOnline
 import eu.kanade.tachiyomi.util.system.setDefaultSettings
 import eu.kanade.tachiyomi.util.system.setUserAgent
-import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.launch
 import logcat.LogPriority
 import tachiyomi.core.common.Constants
 import tachiyomi.core.common.util.system.logcat
-import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.Scaffold
 
-class WebViewWindow(webContent: WebContent, val navigator: WebViewNavigator) {
+class WebViewWindow(webContent: WebContent, url: String, val navigator: WebViewNavigator) {
     var state by mutableStateOf(WebViewState(webContent))
     var popupMessage: Message? = null
         private set
     var webView: WebView? = null
 
-    constructor(popupMessage: Message, navigator: WebViewNavigator) : this(WebContent.NavigatorOnly, navigator) {
+    var url by mutableStateOf(url)
+
+    /** Whether a page has been drawn, so there is something to see. */
+    var hasContent by mutableStateOf(false)
+    var failure by mutableStateOf<WebFailure?>(null)
+    var attempt by mutableIntStateOf(0)
+        private set
+
+    /** Whether the answer for a new page is still awaited. Set from another thread. */
+    @Volatile
+    var isPageRequested = false
+
+    constructor(popupMessage: Message, url: String, navigator: WebViewNavigator) :
+        this(WebContent.NavigatorOnly, url, navigator) {
         this.popupMessage = popupMessage
+    }
+
+    /** A refused page leaves the one before it in place. */
+    val isPageBehindFailure: Boolean
+        get() = failure == WebFailure.UNSAFE && hasContent
+
+    fun showPage() {
+        failure = null
+        webView?.url?.let { url = it }
+    }
+
+    fun startOver() {
+        failure = null
+        hasContent = false
+        attempt++
     }
 }
 
@@ -68,6 +102,8 @@ fun WebViewScreenContent(
     onShare: (String) -> Unit,
     onOpenInBrowser: (String) -> Unit,
     onClearCookies: (String) -> Unit,
+    canSwitchDns: () -> Boolean,
+    onSwitchDns: suspend () -> Boolean,
     headers: Map<String, String> = emptyMap(),
     onUrlChange: (String) -> Unit = {},
 ) {
@@ -77,6 +113,7 @@ fun WebViewScreenContent(
         mutableStateStackOf(
             WebViewWindow(
                 WebContent.Url(url = url, additionalHttpHeaders = headers),
+                url,
                 WebViewNavigator(coroutineScope),
             ),
         )
@@ -88,35 +125,70 @@ fun WebViewScreenContent(
     val uriHandler = LocalUriHandler.current
     val scope = rememberCoroutineScope()
 
-    var currentUrl by remember { mutableStateOf(url) }
+    val currentUrl = currentWindow.url
+    LaunchedEffect(currentUrl) { onUrlChange(currentUrl) }
+    var isSwitchingDns by remember { mutableStateOf(false) }
     var showCloudflareHelp by remember { mutableStateOf(false) }
     var hideCloudflareHelp by remember { mutableStateOf(false) }
     var isActive by remember { mutableStateOf(true) }
 
     DisposableEffect(Unit) {
-        onDispose { isActive = false }
+        onDispose {
+            isActive = false
+            // A page that was left would keep its memory, and its sound
+            windowStack.items.forEach { window ->
+                window.webView?.let {
+                    (it.parent as? ViewGroup)?.removeView(it)
+                    it.destroy()
+                }
+                window.webView = null
+            }
+        }
     }
 
     val headersHost = remember { url.toUri().host }
 
+    fun windowOf(view: WebView) = windowStack.items.find { it.webView === view }
+
+    val popState = remember<() -> Unit> {
+        {
+            if (windowStack.size == 1) {
+                onNavigateUp()
+            } else {
+                windowStack.pop()
+            }
+        }
+    }
+
     val webClient = remember {
         object : AccompanistWebViewClient() {
+            private var lastCrash = 0L
+
             override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
                 super.onPageStarted(view, url, favicon)
+                val window = windowOf(view) ?: return
+                window.isPageRequested = false
                 url?.let {
-                    currentUrl = it
-                    onUrlChange(it)
+                    // The error page of a site starts with the address of that site
+                    if (it != window.url) window.failure = null
+                    window.url = it
                 }
             }
 
             override fun onPageCommitVisible(view: WebView, url: String?) {
                 super.onPageCommitVisible(view, url)
+                windowOf(view)?.let { window ->
+                    window.hasContent = true
+                    // A refused page is never drawn, so this is another one
+                    if (window.failure == WebFailure.UNSAFE) window.failure = null
+                }
                 // Pages without a color of their own expect white paper
                 view.setBackgroundColor(Color.WHITE)
             }
 
             override fun onPageFinished(view: WebView, url: String?) {
                 super.onPageFinished(view, url)
+                windowOf(view)?.hasContent = true
                 scope.launch {
                     val html = view.getHtml()
                     showCloudflareHelp = "window._cf_chl_opt" in html || "Ray ID is" in html
@@ -129,10 +201,32 @@ fun WebViewScreenContent(
                 isReload: Boolean,
             ) {
                 super.doUpdateVisitedHistory(view, url, isReload)
-                url?.let {
-                    currentUrl = it
-                    onUrlChange(it)
-                }
+                url?.let { windowOf(view)?.url = it }
+            }
+
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+                if (request.isForMainFrame) windowOf(view)?.isPageRequested = true
+                return super.shouldInterceptRequest(view, request)
+            }
+
+            override fun onReceivedError(view: WebView, request: WebResourceRequest?, error: WebResourceError?) {
+                super.onReceivedError(view, request, error)
+                if (request?.isForMainFrame != true) return
+                logcat(LogPriority.WARN) { "Web page failed: ${error?.errorCode} ${error?.description}" }
+                val window = windowOf(view) ?: return
+                window.url = request.url.toString()
+                window.failure = if (view.context.isOnline()) WebFailure.UNREACHABLE else WebFailure.OFFLINE
+            }
+
+            override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) {
+                handler.cancel()
+                val window = windowOf(view) ?: return
+                // Parts of a page, like an image, can be missing without harm
+                if (!window.isPageRequested && window.hasContent) return
+                logcat(LogPriority.WARN) { "Web page refused, certificate problem ${error.primaryError}" }
+                window.isPageRequested = false
+                window.url = error.url
+                window.failure = WebFailure.UNSAFE
             }
 
             override fun shouldOverrideUrlLoading(
@@ -141,8 +235,8 @@ fun WebViewScreenContent(
             ): Boolean {
                 val url = request?.url?.toString() ?: return false
 
-                // Ignore intents urls
-                if (url.startsWith("intent://")) return true
+                // Links to other apps would replace the page with an error
+                if (request.url.scheme?.lowercase() !in WEB_SCHEMES) return true
 
                 // Only send source headers to the source itself
                 if (request.url.host != headersHost) return false
@@ -162,10 +256,24 @@ fun WebViewScreenContent(
                 // Not handling it kills the app along with the page
                 logcat(LogPriority.ERROR) {
                     "WebView renderer gone: crashed=${detail.didCrash()}, " +
-                        "priority=${detail.rendererPriorityAtExit()}, url=$currentUrl"
+                        "priority=${detail.rendererPriorityAtExit()}, url=${windowOf(view)?.url}"
                 }
-                view.context.toast(MR.strings.information_webview_crashed, Toast.LENGTH_LONG)
-                onNavigateUp()
+                val window = windowOf(view) ?: return true
+                // All pages share the renderer and none of them can be used again
+                val target = window.url
+                val now = SystemClock.elapsedRealtime()
+                val isRepeated = lastCrash != 0L && now - lastCrash < CRASH_REPEAT_MS
+                lastCrash = now
+                windowStack.items.dropLast(1).forEach { it.webView?.destroy() }
+                val pageHeaders = if (target.toUri().host == headersHost) headers else emptyMap()
+                windowStack.replaceAll(
+                    WebViewWindow(
+                        // A page that stops again right away would go on forever
+                        if (isRepeated) WebContent.NavigatorOnly else WebContent.Url(target, pageHeaders),
+                        target,
+                        WebViewNavigator(coroutineScope),
+                    ).apply { if (isRepeated) failure = WebFailure.CRASHED },
+                )
                 return true
             }
         }
@@ -181,10 +289,14 @@ fun WebViewScreenContent(
             ): Boolean {
                 // if it wasn't initiated by a user gesture, we should ignore it like a normal browser would
                 if (isUserGesture) {
-                    windowStack.push(WebViewWindow(resultMsg, WebViewNavigator(coroutineScope)))
+                    windowStack.push(WebViewWindow(resultMsg, windowOf(view)?.url ?: url, WebViewNavigator(coroutineScope)))
                     return true
                 }
                 return false
+            }
+
+            override fun onCloseWindow(window: WebView) {
+                if (windowStack.size > 1 && windowStack.lastItemOrNull?.webView === window) popState()
             }
 
             override fun onJsAlert(view: WebView, url: String?, message: String?, result: JsResult): Boolean {
@@ -226,21 +338,17 @@ fun WebViewScreenContent(
         return webView
     }
 
-    val popState = remember<() -> Unit> {
-        {
-            if (windowStack.size == 1) {
-                onNavigateUp()
-            } else {
-                windowStack.pop()
-            }
-        }
-    }
-
     BackHandler(windowStack.size > 1, popState)
+
+    val retry = {
+        currentWindow.startOver()
+        // Reload does nothing for a page that never arrived
+        navigator.loadUrl(currentUrl, if (currentUrl.toUri().host == headersHost) headers else emptyMap())
+    }
 
     val background = MaterialTheme.colorScheme.background.toArgb()
     val loadingState = currentWindow.state.loadingState
-    val isLoading = loadingState !is LoadingState.Finished
+    val isLoading = loadingState !is LoadingState.Finished && currentWindow.failure == null
 
     Scaffold(
         // The page draws itself. A copy of it in the glass layer makes it flicker.
@@ -252,15 +360,19 @@ fun WebViewScreenContent(
                 isLoading = isLoading,
                 onClose = onNavigateUp,
                 onCloseTab = popState.takeIf { windowStack.size > 1 },
-                onReload = navigator::reload,
+                onReload = {
+                    if (currentWindow.hasContent && currentWindow.failure == null) navigator.reload() else retry()
+                },
                 onStop = navigator::stopLoading,
             )
         },
         bottomBar = {
             WebBottomBar(
-                canGoBack = navigator.canGoBack,
+                canGoBack = navigator.canGoBack || currentWindow.isPageBehindFailure,
                 canGoForward = navigator.canGoForward,
-                onBack = navigator::navigateBack,
+                onBack = {
+                    if (currentWindow.isPageBehindFailure) currentWindow.showPage() else navigator.navigateBack()
+                },
                 onForward = navigator::navigateForward,
                 onShare = { onShare(currentUrl) },
                 onOpenInBrowser = { onOpenInBrowser(currentUrl) },
@@ -294,6 +406,12 @@ fun WebViewScreenContent(
                         }
 
                         webView.setUserAgent(headers["user-agent"] ?: defaultUserAgentProvider())
+
+                        // Without this a file link leaves an empty tab
+                        webView.setDownloadListener { fileUrl, _, _, _, _ ->
+                            if (fileUrl.startsWith("http")) onOpenInBrowser(fileUrl)
+                            if (windowOf(webView)?.hasContent == false) popState()
+                        }
                     },
                     onDispose = { webView ->
                         val window = windowStack.items.find { it.webView == webView }
@@ -322,6 +440,28 @@ fun WebViewScreenContent(
                 )
             }
 
+            key(currentWindow) {
+                WebStatusCover(
+                    hasContent = currentWindow.hasContent,
+                    failure = currentWindow.failure,
+                    host = currentUrl.toUri().host?.removePrefix("www.") ?: currentUrl,
+                    attempt = currentWindow.attempt,
+                    isSwitchingDns = isSwitchingDns,
+                    onRetry = retry,
+                    onSwitchDns = {
+                        scope.launch {
+                            isSwitchingDns = true
+                            val isSwitched = onSwitchDns()
+                            isSwitchingDns = false
+                            if (isSwitched) retry()
+                        }
+                        Unit
+                    }.takeIf { canSwitchDns() },
+                    onOpenInBrowser = { onOpenInBrowser(currentUrl) },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+
             WebProgress(
                 loadingState = loadingState,
                 modifier = Modifier.align(Alignment.TopCenter),
@@ -336,3 +476,6 @@ fun WebViewScreenContent(
         }
     }
 }
+
+private const val CRASH_REPEAT_MS = 60_000L
+private val WEB_SCHEMES = setOf("http", "https", "about", "blob", "data", "javascript")

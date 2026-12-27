@@ -21,15 +21,18 @@ Butuh Android 8.0 ke atas. Aplikasi memberi tahu sendiri saat ada versi baru.
 - Gulir otomatis saat membaca, dengan kecepatan yang bisa diatur
 - Penanda halaman
 - Jumlah gambar per baris (juga dengan cubit dua jari), bentuk sampul, sudut, dan jarak bisa diatur
-- Mendukung ekstensi Mihon buatan orang lain
+- Daftar ekstensi langsung tersedia, bisa ditambah repo lain
+- YouTube Music di dalam aplikasi, dengan ikon kecil yang bisa digeser
 - Tambah alamat situs web sendiri
 - Pilihan DNS, tes kecepatan DNS, dan server DNS sendiri
 
-Aplikasi ini tidak membawa konten, repositori ekstensi, atau daftar situs. Pengguna menambahkannya sendiri dan bertanggung jawab atas pemakaiannya.
+Versi iPhone: [gazahyp/Yoruna-iOS](https://github.com/gazahyp/Yoruna-iOS).
+
+Aplikasi ini tidak menyimpan komik. Daftar ekstensinya dibuat pihak lain dan bisa dihapus di Pengaturan. Pemakaiannya tanggung jawab pengguna.
 
 ## Bantuan
 
-- **Menambah ekstensi:** buka Lainnya > Pengaturan > Jelajahi > Repo ekstensi, ketuk Tambah repo, tempel link repo pilihan Anda, lalu pasang ekstensi yang diinginkan dari tab Ekstensi.
+- **Menambah ekstensi:** buka Jelajahi > Ekstensi, lalu pasang yang diinginkan. Repo lain bisa ditambah di Pengaturan > Jelajahi > Repo ekstensi.
 - **Menambah situs web:** buka Jelajahi, lalu tambahkan alamat situsnya.
 - **Situs tidak terbuka atau minta verifikasi:** buka situs itu lewat ikon web di aplikasi, selesaikan verifikasinya, lalu muat ulang. Coba juga ganti DNS di Pengaturan > Lanjutan.
 - **Komik dari file sendiri:** simpan tiap judul sebagai folder di dalam folder `local` pada lokasi penyimpanan aplikasi. Isi folder judul dengan folder bab, CBZ, ZIP, atau EPUB.

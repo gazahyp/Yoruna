@@ -37,8 +37,8 @@ android {
     defaultConfig {
         applicationId = "id.yoruna.app"
 
-        versionCode = 42
-        versionName = "1.0.2"
+        versionCode = 43
+        versionName = "1.1.0"
 
         buildConfigField("boolean", "TELEMETRY_INCLUDED", "${Config.includeTelemetry}")
         buildConfigField("boolean", "UPDATER_ENABLED", "${Config.enableUpdater}")
@@ -252,6 +252,7 @@ dependencies {
     implementation(libs.androidx.coreSplashScreen)
     implementation(libs.androidx.recyclerView)
     implementation(libs.androidx.viewPager)
+    implementation(libs.androidx.webkit)
     implementation(libs.androidx.profileInstaller)
 
     implementation(libs.bundles.androidx.lifecycle)

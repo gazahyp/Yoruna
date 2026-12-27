@@ -41,6 +41,7 @@ import mihon.icons.materialsymbols.rounded.CloudOff
 import mihon.icons.materialsymbols.rounded.Download
 import mihon.icons.materialsymbols.rounded.Eyeglasses2
 import mihon.icons.materialsymbols.rounded.Info
+import mihon.icons.materialsymbols.rounded.MusicNote
 import mihon.icons.materialsymbols.rounded.QueryStats
 import mihon.icons.materialsymbols.rounded.Settings
 import mihon.icons.materialsymbols.rounded.Storage
@@ -66,6 +67,11 @@ fun MoreScreen(
     onDownloadedOnlyChange: (Boolean) -> Unit,
     incognitoMode: Boolean,
     onIncognitoModeChange: (Boolean) -> Unit,
+    appUpdateVersion: String?,
+    onClickAppUpdate: () -> Unit,
+    musicBubble: Boolean,
+    onMusicBubbleChange: (Boolean) -> Unit,
+    onClickMusic: () -> Unit,
     onClickBookmarks: () -> Unit,
     onClickDownloadQueue: () -> Unit,
     onClickCategories: () -> Unit,
@@ -79,6 +85,18 @@ fun MoreScreen(
     Scaffold { contentPadding ->
         ScrollbarLazyColumn(contentPadding = contentPadding) {
             item { YorunaHeader() }
+            if (appUpdateVersion != null) {
+                item {
+                    MenuGroup {
+                        TextPreferenceWidget(
+                            title = stringResource(MR.strings.app_update_ready, appUpdateVersion),
+                            subtitle = stringResource(MR.strings.app_update_ready_summary),
+                            icon = MaterialSymbols.Rounded.Download,
+                            onPreferenceClick = onClickAppUpdate,
+                        )
+                    }
+                }
+            }
             item {
                 TileGrid(
                     tiles = listOf(
@@ -115,6 +133,22 @@ fun MoreScreen(
                         ),
                     ),
                 )
+            }
+            item {
+                MenuGroup {
+                    TextPreferenceWidget(
+                        title = stringResource(MR.strings.label_music),
+                        subtitle = stringResource(MR.strings.music_summary),
+                        icon = MaterialSymbols.Rounded.MusicNote,
+                        onPreferenceClick = onClickMusic,
+                    )
+                    SwitchPreferenceWidget(
+                        title = stringResource(MR.strings.pref_music_bubble),
+                        subtitle = stringResource(MR.strings.pref_music_bubble_summary),
+                        checked = musicBubble,
+                        onCheckedChanged = onMusicBubbleChange,
+                    )
+                }
             }
             item {
                 MenuGroup {
@@ -274,6 +308,7 @@ private fun downloadQueueText(state: DownloadQueueState): String? {
         }
     }
 }
+
 /** One glass card with related rows. Other themes keep a plain list with a line after each group. */
 @Composable
 internal fun MenuGroup(content: @Composable ColumnScope.() -> Unit) {

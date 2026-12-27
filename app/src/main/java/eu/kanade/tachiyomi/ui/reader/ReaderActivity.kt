@@ -49,6 +49,7 @@ import com.google.android.material.transition.platform.MaterialContainerTransfor
 import com.hippo.unifile.UniFile
 import dev.zacsweers.metro.Inject
 import eu.kanade.domain.base.BasePreferences
+import eu.kanade.presentation.music.addMusicOverlay
 import eu.kanade.presentation.reader.AutoScrollControls
 import eu.kanade.presentation.reader.AutoScrollEffect
 import eu.kanade.presentation.reader.DisplayRefreshHost
@@ -180,6 +181,7 @@ class ReaderActivity : BaseActivity() {
         binding = ReaderActivityBinding.inflate(layoutInflater)
         setContentView(binding.root)
         binding.setComposeOverlay()
+        addMusicOverlay(onlyWithTrack = true)
 
         if (!viewModel.hasValidArgs) {
             finish()

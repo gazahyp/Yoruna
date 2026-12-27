@@ -64,6 +64,7 @@ import eu.kanade.presentation.library.components.ProvideCoverStyle
 import eu.kanade.presentation.more.AppMigratingScreen
 import eu.kanade.presentation.more.settings.screen.browse.ExtensionStoresScreen
 import eu.kanade.presentation.more.settings.screen.data.RestoreBackupScreen
+import eu.kanade.presentation.music.addMusicOverlay
 import eu.kanade.presentation.util.AssistContentScreen
 import eu.kanade.presentation.util.DefaultNavigatorScreenTransition
 import eu.kanade.tachiyomi.data.cache.ChapterCache
@@ -289,12 +290,13 @@ class MainActivity : BaseActivity() {
                     HandleOnNewIntent(context = context, navigator = navigator)
 
                     if (!isBenchmarkBuildType) {
-                        if (isLaunch) CheckForUpdates()
+                        CheckForUpdates()
                         ShowOnboarding()
                     }
                 }
             }
         }
+        addMusicOverlay()
 
         val startTime = System.currentTimeMillis()
         splashScreen?.setKeepOnScreenCondition {
@@ -350,33 +352,28 @@ class MainActivity : BaseActivity() {
         // App updates
         LaunchedEffect(Unit) {
             if (!updaterEnabled) return@LaunchedEffect
-            var lastCheck: Long? = null
+            val checker = context.appGraph.updateChecker
             // The app can stay open for days now, so a cold start alone rarely checks.
             // Elapsed realtime keeps counting while the device sleeps, unlike the monotonic clock.
             lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 while (true) {
-                    lastCheck?.let {
+                    checker.lastCheck?.let {
                         delay(it + APP_UPDATE_CHECK_INTERVAL.inWholeMilliseconds - SystemClock.elapsedRealtime())
                     }
-                    lastCheck = SystemClock.elapsedRealtime()
                     try {
-                        val result = context.appGraph.updateChecker.checkForUpdate()
+                        val result = checker.checkForUpdate()
+                        checker.lastCheck = SystemClock.elapsedRealtime()
                         if (
                             result is GetApplicationRelease.Result.NewUpdate &&
                             result.release.version != preferences.skippedAppUpdate.get() &&
                             navigator.items.none { it is NewUpdateScreen }
                         ) {
-                            val updateScreen = NewUpdateScreen(
-                                versionName = result.release.version,
-                                changelogInfo = result.release.info,
-                                releaseLink = result.release.releaseLink,
-                                downloadLink = result.release.downloadLink,
-                            )
-                            navigator.push(updateScreen)
+                            navigator.push(NewUpdateScreen(result.release))
                         }
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
+                        checker.lastCheck = SystemClock.elapsedRealtime()
                         logcat(LogPriority.ERROR, e)
                     }
                 }
@@ -385,8 +382,12 @@ class MainActivity : BaseActivity() {
 
         // Extensions updates
         LaunchedEffect(Unit) {
+            if (areExtensionsChecked) return@LaunchedEffect
             try {
                 extensionManager.checkForUpdates()
+                areExtensionsChecked = true
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 logcat(LogPriority.ERROR, e)
             }
@@ -544,3 +545,6 @@ private const val SPLASH_EXIT_ANIM_DURATION = 400L // ms
 
 private val MIGRATING_SCREEN_MIN_DURATION = 1.seconds
 private val APP_UPDATE_CHECK_INTERVAL = 6.hours
+
+/** Kept outside the activity, which the system may recreate in the middle of a check. */
+private var areExtensionsChecked = false

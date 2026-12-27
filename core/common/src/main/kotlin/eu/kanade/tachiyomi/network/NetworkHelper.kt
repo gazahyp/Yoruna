@@ -12,6 +12,7 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.runBlocking
 import mihon.core.metro.AppCoroutineScope
 import okhttp3.Cache
 import okhttp3.OkHttpClient
@@ -66,10 +67,18 @@ class NetworkHelper(
         return switchableDns.measure(id)
     }
 
+    /** Call [WebViewDns.apply] before a page loads, so that it uses the DNS server from the settings. */
+    val webViewDns: WebViewDns by lazy {
+        client // Builds the DNS too
+        WebViewDns(switchableDns, preferences)
+    }
+
     val client: OkHttpClient by lazy {
         clientBuilder()
             .addInterceptor(
-                CloudflareInterceptor(context, cookieJar, scope, ::defaultUserAgentProvider),
+                CloudflareInterceptor(context, cookieJar, scope, ::defaultUserAgentProvider) {
+                    runBlocking { webViewDns.apply() }
+                },
             )
             .build()
     }

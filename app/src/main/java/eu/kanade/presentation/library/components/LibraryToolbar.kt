@@ -1,8 +1,14 @@
 package eu.kanade.presentation.library.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -13,12 +19,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.AppBarActions
 import eu.kanade.presentation.components.SearchToolbar
 import java.time.LocalTime
 import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Download
 import mihon.icons.materialsymbols.rounded.FilterList
 import mihon.icons.materialsymbols.rounded.FlipToBack
 import mihon.icons.materialsymbols.rounded.SelectAll
@@ -36,6 +44,8 @@ fun LibraryToolbar(
     onClickUnselectAll: () -> Unit,
     onClickSelectAll: () -> Unit,
     onClickInvertSelection: () -> Unit,
+    appUpdateVersion: String?,
+    onClickAppUpdate: () -> Unit,
     onClickFilter: () -> Unit,
     onClickDisplay: () -> Unit,
     onClickRefresh: () -> Unit,
@@ -56,6 +66,8 @@ fun LibraryToolbar(
         hasFilters = hasActiveFilters,
         searchQuery = searchQuery,
         onSearchQueryChange = onSearchQueryChange,
+        appUpdateVersion = appUpdateVersion,
+        onClickAppUpdate = onClickAppUpdate,
         onClickFilter = onClickFilter,
         onClickDisplay = onClickDisplay,
         onClickRefresh = onClickRefresh,
@@ -71,6 +83,8 @@ private fun LibraryRegularToolbar(
     hasFilters: Boolean,
     searchQuery: String?,
     onSearchQueryChange: (String?) -> Unit,
+    appUpdateVersion: String?,
+    onClickAppUpdate: () -> Unit,
     onClickFilter: () -> Unit,
     onClickDisplay: () -> Unit,
     onClickRefresh: () -> Unit,
@@ -112,6 +126,10 @@ private fun LibraryRegularToolbar(
         onChangeSearchQuery = onSearchQueryChange,
         actions = {
             val filterTint = if (hasFilters) MaterialTheme.colorScheme.active else LocalContentColor.current
+            if (appUpdateVersion != null) {
+                AppUpdateButton(version = appUpdateVersion, onClick = onClickAppUpdate)
+            }
+            val displayTitle = stringResource(MR.strings.action_customize_display)
             AppBarActions(
                 listOf(
                     AppBar.Action(
@@ -120,11 +138,16 @@ private fun LibraryRegularToolbar(
                         iconTint = filterTint,
                         onClick = onClickFilter,
                     ),
-                    AppBar.Action(
-                        title = stringResource(MR.strings.action_customize_display),
-                        icon = MaterialSymbols.RoundedFilled.ViewModule,
-                        onClick = onClickDisplay,
-                    ),
+                    // The update button takes this place, so that the title keeps its room.
+                    if (appUpdateVersion == null) {
+                        AppBar.Action(
+                            title = displayTitle,
+                            icon = MaterialSymbols.RoundedFilled.ViewModule,
+                            onClick = onClickDisplay,
+                        )
+                    } else {
+                        AppBar.OverflowAction(title = displayTitle, onClick = onClickDisplay)
+                    },
                     AppBar.OverflowAction(
                         title = stringResource(MR.strings.action_update_library),
                         onClick = onClickGlobalUpdate,
@@ -142,6 +165,27 @@ private fun LibraryRegularToolbar(
         },
         scrollBehavior = scrollBehavior,
     )
+}
+
+/** Only visible while a newer version is waiting. */
+@Composable
+private fun AppUpdateButton(version: String, onClick: () -> Unit) {
+    val label = stringResource(MR.strings.app_update_ready, version)
+    IconButton(onClick = onClick) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(34.dp)
+                .background(MaterialTheme.colorScheme.primary, CircleShape),
+        ) {
+            Icon(
+                imageVector = MaterialSymbols.Rounded.Download,
+                contentDescription = label,
+                tint = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+    }
 }
 
 private fun currentGreeting() = when (LocalTime.now().hour) {

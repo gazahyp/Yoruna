@@ -42,12 +42,14 @@ import eu.kanade.tachiyomi.ui.category.CategoryScreen
 import eu.kanade.tachiyomi.ui.home.HomeScreen
 import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.manga.MangaScreen
+import eu.kanade.tachiyomi.ui.more.NewUpdateScreen
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import eu.kanade.tachiyomi.util.system.workManager
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
+import mihon.app.di.appGraph
 import mihon.feature.migration.config.MigrationConfigScreen
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.Help
@@ -94,6 +96,7 @@ data object LibraryTab : Tab {
         val state by viewModel.state.collectAsStateWithLifecycle()
 
         val snackbarHostState = remember { SnackbarHostState() }
+        val appUpdate by context.appGraph.updateChecker.available.collectAsStateWithLifecycle()
 
         val continueViewModel = metroViewModel<ContinueReadingViewModel>()
         val continueItems by continueViewModel.items.collectAsStateWithLifecycle()
@@ -142,6 +145,8 @@ data object LibraryTab : Tab {
                     onClickUnselectAll = viewModel::clearSelection,
                     onClickSelectAll = viewModel::selectAll,
                     onClickInvertSelection = viewModel::invertSelection,
+                    appUpdateVersion = appUpdate?.version,
+                    onClickAppUpdate = { appUpdate?.let { navigator.push(NewUpdateScreen(it)) } },
                     onClickFilter = { viewModel.showSettingsDialog() },
                     onClickDisplay = { viewModel.showSettingsDialog(showDisplay = true) },
                     onClickRefresh = { scope.launch { onClickRefresh(state.activeCategory) } },

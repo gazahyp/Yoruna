@@ -10,6 +10,7 @@ import dev.zacsweers.metrox.viewmodel.assistedMetroViewModel
 import eu.kanade.presentation.more.NewUpdateScreen
 import eu.kanade.presentation.util.Screen
 import eu.kanade.tachiyomi.util.system.openInBrowser
+import tachiyomi.domain.release.model.Release
 
 class NewUpdateScreen(
     private val versionName: String,
@@ -17,6 +18,13 @@ class NewUpdateScreen(
     private val releaseLink: String,
     private val downloadLink: String,
 ) : Screen() {
+
+    constructor(release: Release) : this(
+        versionName = release.version,
+        changelogInfo = release.info,
+        releaseLink = release.releaseLink,
+        downloadLink = release.downloadLink,
+    )
 
     @Composable
     override fun Content() {

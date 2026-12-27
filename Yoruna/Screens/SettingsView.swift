@@ -27,9 +27,11 @@ struct SettingsView: View {
                         Picker("Cara baca", selection: $settings.readingMode) {
                             ForEach(ReadingMode.allCases) { Text($0.name).tag($0) }
                         }
+                        .id(settings.theme)
                         Picker("Bahasa komik", selection: $settings.language) {
                             ForEach(contentLanguages, id: \.0) { Text($0.1).tag($0.0) }
                         }
+                        .id(settings.theme)
                     } header: { Text("Membaca") }
 
                     Section {
@@ -43,6 +45,7 @@ struct SettingsView: View {
                         Picker("DNS", selection: $settings.dns) {
                             ForEach(DnsChoice.allCases) { Text($0.name).tag($0) }
                         }
+                        .id(settings.theme)
                     } header: { Text("Jaringan") } footer: {
                         Text("Ganti kalau komik tidak mau dimuat. Tidak berlaku untuk musik.")
                     }

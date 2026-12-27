@@ -22,13 +22,20 @@ final class ScreensTest: XCTestCase {
     func testReadAChapter() {
         shot("01-koleksi-kosong")
         tab("Jelajah")
-        let tile = app.buttons.matching(identifier: "komik").firstMatch
-        XCTAssertTrue(tile.waitForExistence(timeout: 40), "Browse shows no comics")
+        let tiles = app.buttons.matching(identifier: "komik")
+        XCTAssertTrue(tiles.firstMatch.waitForExistence(timeout: 40), "Browse shows no comics")
         sleep(4)
         shot("02-jelajah")
-        tile.tap()
+        // The publishers of some popular comics have closed them
         let read = app.buttons["Baca"]
-        XCTAssertTrue(read.waitForExistence(timeout: 40), "The comic has no chapters")
+        for index in 0..<6 {
+            tiles.element(boundBy: index).tap()
+            if read.waitForExistence(timeout: 15) { break }
+            shot("02-tanpa-bab-\(index)")
+            app.navigationBars.buttons.firstMatch.tap()
+            sleep(1)
+        }
+        XCTAssertTrue(read.exists, "None of the comics has chapters")
         sleep(2)
         app.buttons["Simpan ke koleksi"].tap()
         shot("03-komik")

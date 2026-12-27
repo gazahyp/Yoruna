@@ -18,6 +18,11 @@ struct MangaView: View {
     @State private var target: ReaderTarget?
     @State private var asksDelete = false
     @State private var attempt = 0
+    /// Another language that the reader picked for this comic.
+    @State private var pickedLanguage: String?
+    @State private var otherLanguages: [String] = []
+
+    private var language: String { pickedLanguage ?? settings.language }
 
     private var entry: LibraryEntry? { library.entries[manga.id] }
 
@@ -59,7 +64,7 @@ struct MangaView: View {
                 dismiss()
             }
         }
-        .task(id: "\(settings.language)\(attempt)") { await load() }
+        .task(id: "\(language)\(attempt)") { await load() }
         .fullScreenCover(item: $target) { target in
             ReaderView(manga: manga, chapters: chapters.reversed(), chapter: target.chapter)
         }
@@ -125,7 +130,18 @@ struct MangaView: View {
                 Button("Coba lagi") { attempt += 1 }.buttonStyle(.borderedProminent)
             }
         } else if chapters.isEmpty {
-            EmptyNote(icon: "book.closed", title: "Belum ada bab", text: "Coba bahasa komik lain di Jelajah.")
+            VStack(spacing: 14) {
+                EmptyNote(
+                    icon: "book.closed",
+                    title: "Belum ada bab",
+                    text: otherLanguages.isEmpty ? "Komik ini tidak dibagikan di MangaDex." : "Tersedia dalam bahasa lain:"
+                )
+                HStack {
+                    ForEach(contentLanguages.filter { otherLanguages.contains($0.0) }, id: \.0) { code, name in
+                        Button(name) { pickedLanguage = code }.buttonStyle(.bordered).buttonBorderShape(.capsule)
+                    }
+                }
+            }
         } else {
             Text("\(chapters.count) bab").font(.headline)
             LazyVStack(spacing: 8) {
@@ -145,7 +161,15 @@ struct MangaView: View {
         isLoading = true
         errorText = nil
         do {
-            chapters = try await MangaDex.shared.chapters(of: manga.id, language: settings.language)
+            // Goes on in the language of the last chapter that was read
+            if pickedLanguage == nil, let last = entry?.lastChapter?.language, !last.isEmpty, last != settings.language {
+                pickedLanguage = last
+                return
+            }
+            chapters = try await MangaDex.shared.chapters(of: manga.id, language: language)
+            if chapters.isEmpty {
+                otherLanguages = try await MangaDex.shared.languages(of: manga.id, among: contentLanguages.map(\.0))
+            }
         } catch {
             if Task.isCancelled { return }
             errorText = error.localizedDescription

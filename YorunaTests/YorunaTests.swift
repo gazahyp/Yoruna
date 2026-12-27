@@ -27,6 +27,11 @@ final class YorunaTests: XCTestCase {
         XCTAssertFalse(AppUpdate.isNewer("1.0.0", than: "1.1.0"))
     }
 
+    func testSummaryIsPlainText() {
+        let text = "**Yoru** dan [malam](https://a.b/c).\r\n\r\n---\r\n\r\n- [Trailer](https://a.b)"
+        XCTAssertEqual(MangaData.plain(text), "Yoru dan malam.")
+    }
+
     func testMangaWithEmptyDescriptionIsRead() throws {
         let json = """
         {"data":[{"id":"a1","attributes":{"title":{"ja-ro":"Yoru"},"altTitles":[{"en":"Night"}],"description":[],

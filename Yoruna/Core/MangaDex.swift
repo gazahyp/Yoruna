@@ -72,6 +72,19 @@ struct MangaDex {
         }
     }
 
+    /// The languages, out of `codes`, that this comic can be read in.
+    func languages(of id: String, among codes: [String]) async throws -> [String] {
+        let list: ListResponse<ChapterData> = try await get("manga/\(id)/feed", codes.map {
+            URLQueryItem(name: "translatedLanguage[]", value: $0)
+        } + [
+            URLQueryItem(name: "limit", value: "500"),
+            URLQueryItem(name: "includeExternalUrl", value: "0"),
+            URLQueryItem(name: "contentRating[]", value: "safe"),
+            URLQueryItem(name: "contentRating[]", value: "suggestive"),
+        ])
+        return Array(Set(list.data.map(\.attributes.translatedLanguage)))
+    }
+
     func pages(of chapterID: String) async throws -> [URL] {
         let home: AtHome = try await get("at-home/server/\(chapterID)", [])
         return home.chapter.data.compactMap { URL(string: "\(home.baseUrl)/data/\(home.chapter.hash)/\($0)") }
@@ -143,11 +156,22 @@ struct MangaData: Decodable {
             origin: .mangaDex,
             title: title,
             author: relationships.first { $0.type == "author" }?.attributes?.name ?? "",
-            summary: attributes.description?[language] ?? attributes.description?["en"] ?? attributes.description?.any ?? "",
+            summary: Self.plain(
+                attributes.description?[language] ?? attributes.description?["en"] ?? attributes.description?.any ?? ""
+            ),
             status: status,
             tags: attributes.tags?.compactMap { $0.attributes.name["en"] } ?? [],
             cover: file.map { "https://uploads.mangadex.org/covers/\(id)/\($0).512.jpg" }
         )
+    }
+
+    /// Leaves out the list of links below the first line and the marks of the formatting.
+    static func plain(_ text: String) -> String {
+        let story = text.replacingOccurrences(of: "\r", with: "").components(separatedBy: "\n---").first ?? text
+        return story
+            .replacingOccurrences(of: #"\[([^\]]*)\]\([^)]*\)"#, with: "$1", options: .regularExpression)
+            .replacingOccurrences(of: "**", with: "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }
 

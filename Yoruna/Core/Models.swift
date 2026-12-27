@@ -74,7 +74,7 @@ enum Files {
     /// "One Piece - Chapter 012.cbz" is chapter 12 of "One Piece".
     static func split(fileName: String) -> (series: String, number: String) {
         let base = (fileName as NSString).deletingPathExtension.replacingOccurrences(of: "_", with: " ")
-        let pattern = #"^(.*?)[\s\-,#]*(?:\b(?:chapter|chap|ch|bab|vol|volume|v|c)\b?\.?\s*)?(\d+(?:\.\d+)?)\s*(?:[\(\[].*)?$"#
+        let pattern = #"^(.*?)[\s\-,#]*(?:\b(?:chapter|chap|ch|bab|vol|volume|v|c)\.?\s*)?(\d+(?:\.\d+)?)\s*(?:[\(\[].*)?$"#
         guard
             let regex = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive),
             let match = regex.firstMatch(in: base, range: NSRange(base.startIndex..., in: base)),

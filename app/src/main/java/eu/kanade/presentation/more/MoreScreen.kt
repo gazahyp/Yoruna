@@ -8,13 +8,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -50,6 +48,7 @@ import mihon.icons.materialsymbols.roundedfilled.Bookmark
 import tachiyomi.core.common.Constants
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.ScrollbarLazyColumn
+import tachiyomi.presentation.core.components.glass.GlassIconChip
 import tachiyomi.presentation.core.components.glass.LocalGlassTheme
 import tachiyomi.presentation.core.components.glass.bouncyPress
 import tachiyomi.presentation.core.components.glass.glassCard
@@ -183,6 +182,11 @@ private fun YorunaHeader() {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium,
             )
+            Text(
+                text = stringResource(MR.strings.app_author),
+                color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.labelLarge,
+            )
         }
     }
 }
@@ -224,13 +228,7 @@ private fun TileCard(tile: Tile, modifier: Modifier = Modifier) {
             .height(112.dp)
             .padding(16.dp),
     ) {
-        Box(
-            modifier = Modifier
-                .size(38.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)),
-            contentAlignment = Alignment.Center,
-        ) {
+        GlassIconChip {
             Icon(
                 imageVector = tile.icon,
                 contentDescription = null,
@@ -278,7 +276,7 @@ private fun downloadQueueText(state: DownloadQueueState): String? {
 }
 /** One glass card with related rows. Other themes keep a plain list with a line after each group. */
 @Composable
-private fun MenuGroup(content: @Composable ColumnScope.() -> Unit) {
+internal fun MenuGroup(content: @Composable ColumnScope.() -> Unit) {
     if (!LocalGlassTheme.current) {
         Column(content = content)
         HorizontalDivider()

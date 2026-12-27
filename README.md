@@ -20,12 +20,25 @@ Butuh Android 8.0 ke atas. Aplikasi memberi tahu sendiri saat ada versi baru.
 - 12 tema dengan latar bergerak: Kaca malam, Halloween, Salju, Lautan, Sakura, Aurora, Senja, Galaksi, Hutan, Natal, Lava, Kopi
 - Gulir otomatis saat membaca, dengan kecepatan yang bisa diatur
 - Penanda halaman
-- Jumlah gambar per baris, bentuk sampul, sudut, dan jarak bisa diatur
+- Jumlah gambar per baris (juga dengan cubit dua jari), bentuk sampul, sudut, dan jarak bisa diatur
 - Mendukung ekstensi Mihon buatan orang lain
 - Tambah alamat situs web sendiri
 - Pilihan DNS, tes kecepatan DNS, dan server DNS sendiri
 
 Aplikasi ini tidak membawa konten, repositori ekstensi, atau daftar situs. Pengguna menambahkannya sendiri dan bertanggung jawab atas pemakaiannya.
+
+## Bantuan
+
+- **Menambah ekstensi:** buka Lainnya > Pengaturan > Jelajahi > Repo ekstensi, ketuk Tambah repo, tempel link repo pilihan Anda, lalu pasang ekstensi yang diinginkan dari tab Ekstensi.
+- **Menambah situs web:** buka Jelajahi, lalu tambahkan alamat situsnya.
+- **Situs tidak terbuka atau minta verifikasi:** buka situs itu lewat ikon web di aplikasi, selesaikan verifikasinya, lalu muat ulang. Coba juga ganti DNS di Pengaturan > Lanjutan.
+- **Komik dari file sendiri:** simpan tiap judul sebagai folder di dalam folder `local` pada lokasi penyimpanan aplikasi. Isi folder judul dengan folder bab, CBZ, ZIP, atau EPUB.
+- **Pindah sumber:** buka Jelajahi > Migrasi, pilih sumber lama, lalu pilih judul yang mau dipindah.
+- **Pelacakan:** masuk ke layanan di Pengaturan > Sinkronisasi, lalu tambahkan pelacak dari halaman judul.
+- **Pembaruan banyak sekaligus:** memperbarui atau mengunduh sangat banyak judul bisa membebani sumber dan membuat akses Anda dibatasi.
+- **Pindah HP:** buat cadangan di Pengaturan > Data dan penyimpanan, lalu pulihkan di HP baru.
+
+Masih bermasalah? Tulis di [Issues](https://github.com/gazahyp/Yoruna/issues).
 
 ## Membangun sendiri
 

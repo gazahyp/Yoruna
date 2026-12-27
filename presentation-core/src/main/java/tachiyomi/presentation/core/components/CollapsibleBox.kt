@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.KeyboardArrowDown
 import mihon.icons.materialsymbols.rounded.KeyboardArrowUp
+import tachiyomi.presentation.core.components.glass.glassBubble
 import tachiyomi.presentation.core.theme.header
 
 @Composable
@@ -32,9 +33,10 @@ fun CollapsibleBox(
     Column {
         Row(
             modifier = Modifier
+                .glassBubble()
                 .fillMaxWidth()
                 .clickable { expanded = !expanded }
-                .padding(horizontal = 24.dp, vertical = 12.dp),
+                .padding(horizontal = 14.dp, vertical = 12.dp),
         ) {
             Text(
                 text = heading,

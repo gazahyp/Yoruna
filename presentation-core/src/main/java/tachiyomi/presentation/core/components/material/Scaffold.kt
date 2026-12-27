@@ -33,6 +33,10 @@ import tachiyomi.presentation.core.components.glass.LocalGlassTheme
 import tachiyomi.presentation.core.components.glass.glassSource
 import tachiyomi.presentation.core.components.glass.rememberGlassSource
 
+/**
+ * @param glassContent false for content that must not be copied into a layer for the glass bars or lie on a moving
+ * backdrop, such as a web view. The bars are then plain.
+ */
 @Composable
 fun Scaffold(
     modifier: Modifier = Modifier,
@@ -47,12 +51,13 @@ fun Scaffold(
     containerColor: Color = MaterialTheme.colorScheme.background,
     contentColor: Color = contentColorFor(containerColor),
     contentWindowInsets: WindowInsets = ScaffoldDefaults.contentWindowInsets,
+    glassContent: Boolean = true,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     var fabHeight by remember { mutableIntStateOf(0) }
     val density = LocalDensity.current
 
-    val glassSource = rememberGlassSource()
+    val glassSource = if (glassContent) rememberGlassSource() else null
     val bottomBarPadding = LocalBottomBarPadding.current
 
     androidx.compose.material3.Scaffold(
@@ -87,7 +92,7 @@ fun Scaffold(
                 if (fabHeight == 0) 0.dp else with(density) { fabHeight.toDp() } + FabSpacing
             }
         }
-        if (LocalGlassTheme.current) {
+        if (glassContent && LocalGlassTheme.current) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()

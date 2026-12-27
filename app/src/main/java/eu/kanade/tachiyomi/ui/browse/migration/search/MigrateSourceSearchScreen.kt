@@ -67,6 +67,9 @@ data class MigrateSourceSearchScreen(
 
         val snackbarHostState = remember { SnackbarHostState() }
 
+        val orientation = LocalConfiguration.current.orientation
+        val columns by viewModel.getColumns(orientation).collectAsState()
+
         Scaffold(
             topBar = { scrollBehavior ->
                 SearchToolbar(
@@ -105,7 +108,8 @@ data class MigrateSourceSearchScreen(
             BrowseSourceContent(
                 source = source,
                 mangaList = viewModel.mangaPagerFlowFlow.collectAsLazyPagingItems(),
-                columns = viewModel.getColumnsPreference(LocalConfiguration.current.orientation),
+                columns = columns,
+                onColumnsChange = { viewModel.setColumns(orientation, it) },
                 displayMode = viewModel.displayMode,
                 snackbarHostState = snackbarHostState,
                 contentPadding = paddingValues,

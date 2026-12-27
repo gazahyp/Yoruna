@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExposedDropdownMenu
@@ -54,6 +55,8 @@ import mihon.icons.materialsymbols.roundedfilled.DisabledByDefault
 import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.TriState
 import tachiyomi.core.common.preference.toggle
+import tachiyomi.presentation.core.components.glass.glassBorder
+import tachiyomi.presentation.core.components.glass.glassBubble
 import tachiyomi.presentation.core.components.material.DISABLED_ALPHA
 import tachiyomi.presentation.core.components.material.Slider
 import tachiyomi.presentation.core.components.material.padding
@@ -65,6 +68,12 @@ import tachiyomi.presentation.core.util.secondaryItemAlpha
 object SettingsItemsPaddings {
     val Horizontal = 24.dp
     val Vertical = 10.dp
+}
+
+/** Room between the edge of a bubble and what is in it. */
+private object BubblePaddings {
+    val Horizontal = 14.dp
+    val Vertical = 11.dp
 }
 
 @Composable
@@ -193,10 +202,9 @@ fun SliderItem(
         onChange = onChange,
         titleStyle = labelStyle,
         pillColor = pillColor,
-        modifier = Modifier.padding(
-            horizontal = SettingsItemsPaddings.Horizontal,
-            vertical = SettingsItemsPaddings.Vertical,
-        ),
+        modifier = Modifier
+            .glassBubble()
+            .padding(horizontal = BubblePaddings.Horizontal, vertical = BubblePaddings.Vertical),
     )
 }
 
@@ -309,13 +317,16 @@ fun SelectItem(
                     expanded = expanded,
                 )
             },
-            colors = ExposedDropdownMenuDefaults.textFieldColors(),
+            shape = RoundedCornerShape(18.dp),
+            colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
         )
 
         ExposedDropdownMenu(
             modifier = Modifier.exposedDropdownSize(),
             expanded = expanded,
             onDismissRequest = { expanded = false },
+            shape = MaterialTheme.shapes.large,
+            border = glassBorder(),
         ) {
             options.forEachIndexed { index, text ->
                 DropdownMenuItem(
@@ -340,6 +351,7 @@ fun TriStateItem(
 ) {
     Row(
         modifier = Modifier
+            .glassBubble()
             .clickable(
                 enabled = enabled && onClick != null,
                 onClick = {
@@ -351,12 +363,9 @@ fun TriStateItem(
                 },
             )
             .fillMaxWidth()
-            .padding(
-                horizontal = SettingsItemsPaddings.Horizontal,
-                vertical = SettingsItemsPaddings.Vertical,
-            ),
+            .padding(horizontal = BubblePaddings.Horizontal, vertical = BubblePaddings.Vertical),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.large),
+        horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.medium),
     ) {
         val stateAlpha = if (enabled && onClick != null) 1f else DISABLED_ALPHA
 
@@ -394,6 +403,7 @@ fun TextItem(label: String, value: String, onChange: (String) -> Unit) {
         value = value,
         onValueChange = onChange,
         singleLine = true,
+        shape = RoundedCornerShape(18.dp),
     )
 }
 
@@ -440,14 +450,12 @@ private fun BaseSettingsItem(
 ) {
     Row(
         modifier = Modifier
+            .glassBubble()
             .clickable(onClick = onClick)
             .fillMaxWidth()
-            .padding(
-                horizontal = SettingsItemsPaddings.Horizontal,
-                vertical = SettingsItemsPaddings.Vertical,
-            ),
+            .padding(horizontal = BubblePaddings.Horizontal, vertical = BubblePaddings.Vertical),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(24.dp),
+        horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.medium),
     ) {
         widget(this)
         Text(

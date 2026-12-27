@@ -27,6 +27,11 @@ class SourcePreferences(
         LibraryDisplayMode.Serializer::deserialize,
     )
 
+    /** Covers per row in a source: 0 is automatic, [COLUMNS_LIKE_LIBRARY] follows the library. */
+    val portraitColumns: Preference<Int> = preferenceStore.getInt("browse_columns_portrait", COLUMNS_LIKE_LIBRARY)
+
+    val landscapeColumns: Preference<Int> = preferenceStore.getInt("browse_columns_landscape", COLUMNS_LIKE_LIBRARY)
+
     val enabledLanguages: Preference<Set<String>> = preferenceStore.getStringSet(
         "source_languages",
         LocaleHelper.getDefaultEnabledLanguages(),
@@ -101,4 +106,8 @@ class SourcePreferences(
         "migration_hide_without_updates",
         false,
     )
+
+    companion object {
+        const val COLUMNS_LIKE_LIBRARY = -1
+    }
 }

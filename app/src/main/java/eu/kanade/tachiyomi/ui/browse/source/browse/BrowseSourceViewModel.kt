@@ -1,11 +1,9 @@
 package eu.kanade.tachiyomi.ui.browse.source.browse
 
 import android.content.res.Configuration
-import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.paging.Pager
@@ -29,12 +27,15 @@ import eu.kanade.tachiyomi.data.cache.CoverCache
 import eu.kanade.tachiyomi.source.Source
 import eu.kanade.tachiyomi.source.model.FilterList
 import eu.kanade.tachiyomi.util.removeCovers
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.WhileSubscribed
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filter
@@ -45,6 +46,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import mihon.core.metro.AppCoroutineScope
 import tachiyomi.core.common.preference.CheckboxState
+import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.mapAsCheckboxState
 import tachiyomi.domain.category.interactor.GetCategories
 import tachiyomi.domain.category.interactor.SetMangaCategories
@@ -58,8 +60,6 @@ import tachiyomi.domain.manga.model.MangaUpdate
 import tachiyomi.domain.manga.model.MangaWithChapterCount
 import tachiyomi.domain.source.interactor.GetRemoteManga
 import tachiyomi.domain.source.service.SourceManager
-import kotlin.time.Clock
-import kotlin.time.Duration.Companion.seconds
 import eu.kanade.tachiyomi.source.model.Filter as SourceModelFilter
 
 @AssistedInject
@@ -68,7 +68,7 @@ class BrowseSourceViewModel(
     @Assisted listingQuery: String?,
     @AppCoroutineScope private val appScope: CoroutineScope,
     private val sourceManager: SourceManager,
-    sourcePreferences: SourcePreferences,
+    private val sourcePreferences: SourcePreferences,
     private val libraryPreferences: LibraryPreferences,
     private val coverCache: CoverCache,
     private val getRemoteManga: GetRemoteManga,
@@ -146,14 +146,26 @@ class BrowseSourceViewModel(
         }
         .stateIn(viewModelScope, SharingStarted.Lazily, emptyFlow())
 
-    fun getColumnsPreference(orientation: Int): GridCells {
-        val isLandscape = orientation == Configuration.ORIENTATION_LANDSCAPE
-        val columns = if (isLandscape) {
-            libraryPreferences.landscapeColumns
+    private val portraitColumns = columns(sourcePreferences.portraitColumns, libraryPreferences.portraitColumns)
+    private val landscapeColumns = columns(sourcePreferences.landscapeColumns, libraryPreferences.landscapeColumns)
+
+    private fun columns(own: Preference<Int>, library: Preference<Int>): StateFlow<Int> {
+        fun pick(own: Int, library: Int) = if (own == SourcePreferences.COLUMNS_LIKE_LIBRARY) library else own
+        return combine(own.changes(), library.changes(), ::pick)
+            .stateIn(viewModelScope, SharingStarted.Eagerly, pick(own.get(), library.get()))
+    }
+
+    /** Covers per row, 0 is automatic. */
+    fun getColumns(orientation: Int): StateFlow<Int> {
+        return if (orientation == Configuration.ORIENTATION_LANDSCAPE) landscapeColumns else portraitColumns
+    }
+
+    fun setColumns(orientation: Int, columns: Int) {
+        if (orientation == Configuration.ORIENTATION_LANDSCAPE) {
+            sourcePreferences.landscapeColumns.set(columns)
         } else {
-            libraryPreferences.portraitColumns
-        }.get()
-        return if (columns == 0) GridCells.Adaptive(128.dp) else GridCells.Fixed(columns)
+            sourcePreferences.portraitColumns.set(columns)
+        }
     }
 
     fun resetFilters() {

@@ -5,9 +5,13 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.ContentTransform
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.rememberLifecycleOwner
 import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.core.screen.ScreenKey
 import cafe.adriel.voyager.core.screen.uniqueScreenKey
@@ -35,6 +39,24 @@ interface AssistContentScreen {
     fun onProvideAssistUrl(): String?
 }
 
+/**
+ * Gives a screen a lifecycle that follows [parent], the owner that is current outside of the screen.
+ *
+ * Voyager keeps one lifecycle owner per screen and ties it to the first activity that shows the screen. When that
+ * activity is recreated, for example after a theme change, the screen keeps listening to the destroyed activity and
+ * never sees another resume.
+ */
+@Composable
+fun ProvideScreenLifecycle(
+    parent: LifecycleOwner,
+    content: @Composable () -> Unit,
+) {
+    CompositionLocalProvider(
+        LocalLifecycleOwner provides rememberLifecycleOwner(parent = parent),
+        content = content,
+    )
+}
+
 @Composable
 fun DefaultNavigatorScreenTransition(
     navigator: Navigator,
@@ -60,6 +82,7 @@ fun ScreenTransition(
     modifier: Modifier = Modifier,
     content: ScreenTransitionContent = { it.Content() },
 ) {
+    val lifecycleOwner = LocalLifecycleOwner.current
     AnimatedContent(
         targetState = navigator.lastItem,
         transitionSpec = transition,
@@ -67,7 +90,9 @@ fun ScreenTransition(
         label = "transition",
     ) { screen ->
         navigator.saveableState("transition", screen) {
-            content(screen)
+            ProvideScreenLifecycle(lifecycleOwner) {
+                content(screen)
+            }
         }
     }
 

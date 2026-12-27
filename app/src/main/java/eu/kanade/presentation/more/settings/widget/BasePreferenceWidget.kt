@@ -31,8 +31,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import eu.kanade.presentation.more.settings.LocalPreferenceHighlighted
 import eu.kanade.presentation.more.settings.LocalPreferenceMinHeight
-import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.delay
+import tachiyomi.presentation.core.components.glass.GlassIconChip
 
 @Composable
 internal fun BasePreferenceWidget(
@@ -54,10 +55,7 @@ internal fun BasePreferenceWidget(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
-            Box(
-                modifier = Modifier.padding(start = PrefsHorizontalPadding, end = 8.dp),
-                content = { icon() },
-            )
+            GlassIconChip(modifier = Modifier.padding(start = PrefsHorizontalPadding)) { icon() }
         }
         Column(
             modifier = Modifier

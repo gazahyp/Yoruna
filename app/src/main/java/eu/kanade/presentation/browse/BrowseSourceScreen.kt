@@ -1,6 +1,9 @@
 package eu.kanade.presentation.browse
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.material3.SnackbarDuration
@@ -10,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
 import eu.kanade.presentation.browse.components.BrowseSourceComfortableGrid
@@ -29,17 +33,22 @@ import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.source.model.StubSource
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.Scaffold
+import tachiyomi.presentation.core.components.pinchToChangeColumns
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.screens.EmptyScreen
 import tachiyomi.presentation.core.screens.EmptyScreenAction
 import tachiyomi.presentation.core.screens.LoadingScreen
 import tachiyomi.source.local.LocalSource
 
+/** Smallest cover width when the number of columns is automatic. */
+private val AutoCellWidth = 128.dp
+
 @Composable
 fun BrowseSourceContent(
     source: Source?,
     mangaList: LazyPagingItems<StateFlow<Manga>>,
-    columns: GridCells,
+    columns: Int,
+    onColumnsChange: (Int) -> Unit,
     displayMode: LibraryDisplayMode,
     snackbarHostState: SnackbarHostState,
     contentPadding: PaddingValues,
@@ -116,32 +125,45 @@ fun BrowseSourceContent(
         return
     }
 
-    when (displayMode) {
-        LibraryDisplayMode.ComfortableGrid -> {
-            BrowseSourceComfortableGrid(
-                mangaList = mangaList,
-                columns = columns,
-                contentPadding = contentPadding,
-                onMangaClick = onMangaClick,
-                onMangaLongClick = onMangaLongClick,
-            )
-        }
-        LibraryDisplayMode.List -> {
-            BrowseSourceList(
-                mangaList = mangaList,
-                contentPadding = contentPadding,
-                onMangaClick = onMangaClick,
-                onMangaLongClick = onMangaLongClick,
-            )
-        }
-        LibraryDisplayMode.CompactGrid, LibraryDisplayMode.CoverOnlyGrid -> {
-            BrowseSourceCompactGrid(
-                mangaList = mangaList,
-                columns = columns,
-                contentPadding = contentPadding,
-                onMangaClick = onMangaClick,
-                onMangaLongClick = onMangaLongClick,
-            )
+    if (displayMode == LibraryDisplayMode.List) {
+        BrowseSourceList(
+            mangaList = mangaList,
+            contentPadding = contentPadding,
+            onMangaClick = onMangaClick,
+            onMangaLongClick = onMangaLongClick,
+        )
+        return
+    }
+
+    val gridCells = if (columns == 0) GridCells.Adaptive(AutoCellWidth) else GridCells.Fixed(columns)
+    BoxWithConstraints {
+        val autoColumns = (maxWidth / AutoCellWidth).toInt().coerceAtLeast(1)
+        Box(
+            // The whole screen reacts, also below a short list
+            modifier = Modifier
+                .fillMaxSize()
+                .pinchToChangeColumns(
+                    columns = { if (columns == 0) autoColumns else columns },
+                    onChange = onColumnsChange,
+                ),
+        ) {
+            if (displayMode == LibraryDisplayMode.ComfortableGrid) {
+                BrowseSourceComfortableGrid(
+                    mangaList = mangaList,
+                    columns = gridCells,
+                    contentPadding = contentPadding,
+                    onMangaClick = onMangaClick,
+                    onMangaLongClick = onMangaLongClick,
+                )
+            } else {
+                BrowseSourceCompactGrid(
+                    mangaList = mangaList,
+                    columns = gridCells,
+                    contentPadding = contentPadding,
+                    onMangaClick = onMangaClick,
+                    onMangaLongClick = onMangaLongClick,
+                )
+            }
         }
     }
 }

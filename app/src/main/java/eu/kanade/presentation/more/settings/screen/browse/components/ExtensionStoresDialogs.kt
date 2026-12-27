@@ -1,12 +1,13 @@
 package eu.kanade.presentation.more.settings.screen.browse.components
 
+import android.content.ClipboardManager
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -18,10 +19,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.core.content.getSystemService
 import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.components.material.AlertDialog
 import tachiyomi.presentation.core.i18n.stringResource
+import androidx.compose.ui.res.stringResource as androidStringResource
 
 @Composable
 fun ExtensionStoreCreateDialog(
@@ -31,10 +36,11 @@ fun ExtensionStoreCreateDialog(
     processing: Boolean,
     errorMessage: String?,
 ) {
+    val context = LocalContext.current
     val state = rememberTextFieldState()
     val storeAlreadyExists by remember(storeIndexUrls) {
         derivedStateOf {
-            val indexUrl = state.text.toString()
+            val indexUrl = state.text.trim().toString()
             storeIndexUrls.contains(indexUrl)
         }
     }
@@ -55,6 +61,20 @@ fun ExtensionStoreCreateDialog(
                 label = {
                     Text(text = stringResource(MR.strings.extensionStoresScreen_addStoreInput_inputLabel))
                 },
+                trailingIcon = {
+                    TextButton(
+                        onClick = {
+                            context.getSystemService<ClipboardManager>()
+                                ?.primaryClip
+                                ?.takeIf { it.itemCount > 0 }
+                                ?.getItemAt(0)
+                                ?.coerceToText(context)
+                                ?.let { state.setTextAndPlaceCursorAtEnd(it.trim().toString()) }
+                        },
+                    ) {
+                        Text(text = androidStringResource(android.R.string.paste))
+                    }
+                },
                 supportingText = {
                     val msgRes = if (storeAlreadyExists) {
                         MR.strings.extensionStoresScreen_addStore_alreadyExists
@@ -70,8 +90,8 @@ fun ExtensionStoreCreateDialog(
         },
         confirmButton = {
             TextButton(
-                onClick = { onCreate(state.text.toString()) },
-                enabled = !processing && state.text.isNotEmpty() && !storeAlreadyExists,
+                onClick = { onCreate(state.text.trim().toString()) },
+                enabled = !processing && state.text.isNotBlank() && !storeAlreadyExists,
             ) {
                 Text(
                     text = stringResource(

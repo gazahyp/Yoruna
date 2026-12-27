@@ -4,7 +4,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -13,9 +13,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEachIndexed
 import eu.kanade.presentation.more.settings.screen.SearchableSettings
 import eu.kanade.presentation.more.settings.widget.PreferenceGroupHeader
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
 import tachiyomi.presentation.core.components.ScrollbarLazyColumn
-import kotlin.time.Duration.Companion.seconds
+import tachiyomi.presentation.core.components.glass.glassSegment
 
 /**
  * Preference Screen composable which contains a list of [Preference] items
@@ -60,10 +61,11 @@ fun PreferenceScreen(
                             )
                         }
                     }
-                    items(preference.preferenceItems) { item ->
+                    itemsIndexed(preference.preferenceItems) { index, item ->
                         PreferenceItem(
                             item = item,
                             highlightKey = highlightKey,
+                            modifier = preference.preferenceItems.bubbleModifier(index),
                         )
                     }
                     item {
@@ -78,11 +80,26 @@ fun PreferenceScreen(
                     PreferenceItem(
                         item = preference,
                         highlightKey = highlightKey,
+                        modifier = items.bubbleModifier(i),
                     )
                 }
             }
         }
     }
+}
+
+/** Joins neighbouring items to one block of bubbles. Headings and plain info text end a block. */
+@Composable
+private fun List<Preference>.bubbleModifier(index: Int): Modifier {
+    if (!get(index).isBubble()) return Modifier
+    return Modifier.glassSegment(
+        isFirst = subList(0, index).lastOrNull { it.visible }?.isBubble() != true,
+        isLast = subList(index + 1, size).firstOrNull { it.visible }?.isBubble() != true,
+    )
+}
+
+private fun Preference.isBubble(): Boolean {
+    return this is Preference.PreferenceItem<*, *> && this !is Preference.PreferenceItem.InfoPreference
 }
 
 private fun List<Preference>.findHighlightedIndex(highlightKey: String): Int {

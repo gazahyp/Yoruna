@@ -9,7 +9,6 @@ import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
@@ -69,6 +68,7 @@ import tachiyomi.domain.source.service.SourceManager
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.FastScrollLazyColumn
 import tachiyomi.presentation.core.components.Pill
+import tachiyomi.presentation.core.components.material.GlassCard
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
@@ -246,7 +246,7 @@ class MigrationConfigScreen(private val mangaIds: Collection<Long>) : Screen() {
             key = key(source),
             enabled = dragEnabled,
         ) { _ ->
-            ElevatedCard(
+            GlassCard(
                 shape = shape,
                 modifier = Modifier
                     .padding(horizontal = MaterialTheme.padding.medium)

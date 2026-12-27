@@ -30,10 +30,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import cafe.adriel.voyager.navigator.tab.LocalTabNavigator
 import cafe.adriel.voyager.navigator.tab.TabNavigator
+import eu.kanade.presentation.util.ProvideScreenLifecycle
 import eu.kanade.presentation.util.Screen
 import eu.kanade.presentation.util.isTabletUi
 import eu.kanade.tachiyomi.ui.browse.BrowseTab
@@ -105,6 +107,7 @@ object HomeScreen : Screen() {
                 }
 
                 val content: @Composable () -> Unit = {
+                    val lifecycleOwner = LocalLifecycleOwner.current
                     AnimatedContent(
                         targetState = tabNavigator.current,
                         transitionSpec = {
@@ -116,7 +119,9 @@ object HomeScreen : Screen() {
                         label = "tabContent",
                     ) {
                         tabNavigator.saveableState(key = "currentTab", it) {
-                            it.Content()
+                            ProvideScreenLifecycle(lifecycleOwner) {
+                                it.Content()
+                            }
                         }
                     }
                 }

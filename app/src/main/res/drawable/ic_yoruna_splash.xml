@@ -1,0 +1,36 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="288dp"
+    android:height="288dp"
+    android:viewportWidth="576"
+    android:viewportHeight="576">
+    <group android:translateX="72" android:translateY="78">
+        <path android:pathData="M224,92A62,62 0 1,0 275,177A52,52 0 0,1 224,92Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="linear" android:startX="180" android:startY="96" android:endX="250" android:endY="222">
+                    <item android:offset="0" android:color="#FFFFFBE8" />
+                    <item android:offset="1" android:color="#FFFFD584" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:pathData="M264,123Q266.2,135.8 279,138Q266.2,140.2 264,153Q261.8,140.2 249,138Q261.8,135.8 264,123Z" android:fillColor="#FFFFFFFF" />
+        <path android:pathData="M212,242C188,219 152,212 118,217Q109,218 109,227V298Q109,307 118,306C152,302 188,308 212,329Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="linear" android:startX="118" android:startY="212" android:endX="206" android:endY="326">
+                    <item android:offset="0" android:color="#F2E4ECFF" />
+                    <item android:offset="1" android:color="#D96A8CF7" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:pathData="M220,242C244,219 280,212 314,217Q323,218 323,227V298Q323,307 314,306C280,302 244,308 220,329Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="linear" android:startX="314" android:startY="212" android:endX="226" android:endY="326">
+                    <item android:offset="0" android:color="#F7FFFFFF" />
+                    <item android:offset="1" android:color="#E08DAEFF" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:pathData="M210,240C187,219 152,212 118,217Q109,218 109,227V298" android:strokeWidth="3" android:strokeColor="#CCFFFFFF" android:strokeLineCap="round" />
+        <path android:pathData="M222,240C245,219 280,212 314,217Q323,218 323,227V298" android:strokeWidth="3" android:strokeColor="#FFFFFFFF" android:strokeLineCap="round" />
+    </group>
+</vector>

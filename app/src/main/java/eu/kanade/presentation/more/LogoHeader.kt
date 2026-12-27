@@ -36,7 +36,7 @@ fun LogoHeader() {
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                painter = painterResource(R.drawable.ic_mihon),
+                painter = painterResource(R.drawable.ic_yoruna),
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(76.dp),

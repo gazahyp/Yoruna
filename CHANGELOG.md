@@ -2,6 +2,10 @@
 
 Riwayat sebelum Yoruna ada di [catatan perubahan Mihon](https://github.com/mihonapp/mihon/blob/main/CHANGELOG.md).
 
+## 1.0.2
+
+- Ikon baru bergaya langit malam: bulan sabit di atas buku kaca, juga di layar pembuka dan notifikasi
+
 ## 1.0.1
 
 - Status izin di layar Selamat Datang sekarang langsung berubah setelah diizinkan, juga setelah tema diganti

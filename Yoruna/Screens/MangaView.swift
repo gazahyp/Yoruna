@@ -1,0 +1,217 @@
+import SwiftUI
+
+struct ReaderTarget: Identifiable {
+    let chapter: Chapter
+    var id: String { chapter.id }
+}
+
+struct MangaView: View {
+    @Environment(Library.self) private var library
+    @Environment(AppSettings.self) private var settings
+    @Environment(\.dismiss) private var dismiss
+    let manga: Manga
+
+    @State private var chapters: [Chapter] = []
+    @State private var isLoading = true
+    @State private var errorText: String?
+    @State private var isSummaryOpen = false
+    @State private var target: ReaderTarget?
+    @State private var asksDelete = false
+    @State private var attempt = 0
+
+    private var entry: LibraryEntry? { library.entries[manga.id] }
+
+    /// The chapter to go on with: the one that was open, or the first unread one.
+    private var next: Chapter? {
+        if let last = entry?.lastChapter, !library.isRead(last, of: manga), chapters.contains(where: { $0.id == last.id }) {
+            return last
+        }
+        return chapters.last { !library.isRead($0, of: manga) } ?? chapters.last
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                header
+                if !manga.summary.isEmpty { summary }
+                chapterList
+            }
+            .padding(16)
+        }
+        .themedPage()
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if manga.origin == .local {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(role: .destructive) { asksDelete = true } label: { Label("Hapus", systemImage: "trash") }
+                }
+            } else if let url = URL(string: "https://mangadex.org/title/\(manga.id)") {
+                ToolbarItem(placement: .topBarTrailing) { ShareLink(item: url) }
+            }
+        }
+        .confirmationDialog(
+            "Hapus komik ini beserta berkasnya dari Yoruna?",
+            isPresented: $asksDelete,
+            titleVisibility: .visible
+        ) {
+            Button("Hapus", role: .destructive) {
+                library.deleteLocal(manga)
+                dismiss()
+            }
+        }
+        .task(id: "\(settings.language)\(attempt)") { await load() }
+        .fullScreenCover(item: $target) { target in
+            ReaderView(manga: manga, chapters: chapters.reversed(), chapter: target.chapter)
+        }
+    }
+
+    private var summary: some View {
+        Text(manga.summary)
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+            .lineLimit(isSummaryOpen ? nil : 4)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(16)
+            .glassCard()
+            .onTapGesture { withAnimation(.spring) { isSummaryOpen.toggle() } }
+    }
+
+    private var header: some View {
+        HStack(alignment: .top, spacing: 16) {
+            CoverImage(url: manga.coverURL)
+                .frame(width: 124)
+                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .glassCard(18)
+            VStack(alignment: .leading, spacing: 8) {
+                Text(manga.title).font(.title3.bold()).lineLimit(4)
+                if !manga.author.isEmpty {
+                    Text(manga.author).font(.subheadline).foregroundStyle(.secondary)
+                }
+                Text(([manga.status] + manga.tags.prefix(3)).filter { !$0.isEmpty }.joined(separator: ", "))
+                    .font(.caption)
+                    .foregroundStyle(settings.theme.secondary)
+                HStack {
+                    if let next {
+                        Button {
+                            target = ReaderTarget(chapter: next)
+                        } label: {
+                            Label(entry?.lastRead == nil ? "Baca" : "Lanjut", systemImage: "play.fill")
+                                .foregroundStyle(settings.theme.background)
+                        }
+                        .buttonStyle(.borderedProminent)
+                    }
+                    if manga.origin != .local {
+                        Button {
+                            withAnimation(.bouncy) { library.toggleSaved(manga) }
+                        } label: {
+                            Image(systemName: library.isSaved(manga) ? "heart.fill" : "heart")
+                        }
+                        .buttonStyle(.bordered)
+                        .accessibilityLabel(library.isSaved(manga) ? "Hapus dari koleksi" : "Simpan ke koleksi")
+                    }
+                }
+                .buttonBorderShape(.capsule)
+                .padding(.top, 4)
+            }
+        }
+    }
+
+    @ViewBuilder private var chapterList: some View {
+        if isLoading {
+            ProgressView().frame(maxWidth: .infinity).padding(30)
+        } else if let errorText {
+            VStack(spacing: 14) {
+                EmptyNote(icon: "wifi.exclamationmark", title: "Bab belum bisa dimuat", text: errorText)
+                Button("Coba lagi") { attempt += 1 }.buttonStyle(.borderedProminent)
+            }
+        } else if chapters.isEmpty {
+            EmptyNote(icon: "book.closed", title: "Belum ada bab", text: "Coba bahasa komik lain di Jelajah.")
+        } else {
+            Text("\(chapters.count) bab").font(.headline)
+            LazyVStack(spacing: 8) {
+                ForEach(chapters) { chapter in
+                    ChapterRow(manga: manga, chapter: chapter) { target = ReaderTarget(chapter: chapter) }
+                }
+            }
+        }
+    }
+
+    private func load() async {
+        if manga.origin == .local {
+            chapters = (entry?.localChapters ?? []).reversed()
+            isLoading = false
+            return
+        }
+        isLoading = true
+        errorText = nil
+        do {
+            chapters = try await MangaDex.shared.chapters(of: manga.id, language: settings.language)
+        } catch {
+            if Task.isCancelled { return }
+            errorText = error.localizedDescription
+        }
+        isLoading = false
+    }
+}
+
+private struct ChapterRow: View {
+    @Environment(Library.self) private var library
+    let manga: Manga
+    let chapter: Chapter
+    let onOpen: () -> Void
+
+    var body: some View {
+        let isRead = library.isRead(chapter, of: manga)
+        let page = library.page(of: chapter, in: manga)
+        HStack {
+            Button(action: onOpen) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(chapter.name).font(.subheadline.weight(.semibold)).lineLimit(1)
+                    Text(details(page: page)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            if manga.origin != .local { downloadButton }
+        }
+        .opacity(isRead ? 0.5 : 1)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .glassCard(18)
+        .contextMenu {
+            Button(
+                isRead ? "Tandai belum dibaca" : "Tandai sudah dibaca",
+                systemImage: isRead ? "circle" : "checkmark.circle"
+            ) {
+                library.setRead(!isRead, chapter, of: manga)
+            }
+        }
+    }
+
+    private func details(page: Int) -> String {
+        var parts: [String] = []
+        if page > 0 { parts.append("Halaman \(page + 1)") }
+        if let date = chapter.date { parts.append(date.formatted(date: .abbreviated, time: .omitted)) }
+        if !chapter.group.isEmpty { parts.append(chapter.group) }
+        return parts.joined(separator: " · ")
+    }
+
+    @ViewBuilder private var downloadButton: some View {
+        if let share = library.downloading[chapter.id] {
+            ProgressView(value: share).progressViewStyle(.circular).frame(width: 32)
+        } else if library.downloaded.contains(chapter.id) {
+            Menu {
+                Button("Hapus unduhan", systemImage: "trash", role: .destructive) { library.deleteDownload(chapter) }
+            } label: {
+                Image(systemName: "checkmark.circle.fill").frame(width: 32, height: 32)
+            }
+            .accessibilityLabel("Sudah diunduh")
+        } else {
+            Button { library.download(chapter) } label: {
+                Image(systemName: "arrow.down.circle").frame(width: 32, height: 32)
+            }
+            .accessibilityLabel("Unduh")
+        }
+    }
+}

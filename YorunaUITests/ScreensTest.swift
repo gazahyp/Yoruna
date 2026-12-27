@@ -51,6 +51,17 @@ final class ScreensTest: XCTestCase {
         shot("08-riwayat")
     }
 
+    func testUpdateIcon() {
+        app.terminate()
+        app.launchArguments += ["-ujiVersi", "v9.9.9"]
+        app.launch()
+        XCTAssertTrue(app.descendants(matching: .any)["ikon-update"].firstMatch.waitForExistence(timeout: 10))
+        shot("20-ikon-update")
+        tab("Lainnya")
+        sleep(1)
+        shot("21-lainnya-update")
+    }
+
     func testMusicAndThemes() {
         tab("Lainnya")
         sleep(1)

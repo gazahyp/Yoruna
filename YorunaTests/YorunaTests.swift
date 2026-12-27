@@ -20,6 +20,13 @@ final class YorunaTests: XCTestCase {
         }
     }
 
+    func testOnlyANewerVersionIsAnUpdate() {
+        XCTAssertTrue(AppUpdate.isNewer("1.0.10", than: "1.0.9"))
+        XCTAssertTrue(AppUpdate.isNewer("1.1.0", than: "1.0.9"))
+        XCTAssertFalse(AppUpdate.isNewer("1.0.0", than: "1.0.0"))
+        XCTAssertFalse(AppUpdate.isNewer("1.0.0", than: "1.1.0"))
+    }
+
     func testMangaWithEmptyDescriptionIsRead() throws {
         let json = """
         {"data":[{"id":"a1","attributes":{"title":{"ja-ro":"Yoru"},"altTitles":[{"en":"Night"}],"description":[],

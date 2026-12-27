@@ -5,6 +5,7 @@ struct YorunaApp: App {
     @State private var library = Library()
     @State private var settings = AppSettings()
     @State private var music = MusicPlayer()
+    @State private var update = AppUpdate()
 
     var body: some Scene {
         WindowGroup {
@@ -12,6 +13,8 @@ struct YorunaApp: App {
                 .environment(library)
                 .environment(settings)
                 .environment(music)
+                .environment(update)
+                .task { await update.check() }
                 .tint(settings.theme.primary)
                 .preferredColorScheme(.dark)
         }

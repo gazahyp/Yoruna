@@ -3,12 +3,21 @@ import SwiftUI
 struct SettingsView: View {
     @Environment(AppSettings.self) private var settings
     @Environment(MusicPlayer.self) private var music
+    @Environment(AppUpdate.self) private var update
 
     var body: some View {
         @Bindable var settings = settings
         NavigationStack {
             List {
                 Group {
+                    if let release = update.available {
+                        Section {
+                            Link(destination: release.html_url) {
+                                Label("Versi \(release.version) tersedia", systemImage: "arrow.down.circle.fill")
+                            }
+                        }
+                    }
+
                     Section {
                         themes
                         Stepper("Kolom koleksi: \(settings.columns)", value: $settings.columns, in: 2...5)
@@ -27,7 +36,7 @@ struct SettingsView: View {
                         Button { music.open() } label: { Label("Buka YouTube Music", systemImage: "music.note") }
                         Toggle("Ikon musik mengambang", isOn: $settings.showsMusicBubble)
                     } header: { Text("Musik") } footer: {
-                        Text("Ikonnya bisa digeser ke mana saja. Masuk dengan akunmu lewat halaman musiknya.")
+                        Text("Geser ikonnya ke mana saja. Masuk akun lewat halaman musik.")
                     }
 
                     Section {
@@ -35,11 +44,11 @@ struct SettingsView: View {
                             ForEach(DnsChoice.allCases) { Text($0.name).tag($0) }
                         }
                     } header: { Text("Jaringan") } footer: {
-                        Text("DNS mencari alamat situs. Ganti kalau komik tidak mau dimuat. Halaman musik tetap memakai DNS iPhone.")
+                        Text("Ganti kalau komik tidak mau dimuat. Tidak berlaku untuk musik.")
                     }
 
                     Section {
-                        LabeledContent("Versi", value: version)
+                        LabeledContent("Versi", value: AppUpdate.installedVersion)
                         LabeledContent("Dibuat oleh", value: "Gaza")
                         Link("Komik dari MangaDex", destination: URL(string: "https://mangadex.org")!)
                         Link("Pembuka ZIP: ZIPFoundation (MIT)", destination: URL(string: "https://github.com/weichsel/ZIPFoundation")!)
@@ -51,8 +60,6 @@ struct SettingsView: View {
             .navigationTitle("Lainnya")
         }
     }
-
-    private var version: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "" }
 
     private var themes: some View {
         ScrollView(.horizontal, showsIndicators: false) {

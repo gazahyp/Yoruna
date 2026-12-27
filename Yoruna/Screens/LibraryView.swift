@@ -58,6 +58,7 @@ struct MangaGrid: View {
 
 struct LibraryView: View {
     @Environment(Library.self) private var library
+    @Environment(AppUpdate.self) private var update
     @Environment(AppSettings.self) private var settings
     @State private var search = ""
     @State private var isImporting = false
@@ -91,6 +92,16 @@ struct LibraryView: View {
             .searchable(text: $search, prompt: "Cari di koleksi")
             .navigationDestination(for: Manga.self) { MangaView(manga: $0) }
             .toolbar {
+                if let release = update.available {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Link(destination: release.html_url) {
+                            Label("Versi \(release.version) tersedia", systemImage: "arrow.down.circle.fill")
+                                .symbolRenderingMode(.hierarchical)
+                                .font(.title3)
+                        }
+                        .accessibilityIdentifier("ikon-update")
+                    }
+                }
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     Menu {
                         Picker("Kolom", selection: $settings.columns) {

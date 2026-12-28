@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
@@ -24,7 +25,9 @@ import androidx.compose.ui.unit.sp
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.AppBarActions
 import eu.kanade.presentation.components.SearchToolbar
+import eu.kanade.tachiyomi.data.updater.AppUpdateDownloader
 import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Check
 import mihon.icons.materialsymbols.rounded.Download
 import mihon.icons.materialsymbols.rounded.FilterList
 import mihon.icons.materialsymbols.rounded.FlipToBack
@@ -45,6 +48,7 @@ fun LibraryToolbar(
     onClickSelectAll: () -> Unit,
     onClickInvertSelection: () -> Unit,
     appUpdateVersion: String?,
+    appUpdateDownload: AppUpdateDownloader.State,
     onClickAppUpdate: () -> Unit,
     onClickFilter: () -> Unit,
     onClickDisplay: () -> Unit,
@@ -67,6 +71,7 @@ fun LibraryToolbar(
         searchQuery = searchQuery,
         onSearchQueryChange = onSearchQueryChange,
         appUpdateVersion = appUpdateVersion,
+        appUpdateDownload = appUpdateDownload,
         onClickAppUpdate = onClickAppUpdate,
         onClickFilter = onClickFilter,
         onClickDisplay = onClickDisplay,
@@ -84,6 +89,7 @@ private fun LibraryRegularToolbar(
     searchQuery: String?,
     onSearchQueryChange: (String?) -> Unit,
     appUpdateVersion: String?,
+    appUpdateDownload: AppUpdateDownloader.State,
     onClickAppUpdate: () -> Unit,
     onClickFilter: () -> Unit,
     onClickDisplay: () -> Unit,
@@ -127,7 +133,11 @@ private fun LibraryRegularToolbar(
         actions = {
             val filterTint = if (hasFilters) MaterialTheme.colorScheme.active else LocalContentColor.current
             if (appUpdateVersion != null) {
-                AppUpdateButton(version = appUpdateVersion, onClick = onClickAppUpdate)
+                AppUpdateButton(
+                    version = appUpdateVersion,
+                    download = appUpdateDownload,
+                    onClick = onClickAppUpdate,
+                )
             }
             val displayTitle = stringResource(MR.strings.action_customize_display)
             AppBarActions(
@@ -167,11 +177,31 @@ private fun LibraryRegularToolbar(
     )
 }
 
-/** Only visible while a newer version is waiting. */
+/** Only visible while a newer version is waiting. A ring around it shows how far its download is. */
 @Composable
-private fun AppUpdateButton(version: String, onClick: () -> Unit) {
-    val label = stringResource(MR.strings.app_update_ready, version)
+private fun AppUpdateButton(version: String, download: AppUpdateDownloader.State, onClick: () -> Unit) {
+    val stage = if (download.version == version) download.stage else AppUpdateDownloader.Stage.Available
+    val label = when (stage) {
+        AppUpdateDownloader.Stage.Downloading -> stringResource(MR.strings.app_update_downloading, version)
+        AppUpdateDownloader.Stage.Downloaded -> stringResource(MR.strings.app_update_downloaded, version)
+        else -> stringResource(MR.strings.app_update_ready, version)
+    }
     IconButton(onClick = onClick) {
+        if (stage == AppUpdateDownloader.Stage.Downloading) {
+            CircularProgressIndicator(
+                progress = { download.progress },
+                strokeWidth = 3.dp,
+                trackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.25f),
+                modifier = Modifier.size(34.dp),
+            )
+            Icon(
+                imageVector = MaterialSymbols.Rounded.Download,
+                contentDescription = label,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(18.dp),
+            )
+            return@IconButton
+        }
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
@@ -179,7 +209,11 @@ private fun AppUpdateButton(version: String, onClick: () -> Unit) {
                 .background(MaterialTheme.colorScheme.primary, CircleShape),
         ) {
             Icon(
-                imageVector = MaterialSymbols.Rounded.Download,
+                imageVector = if (stage == AppUpdateDownloader.Stage.Downloaded) {
+                    MaterialSymbols.Rounded.Check
+                } else {
+                    MaterialSymbols.Rounded.Download
+                },
                 contentDescription = label,
                 tint = MaterialTheme.colorScheme.onPrimary,
                 modifier = Modifier.size(20.dp),

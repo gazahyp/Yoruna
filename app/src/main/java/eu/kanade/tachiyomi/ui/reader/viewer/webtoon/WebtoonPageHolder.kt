@@ -184,13 +184,14 @@ class WebtoonPageHolder(
     private suspend fun setImage() {
         progressIndicator.setProgress(0)
 
-        val streamFn = page?.stream ?: return
+        val page = page ?: return
+        val streamFn = page.stream ?: return
 
         try {
             val buffer = withContext(Dispatchers.IO) { streamFn().use { Buffer().readFrom(it) } }
             // Splitting and merging decode the image, which is CPU work
             withContext(Dispatchers.Default) {
-                viewer.activity.viewModel.showTranslated(process(buffer), ::show)
+                viewer.activity.viewModel.showTranslated(page, process(buffer), ::show)
             }
         } catch (e: Throwable) {
             logcat(LogPriority.ERROR, e)

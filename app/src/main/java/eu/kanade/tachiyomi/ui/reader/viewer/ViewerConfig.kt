@@ -66,6 +66,12 @@ abstract class ViewerConfig(readerPreferences: ReaderPreferences, private val sc
             .register({}, { imagePropertyChangedListener?.invoke() })
         readerPreferences.translateTo
             .register({}, { imagePropertyChangedListener?.invoke() })
+        readerPreferences.translateFrom
+            .register({}, { imagePropertyChangedListener?.invoke() })
+        readerPreferences.translateEngine
+            .register({}, { imagePropertyChangedListener?.invoke() })
+        readerPreferences.translateTextSize
+            .register({}, { imagePropertyChangedListener?.invoke() })
 
         readerPreferences.alwaysShowChapterTransition
             .register({ alwaysShowChapterTransition = it })

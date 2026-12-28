@@ -50,6 +50,8 @@ fun InfoScreen(
     rejectText: String? = null,
     onRejectClick: (() -> Unit)? = null,
     rejectAction: (@Composable RowScope.() -> Unit)? = null,
+    /** Takes the place of the accept button, such as while something is in progress. */
+    acceptContent: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Scaffold(
@@ -73,12 +75,16 @@ fun InfoScreen(
                         vertical = MaterialTheme.padding.small,
                     ),
             ) {
-                Button(
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = canAccept,
-                    onClick = onAcceptClick,
-                ) {
-                    Text(text = acceptText)
+                if (acceptContent != null) {
+                    acceptContent()
+                } else {
+                    Button(
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = canAccept,
+                        onClick = onAcceptClick,
+                    ) {
+                        Text(text = acceptText)
+                    }
                 }
                 if (rejectText != null && onRejectClick != null) {
                     Row(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.extraSmall)) {

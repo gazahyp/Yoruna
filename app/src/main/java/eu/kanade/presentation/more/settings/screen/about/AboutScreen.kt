@@ -2,24 +2,23 @@ package eu.kanade.presentation.more.settings.screen.about
 
 import android.content.Context
 import android.text.format.DateFormat
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.components.AppBar
+import eu.kanade.presentation.more.AppUpdateCard
 import eu.kanade.presentation.more.LogoHeader
 import eu.kanade.presentation.more.MenuGroup
+import eu.kanade.presentation.more.ReleaseNotes
+import eu.kanade.presentation.more.WhatsNewCard
+import eu.kanade.presentation.more.settings.widget.SwitchPreferenceWidget
 import eu.kanade.presentation.more.settings.widget.TextPreferenceWidget
 import eu.kanade.presentation.util.LocalBackPress
 import eu.kanade.presentation.util.Screen
@@ -30,8 +29,8 @@ import eu.kanade.tachiyomi.util.lang.toDateTimestampString
 import eu.kanade.tachiyomi.util.system.copyToClipboard
 import eu.kanade.tachiyomi.util.system.isFossBuildType
 import eu.kanade.tachiyomi.util.system.isNightlyBuildType
-import eu.kanade.tachiyomi.util.system.toast
 import eu.kanade.tachiyomi.util.system.updaterEnabled
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -40,13 +39,14 @@ import kotlinx.datetime.toLocalDateTime
 import logcat.LogPriority
 import mihon.app.di.appGraph
 import tachiyomi.core.common.util.system.logcat
-import tachiyomi.domain.release.interactor.GetApplicationRelease
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.ScrollbarLazyColumn
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
+import tachiyomi.presentation.core.util.collectAsState
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
+import java.io.IOException
 import java.util.Locale
 import kotlin.time.Instant
 
@@ -58,8 +58,10 @@ object AboutScreen : Screen() {
         val context = LocalContext.current
         val handleBack = LocalBackPress.current
         val navigator = LocalNavigator.currentOrThrow
-        var isCheckingUpdates by remember { mutableStateOf(false) }
         val crashLogUtil = remember { context.appGraph.crashLogUtil }
+        val checker = remember { context.appGraph.updateChecker }
+        val downloader = remember { context.appGraph.updateDownloader }
+        val notes by produceState(emptyList<ReleaseNotes>()) { value = readNotes(context) }
         val is24HourSystem = rememberIs24HourSystem()
 
         Scaffold(
@@ -76,8 +78,50 @@ object AboutScreen : Screen() {
             ) {
                 item { LogoHeader() }
 
+                if (updaterEnabled) {
+                    item {
+                        val status by checker.status.collectAsState()
+                        val release by checker.available.collectAsState()
+                        val download by downloader.state.collectAsState()
+                        AppUpdateCard(
+                            status = status,
+                            release = release,
+                            download = download,
+                            onCheck = {
+                                scope.launch {
+                                    try {
+                                        checker.checkForUpdate(forceCheck = true)
+                                    } catch (e: CancellationException) {
+                                        throw e
+                                    } catch (e: Exception) {
+                                        // The card says that it failed
+                                        logcat(LogPriority.ERROR, e)
+                                    }
+                                }
+                            },
+                            onDownload = { downloader.start(it.version, it.downloadLink) },
+                            onCancelDownload = downloader::cancel,
+                            onInstall = { downloader.install(it.version, it.downloadLink) },
+                            onOpen = { navigator.push(NewUpdateScreen(it)) },
+                        )
+                    }
+                }
+
+                item { WhatsNewCard(notes = notes, installedVersion = BuildConfig.VERSION_NAME.substringBefore('-')) }
+
                 item {
                     MenuGroup {
+                        if (updaterEnabled) {
+                            val autoDownload = remember { context.appGraph.basePreferences.autoDownloadAppUpdate }
+                            val isAutoDownload by autoDownload.collectAsState()
+                            SwitchPreferenceWidget(
+                                title = stringResource(MR.strings.pref_auto_download_app_update),
+                                subtitle = stringResource(MR.strings.pref_auto_download_app_update_summary),
+                                checked = isAutoDownload,
+                                onCheckedChanged = autoDownload::set,
+                            )
+                        }
+
                         TextPreferenceWidget(
                             title = stringResource(MR.strings.version),
                             // Keyed on the system 12/24h setting, which can change while the app is backgrounded.
@@ -89,43 +133,6 @@ object AboutScreen : Screen() {
                             },
                         )
 
-                        if (updaterEnabled) {
-                            TextPreferenceWidget(
-                                title = stringResource(MR.strings.check_for_updates),
-                                widget = {
-                                    AnimatedVisibility(visible = isCheckingUpdates) {
-                                        CircularProgressIndicator(
-                                            modifier = Modifier.size(28.dp),
-                                            strokeWidth = 3.dp,
-                                        )
-                                    }
-                                },
-                                onPreferenceClick = {
-                                    if (!isCheckingUpdates) {
-                                        scope.launch {
-                                            isCheckingUpdates = true
-
-                                            checkVersion(
-                                                context = context,
-                                                onAvailableUpdate = { result ->
-                                                    val updateScreen = NewUpdateScreen(
-                                                        versionName = result.release.version,
-                                                        changelogInfo = result.release.info,
-                                                        releaseLink = result.release.releaseLink,
-                                                        downloadLink = result.release.downloadLink,
-                                                    )
-                                                    navigator.push(updateScreen)
-                                                },
-                                                onFinish = {
-                                                    isCheckingUpdates = false
-                                                },
-                                            )
-                                        }
-                                    }
-                                },
-                            )
-                        }
-
                         TextPreferenceWidget(
                             title = stringResource(MR.strings.licenses),
                             onPreferenceClick = { navigator.push(OpenSourceLicensesScreen()) },
@@ -136,34 +143,13 @@ object AboutScreen : Screen() {
         }
     }
 
-    /**
-     * Checks version and shows a user prompt if an update is available.
-     */
-    private suspend fun checkVersion(
-        context: Context,
-        onAvailableUpdate: (GetApplicationRelease.Result.NewUpdate) -> Unit,
-        onFinish: () -> Unit,
-    ) {
-        val updateChecker = context.appGraph.updateChecker
-        withContext(Dispatchers.Main) {
-            try {
-                when (val result = updateChecker.checkForUpdate(forceCheck = true)) {
-                    is GetApplicationRelease.Result.NewUpdate -> {
-                        onAvailableUpdate(result)
-                    }
-                    is GetApplicationRelease.Result.NoNewUpdate -> {
-                        context.toast(MR.strings.update_check_no_new_updates)
-                    }
-                    is GetApplicationRelease.Result.OsTooOld -> {
-                        context.toast(MR.strings.update_check_eol)
-                    }
-                }
-            } catch (e: Exception) {
-                context.toast(e.message)
-                logcat(LogPriority.ERROR, e)
-            } finally {
-                onFinish()
-            }
+    /** The changelog that is packed in the app. It has the installed version and all older ones. */
+    private suspend fun readNotes(context: Context): List<ReleaseNotes> = withContext(Dispatchers.IO) {
+        try {
+            ReleaseNotes.parse(context.assets.open("changelog.md").bufferedReader().use { it.readText() })
+        } catch (e: IOException) {
+            logcat(LogPriority.ERROR, e)
+            emptyList()
         }
     }
 

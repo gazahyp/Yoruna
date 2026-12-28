@@ -28,6 +28,7 @@ import eu.kanade.presentation.util.rememberAnimatedVectorPainter
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.data.updater.AppUpdateChecker
+import eu.kanade.tachiyomi.data.updater.AppUpdateDownloader
 import eu.kanade.tachiyomi.ui.bookmark.BookmarksScreen
 import eu.kanade.tachiyomi.ui.category.CategoryScreen
 import eu.kanade.tachiyomi.ui.download.DownloadQueueScreen
@@ -68,11 +69,13 @@ data object MoreTab : Tab {
         val viewModel = metroViewModel<MoreViewModel>()
         val downloadQueueState by viewModel.downloadQueueState.collectAsState()
         val appUpdate by viewModel.appUpdate.collectAsState()
+        val appUpdateDownload by viewModel.appUpdateDownload.collectAsState()
         val readingProgress by viewModel.readingProgress.collectAsState(ReadingGoal.Progress())
         MoreScreen(
             readingProgress = readingProgress,
             onReadingGoalChange = { viewModel.readingGoalMinutes = it },
             appUpdateVersion = appUpdate?.version,
+            appUpdateDownload = appUpdateDownload,
             onClickAppUpdate = { appUpdate?.let { navigator.push(NewUpdateScreen(it)) } },
             downloadQueueStateProvider = { downloadQueueState },
             downloadedOnly = viewModel.downloadedOnly,
@@ -102,12 +105,14 @@ class MoreViewModel(
     private val downloadManager: DownloadManager,
     val musicPlayer: MusicPlayer,
     updateChecker: AppUpdateChecker,
+    updateDownloader: AppUpdateDownloader,
     preferences: BasePreferences,
     uiPreferences: UiPreferences,
     readingGoal: ReadingGoal,
 ) : ViewModel() {
 
     val appUpdate = updateChecker.available
+    val appUpdateDownload = updateDownloader.state
 
     val readingProgress = readingGoal.progress()
     var readingGoalMinutes by uiPreferences.readingGoalMinutes.asState(viewModelScope)

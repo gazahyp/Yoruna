@@ -37,9 +37,21 @@ class ReadingGoalTest {
             today.minusDays(3) to minutes(14),
             today.minusDays(4) to minutes(60),
         )
-        ReadingGoal.progress(days, 15, today) shouldBe ReadingGoal.Progress(15, 0, 2)
-        ReadingGoal.progress(days + (today to minutes(15)), 15, today) shouldBe ReadingGoal.Progress(15, 15, 3)
+        ReadingGoal.progress(days, 15, today).run { todayMinutes to streak } shouldBe (0 to 2)
+        ReadingGoal.progress(days + (today to minutes(15)), 15, today).run { todayMinutes to streak } shouldBe (15 to 3)
         ReadingGoal.progress(days, 0, today).streak shouldBe 0
+    }
+
+    @Test
+    fun `The week ends today and shows days without reading`() {
+        val days = mapOf(
+            today to minutes(12),
+            today.minusDays(6) to minutes(30),
+            today.minusDays(7) to minutes(99),
+        )
+        val week = ReadingGoal.progress(days, 0, today).week
+        week.map { it.minutes } shouldBe listOf(30, 0, 0, 0, 0, 0, 12)
+        week.last().date shouldBe today
     }
 
     @Test

@@ -73,6 +73,10 @@ object Notifications {
     const val ID_UPDATES_TO_EXTS = -401
     const val ID_EXTENSION_INSTALLER = -402
 
+    /** Shown in [CHANNEL_COMMON] while a newer version of the app downloads, and when that ends. */
+    const val ID_APP_UPDATE_PROGRESS = -403
+    const val ID_APP_UPDATE_RESULT = -404
+
     private val deprecatedChannels = listOf(
         "downloader_channel",
         "downloader_complete_channel",

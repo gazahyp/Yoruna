@@ -31,13 +31,23 @@ class ReadingGoal(private val preferences: UiPreferences) {
         }
     }
 
-    /** @param streak days in a row that reached the goal. Today only counts once it is reached. */
-    data class Progress(val goalMinutes: Int = 0, val todayMinutes: Int = 0, val streak: Int = 0) {
+    /**
+     * @param streak days in a row that reached the goal. Today only counts once it is reached.
+     * @param week minutes of the last seven days, today is the last one.
+     */
+    data class Progress(
+        val goalMinutes: Int = 0,
+        val todayMinutes: Int = 0,
+        val streak: Int = 0,
+        val week: List<Day> = emptyList(),
+    ) {
         val part: Float
             get() = if (goalMinutes > 0) (todayMinutes.toFloat() / goalMinutes).coerceIn(0f, 1f) else 0f
         val isReached: Boolean
             get() = goalMinutes > 0 && todayMinutes >= goalMinutes
     }
+
+    data class Day(val date: LocalDate, val minutes: Int)
 
     internal companion object {
         private const val MINUTE = 60_000L
@@ -47,7 +57,8 @@ class ReadingGoal(private val preferences: UiPreferences) {
             val isReached = { day: LocalDate -> goalMinutes > 0 && (days[day] ?: 0) >= goalMinutes * MINUTE }
             val last = if (isReached(today)) today else today.minusDays(1)
             val streak = generateSequence(last) { it.minusDays(1) }.takeWhile(isReached).count()
-            return Progress(goalMinutes, ((days[today] ?: 0) / MINUTE).toInt(), streak)
+            val week = (6L downTo 0L).map { today.minusDays(it) }.map { Day(it, ((days[it] ?: 0) / MINUTE).toInt()) }
+            return Progress(goalMinutes, week.last().minutes, streak, week)
         }
 
         fun parse(text: String): Map<LocalDate, Long> = text.split(';').mapNotNull { entry ->

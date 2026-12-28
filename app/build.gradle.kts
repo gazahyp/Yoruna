@@ -6,6 +6,7 @@ import mihon.gradle.getCurrentTime
 import mihon.gradle.getLatestCommitCount
 import mihon.gradle.getLatestCommitSha
 import mihon.gradle.getLatestCommitTime
+import mihon.gradle.tasks.CopyChangelogTask
 import mihon.gradle.tasks.ReplaceShortcutsPlaceholderTask
 import java.io.FileInputStream
 import java.util.Properties
@@ -37,8 +38,8 @@ android {
     defaultConfig {
         applicationId = "id.yoruna.app"
 
-        versionCode = 45
-        versionName = "1.3.0"
+        versionCode = 46
+        versionName = "1.4.0"
 
         buildConfigField("boolean", "TELEMETRY_INCLUDED", "${Config.includeTelemetry}")
         buildConfigField("boolean", "UPDATER_ENABLED", "${Config.enableUpdater}")
@@ -445,6 +446,11 @@ androidComponents {
             shortcutsFile.set(projectDir.resolve("src/main/shortcuts.xml"))
         }
         resSource.addGeneratedSourceDirectory(replaceShortcutsPlaceholderTask) { it.outputDir }
+
+        val copyChangelogTask = tasks.register<CopyChangelogTask>("copy${variantName}Changelog") {
+            changelogFile.set(layout.settingsDirectory.file("CHANGELOG.md"))
+        }
+        variant.sources.assets?.addGeneratedSourceDirectory(copyChangelogTask) { it.outputDir }
     }
 
     onVariants(selector().withFlavor("default" to "standard")) {

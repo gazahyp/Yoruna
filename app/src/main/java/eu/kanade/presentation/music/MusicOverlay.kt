@@ -49,6 +49,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconToggleButton
@@ -575,8 +576,6 @@ private fun PlayerCard(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            HeaderToggle(MaterialSymbols.Rounded.LyricsIcon, MR.strings.music_lyrics, showsLyrics, onToggleLyrics)
-            HeaderToggle(MaterialSymbols.Rounded.Bedtime, MR.strings.music_sleep, hasSleepTimer, onToggleTimer)
             IconButton(onClick = onStop, modifier = Modifier.size(HeaderButton)) {
                 Icon(
                     imageVector = MaterialSymbols.Rounded.Close,
@@ -589,15 +588,50 @@ private fun PlayerCard(
             progress = { track.progress },
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 12.dp, top = 7.dp, end = 12.dp)
+                .padding(start = CardArtGap, top = 10.dp, end = CardArtGap)
                 .height(3.dp),
             drawStopIndicator = {},
         )
+        // Both sides of the play button have the same width, so that it is in the middle of the card
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(ControlsHeight)
-                .padding(horizontal = 6.dp),
+                .padding(horizontal = RowGap),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CardToggle(
+                icon = if (isRepeating) MaterialSymbols.Rounded.RepeatOne else MaterialSymbols.Rounded.Repeat,
+                label = MR.strings.action_music_repeat,
+                isOn = isRepeating,
+                onClick = onToggleRepeat,
+            )
+            IconButton(onClick = onPrevious, modifier = Modifier.size(SmallButton)) {
+                Icon(MaterialSymbols.Rounded.SkipPrevious, stringResource(MR.strings.action_music_previous))
+            }
+            FilledIconButton(onClick = onTogglePlay, modifier = Modifier.size(PlayButton)) {
+                Icon(
+                    imageVector = if (track.isPlaying) {
+                        MaterialSymbols.RoundedFilled.Pause
+                    } else {
+                        MaterialSymbols.RoundedFilled.PlayArrow
+                    },
+                    contentDescription = stringResource(
+                        if (track.isPlaying) MR.strings.action_pause else MR.strings.action_music_play,
+                    ),
+                    modifier = Modifier.size(26.dp),
+                )
+            }
+            IconButton(onClick = onNext, modifier = Modifier.size(SmallButton)) {
+                Icon(MaterialSymbols.Rounded.SkipNext, stringResource(MR.strings.action_music_next))
+            }
+            CardToggle(MaterialSymbols.Rounded.LyricsIcon, MR.strings.music_lyrics, showsLyrics, onToggleLyrics)
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = RowGap),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = onToggleMute, modifier = Modifier.size(SmallButton)) {
@@ -636,59 +670,20 @@ private fun PlayerCard(
                     )
                 },
             )
-            IconButton(onClick = onPrevious, modifier = Modifier.size(SmallButton)) {
-                Icon(MaterialSymbols.Rounded.SkipPrevious, stringResource(MR.strings.action_music_previous))
-            }
-            IconButton(onClick = onTogglePlay, modifier = Modifier.size(40.dp)) {
-                Icon(
-                    imageVector = if (track.isPlaying) {
-                        MaterialSymbols.RoundedFilled.Pause
-                    } else {
-                        MaterialSymbols.RoundedFilled.PlayArrow
-                    },
-                    contentDescription = stringResource(
-                        if (track.isPlaying) MR.strings.action_pause else MR.strings.action_music_play,
-                    ),
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(28.dp),
-                )
-            }
-            IconButton(onClick = onNext, modifier = Modifier.size(SmallButton)) {
-                Icon(MaterialSymbols.Rounded.SkipNext, stringResource(MR.strings.action_music_next))
-            }
-            IconToggleButton(
-                checked = isRepeating,
-                onCheckedChange = { onToggleRepeat() },
-                modifier = Modifier.size(SmallButton),
-            ) {
-                Icon(
-                    imageVector = if (isRepeating) {
-                        MaterialSymbols.Rounded.RepeatOne
-                    } else {
-                        MaterialSymbols.Rounded.Repeat
-                    },
-                    contentDescription = stringResource(MR.strings.action_music_repeat),
-                    tint = if (isRepeating) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                    modifier = Modifier.size(20.dp),
-                )
-            }
+            CardToggle(MaterialSymbols.Rounded.Bedtime, MR.strings.music_sleep, hasSleepTimer, onToggleTimer)
         }
         panel()
     }
 }
 
 @Composable
-private fun HeaderToggle(icon: ImageVector, label: StringResource, isOn: Boolean, onClick: () -> Unit) {
-    IconToggleButton(checked = isOn, onCheckedChange = { onClick() }, modifier = Modifier.size(HeaderButton)) {
+private fun CardToggle(icon: ImageVector, label: StringResource, isOn: Boolean, onClick: () -> Unit) {
+    IconToggleButton(checked = isOn, onCheckedChange = { onClick() }, modifier = Modifier.size(SmallButton)) {
         Icon(
             imageVector = icon,
             contentDescription = stringResource(label),
             tint = if (isOn) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(19.dp),
+            modifier = Modifier.size(20.dp),
         )
     }
 }
@@ -951,17 +946,21 @@ private class MusicContainer(context: Context, private val player: MusicPlayer) 
 private val BubbleSize: Dp = 50.dp
 private val EdgeGap = 8.dp
 private val CardWidth = 284.dp
-private val CardHeight = 104.dp
-private val ControlsHeight = 45.dp
+private val CardHeight = 160.dp
+private val ControlsHeight = 52.dp
 private val TimerHeight = 66.dp
 private val LyricsHeight = 88.dp
 private val LyricLineHeight = 26.dp
 private val SmallButton = 36.dp
+private val PlayButton = 44.dp
 private val HeaderButton = 32.dp
 private val ArtSize = 40.dp
 private val BubbleArtGap = 5.dp
-private val CardArtGap = 9.dp
-private val CardArtCorner = 11.dp
+private val CardArtGap = 12.dp
+private val CardArtCorner = 13.dp
+
+/** Puts the outer icons of a row, which are smaller than their buttons, below the picture. */
+private val RowGap = 4.dp
 private val BubbleShape = RoundedCornerShape(BubbleSize / 2)
 private val SLEEP_MINUTES = listOf(15, 30, 45, 60)
 private val LYRICS_INTERVAL = 200.milliseconds

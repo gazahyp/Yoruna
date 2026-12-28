@@ -1,28 +1,34 @@
 # Yoruna
 
-Aplikasi baca manga untuk Android dengan tampilan kaca malam, tema bergerak, dan mesin gambar Rust.
-*A manga reader for Android with a glass night look, animated themes and a Rust image engine.*
+Aplikasi baca manga untuk Android dan iPhone dengan tampilan kaca malam dan tema bergerak.
+*A manga reader for Android and iPhone with a glass night look and animated themes.*
 
 ## Unduh
 
-Ambil APK dari halaman [Releases](https://github.com/gazahyp/Yoruna/releases/latest):
+Paling mudah: buka **[gazahyp.github.io/Yoruna](https://gazahyp.github.io/Yoruna/)** dari HP-mu.
 
-| Berkas | Untuk |
-| --- | --- |
-| `Yoruna-arm64-v8a.apk` | Hampir semua HP sekarang |
-| `Yoruna-armeabi-v7a.apk` | HP lama 32-bit |
-| `Yoruna-x86_64.apk` | Emulator dan Chromebook |
+| HP | Unduh | Butuh |
+| --- | --- | --- |
+| Android (hampir semua) | [Yoruna-arm64-v8a.apk](https://github.com/gazahyp/Yoruna/releases/latest/download/Yoruna-arm64-v8a.apk) | Android 8.0 ke atas |
+| Android lama 32-bit | [Yoruna-armeabi-v7a.apk](https://github.com/gazahyp/Yoruna/releases/latest/download/Yoruna-armeabi-v7a.apk) | Android 8.0 ke atas |
+| Emulator dan Chromebook | [Yoruna-x86_64.apk](https://github.com/gazahyp/Yoruna/releases/latest/download/Yoruna-x86_64.apk) | Android 8.0 ke atas |
+| iPhone dan iPad | [Tambahkan ke AltStore](https://altstore.io/source/gazahyp.github.io/Yoruna/apps.json) | iOS 17 ke atas dan [AltStore](https://altstore.io) |
 
-Butuh Android 8.0 ke atas. Aplikasi memberi tahu sendiri saat ada versi baru.
+**Android:** buka berkasnya, lalu pasang. Aplikasi memberi tahu sendiri saat ada versi baru, dan bisa mengunduhnya sendiri lewat Wi-Fi.
+
+**iPhone:** Apple hanya mengizinkan aplikasi di luar App Store dipasang lewat alat seperti AltStore, dengan Apple ID milikmu sendiri. AltStore perlu dipasang sekali lewat komputer. Setelah itu Yoruna dan pembaruannya dipasang langsung dari iPhone. Dengan Apple ID gratis, izinnya diperpanjang tiap 7 hari di AltStore. Lebih suka berkasnya? Ambil `Yoruna.ipa` di [Releases](https://github.com/gazahyp/Yoruna/releases).
 
 ## Fitur
+
+Daftar ini untuk Android. Yang ada di iPhone dijelaskan di [ios/README.md](ios/README.md).
 
 - 12 tema dengan latar bergerak: Kaca malam, Halloween, Salju, Lautan, Sakura, Aurora, Senja, Galaksi, Hutan, Natal, Lava, Kopi
 - Gulir otomatis saat membaca, dengan kecepatan yang bisa diatur
 - Penanda halaman
 - Jumlah gambar per baris (juga dengan cubit dua jari), bentuk sampul, sudut, dan jarak bisa diatur
 - Daftar ekstensi langsung tersedia, bisa ditambah repo lain
-- Terjemahan halaman komik langsung di HP, bahasanya diunduh sekali
+- Terjemahan halaman komik di dalam gelembungnya, lewat Google atau sepenuhnya di HP
+- Filter malam, pengingat istirahat mata, dan grafik waktu baca 7 hari
 - Komik serupa di atas sinopsis, urut dari suara pembaca di AniList
 - Target baca harian
 - Hemat data: halaman lebih kecil, selalu atau hanya saat memakai data seluler
@@ -32,7 +38,6 @@ Butuh Android 8.0 ke atas. Aplikasi memberi tahu sendiri saat ada versi baru.
 - Tambah alamat situs web sendiri
 - Pilihan DNS, tes kecepatan DNS, dan server DNS sendiri
 
-Versi iPhone: [gazahyp/Yoruna-iOS](https://github.com/gazahyp/Yoruna-iOS).
 
 Aplikasi ini tidak menyimpan komik. Daftar ekstensinya dibuat pihak lain dan bisa dihapus di Pengaturan. Pemakaiannya tanggung jawab pengguna.
 
@@ -62,6 +67,8 @@ Butuh JDK 21, Android SDK, dan NDK.
 
 Pustaka Rust yang sudah jadi ada di `jniLibs`. Sumbernya di folder `rust`.
 
+Versi iPhone ada di folder `ios`. GitHub Actions membangunnya setiap kali folder itu berubah.
+
 ## Berdasarkan Mihon
 
 Yoruna dibuat dari kode sumber [Mihon](https://github.com/mihonapp/mihon) v0.21.3, penerus Tachiyomi, lalu diubah: nama, tampilan, tema, pembaca, penanda, situs web, DNS, dan bagian Rust. Yoruna bukan proyek resmi Mihon dan tidak berhubungan dengan tim Mihon. Laporkan masalah Yoruna di repositori ini, bukan ke Mihon.
@@ -72,7 +79,7 @@ Yoruna dibuat dari kode sumber [Mihon](https://github.com/mihonapp/mihon) v0.21.
 - Komik serupa: [AniList](https://anilist.co). Judul komik (atau nomornya di AniList) dikirim ke sana saat halaman komik dibuka.
 - Lirik: [LRCLIB](https://lrclib.net). Judul dan penyanyi lagu dikirim ke sana saat lirik dibuka.
 - Hemat data: [wsrv.nl](https://wsrv.nl), yang mengambil dan mengecilkan halaman. MangaDex memakai gambar kecil miliknya sendiri.
-- Terjemahan: [Google ML Kit](https://developers.google.com/ml-kit). Isi halaman tetap di HP; ML Kit bisa mengirim data pemakaian ke Google.
+- Terjemahan: tulisan di halaman dibaca di HP dengan [Google ML Kit](https://developers.google.com/ml-kit), lalu teksnya dikirim ke Google Terjemahan. Gambarnya tidak ikut dikirim. Pilih "Di HP" di pengaturan terjemahan supaya teksnya juga tetap di HP. ML Kit bisa mengirim data pemakaian ke Google.
 
 ## Lisensi
 

@@ -34,10 +34,12 @@ import eu.kanade.domain.ui.ReadingGoal
 import eu.kanade.presentation.more.settings.widget.SwitchPreferenceWidget
 import eu.kanade.presentation.more.settings.widget.TextPreferenceWidget
 import eu.kanade.tachiyomi.R
+import eu.kanade.tachiyomi.data.updater.AppUpdateDownloader
 import eu.kanade.tachiyomi.ui.more.DownloadQueueState
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.Help
 import mihon.icons.materialsymbols.automirroredrounded.Label
+import mihon.icons.materialsymbols.rounded.Check
 import mihon.icons.materialsymbols.rounded.CloudOff
 import mihon.icons.materialsymbols.rounded.Download
 import mihon.icons.materialsymbols.rounded.Eyeglasses2
@@ -69,6 +71,7 @@ fun MoreScreen(
     incognitoMode: Boolean,
     onIncognitoModeChange: (Boolean) -> Unit,
     appUpdateVersion: String?,
+    appUpdateDownload: AppUpdateDownloader.State,
     onClickAppUpdate: () -> Unit,
     readingProgress: ReadingGoal.Progress,
     onReadingGoalChange: (Int) -> Unit,
@@ -93,11 +96,10 @@ fun MoreScreen(
             if (appUpdateVersion != null) {
                 item {
                     MenuGroup {
-                        TextPreferenceWidget(
-                            title = stringResource(MR.strings.app_update_ready, appUpdateVersion),
-                            subtitle = stringResource(MR.strings.app_update_ready_summary),
-                            icon = MaterialSymbols.Rounded.Download,
-                            onPreferenceClick = onClickAppUpdate,
+                        AppUpdateItem(
+                            version = appUpdateVersion,
+                            download = appUpdateDownload,
+                            onClick = onClickAppUpdate,
                         )
                     }
                 }
@@ -196,6 +198,31 @@ fun MoreScreen(
             }
         }
     }
+}
+
+@Composable
+private fun AppUpdateItem(version: String, download: AppUpdateDownloader.State, onClick: () -> Unit) {
+    val stage = if (download.version == version) download.stage else AppUpdateDownloader.Stage.Available
+    TextPreferenceWidget(
+        title = when (stage) {
+            AppUpdateDownloader.Stage.Downloading -> stringResource(MR.strings.app_update_downloading, version)
+            AppUpdateDownloader.Stage.Downloaded -> stringResource(MR.strings.app_update_downloaded, version)
+            else -> stringResource(MR.strings.app_update_ready, version)
+        },
+        subtitle = when (stage) {
+            AppUpdateDownloader.Stage.Downloading ->
+                stringResource(MR.strings.downloading_with_progress, download.percent)
+            AppUpdateDownloader.Stage.Downloaded -> stringResource(MR.strings.app_update_downloaded_summary)
+            AppUpdateDownloader.Stage.Failed -> stringResource(MR.strings.app_update_failed)
+            AppUpdateDownloader.Stage.Available -> stringResource(MR.strings.app_update_ready_summary)
+        },
+        icon = if (stage == AppUpdateDownloader.Stage.Downloaded) {
+            MaterialSymbols.Rounded.Check
+        } else {
+            MaterialSymbols.Rounded.Download
+        },
+        onPreferenceClick = onClick,
+    )
 }
 
 @Composable

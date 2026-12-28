@@ -18,6 +18,7 @@ import tachiyomi.presentation.core.components.material.FilterChip
 import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.collectAsState
+import java.util.Locale
 
 private val themes = listOf(
     MR.strings.black_background to 1,
@@ -25,6 +26,9 @@ private val themes = listOf(
     MR.strings.white_background to 0,
     MR.strings.automatic_background to 3,
 )
+
+/** The languages of most comics. The settings of the app have all of them. */
+private val comicLanguages = listOf("", "ja", "ko", "zh", "en")
 
 private val flashColors = listOf(
     MR.strings.pref_flash_style_black to ReaderPreferences.FlashColor.BLACK,
@@ -46,6 +50,9 @@ internal fun ColumnScope.GeneralPage(viewModel: ReaderSettingsViewModel) {
 
     val flashColorPref = viewModel.preferences.flashColor
     val flashColor by flashColorPref.collectAsState()
+
+    val isTranslating by viewModel.preferences.translatePages.collectAsState()
+    if (isTranslating) TranslationSettings(viewModel.preferences)
 
     SettingsChipRow(MR.strings.pref_reader_theme) {
         themes.map { (labelRes, value) ->
@@ -163,6 +170,49 @@ internal fun ColumnScope.GeneralPage(viewModel: ReaderSettingsViewModel) {
                     label = { Text(stringResource(labelRes)) },
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun TranslationSettings(preferences: ReaderPreferences) {
+    val language by preferences.translateFrom.collectAsState()
+    SettingsChipRow(MR.strings.pref_translate_from) {
+        // One that was chosen in the settings of the app belongs here too
+        (comicLanguages + language).distinct().forEach { tag ->
+            FilterChip(
+                selected = language == tag,
+                onClick = { preferences.translateFrom.set(tag) },
+                label = {
+                    Text(
+                        if (tag.isEmpty()) {
+                            stringResource(MR.strings.translate_from_automatic)
+                        } else {
+                            Locale.forLanguageTag(tag).let { it.getDisplayName(it) }.replaceFirstChar(Char::uppercase)
+                        },
+                    )
+                },
+            )
+        }
+    }
+    val engine by preferences.translateEngine.collectAsState()
+    SettingsChipRow(MR.strings.pref_translate_engine) {
+        ReaderPreferences.TranslateEngine.entries.forEach {
+            FilterChip(
+                selected = engine == it,
+                onClick = { preferences.translateEngine.set(it) },
+                label = { Text(stringResource(it.titleRes)) },
+            )
+        }
+    }
+    val size by preferences.translateTextSize.collectAsState()
+    SettingsChipRow(MR.strings.pref_translate_text_size) {
+        ReaderPreferences.TranslateTextSize.entries.forEach {
+            FilterChip(
+                selected = size == it,
+                onClick = { preferences.translateTextSize.set(it) },
+                label = { Text(stringResource(it.titleRes)) },
+            )
         }
     }
 }

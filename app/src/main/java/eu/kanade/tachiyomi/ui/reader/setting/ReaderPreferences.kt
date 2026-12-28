@@ -30,6 +30,22 @@ class ReaderPreferences(
     /** Language tag, or empty for the language of the app. */
     val translateTo: Preference<String> = preferenceStore.getString("reader_translate_to", "")
 
+    /** Language tag of the comics, or empty to find out. */
+    val translateFrom: Preference<String> = preferenceStore.getString("reader_translate_from", "")
+
+    val translateEngine: Preference<TranslateEngine> = preferenceStore.getEnum(
+        "reader_translate_engine",
+        TranslateEngine.ONLINE,
+    )
+
+    val translateTextSize: Preference<TranslateTextSize> = preferenceStore.getEnum(
+        "reader_translate_text_size",
+        TranslateTextSize.NORMAL,
+    )
+
+    /** How many pages after the current one are translated already. */
+    val translateAhead: Preference<Int> = preferenceStore.getInt("reader_translate_ahead", 2)
+
     val dataSaver: Preference<DataSaverMode> = preferenceStore.getEnum("reader_data_saver", DataSaverMode.OFF)
 
     val loadAheadOnlyOverWifi: Preference<Boolean> = preferenceStore.getBoolean(
@@ -170,6 +186,11 @@ class ReaderPreferences(
 
     val invertedColors: Preference<Boolean> = preferenceStore.getBoolean("pref_inverted_colors", false)
 
+    val nightFilter: Preference<NightFilter> = preferenceStore.getEnum("reader_night_filter", NightFilter.OFF)
+
+    /** 0 is off. */
+    val eyeBreakMinutes: Preference<Int> = preferenceStore.getInt("reader_eye_break_minutes", 0)
+
     // endregion
 
     // region Controls
@@ -213,6 +234,17 @@ class ReaderPreferences(
         OFF(MR.strings.data_saver_off),
         MOBILE_DATA(MR.strings.data_saver_mobile),
         ALWAYS(MR.strings.data_saver_always),
+    }
+
+    enum class TranslateEngine(val titleRes: StringResource) {
+        ONLINE(MR.strings.translate_engine_online),
+        PHONE(MR.strings.translate_engine_phone),
+    }
+
+    enum class TranslateTextSize(val titleRes: StringResource, val scale: Float) {
+        SMALL(MR.strings.translate_size_small, 0.85f),
+        NORMAL(MR.strings.translate_size_normal, 1f),
+        LARGE(MR.strings.translate_size_large, 1.25f),
     }
 
     enum class FlashColor {

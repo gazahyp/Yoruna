@@ -52,7 +52,9 @@ import eu.kanade.tachiyomi.ui.reader.model.ViewerChapters
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderOrientation
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import eu.kanade.tachiyomi.ui.reader.setting.ReadingMode
+import eu.kanade.tachiyomi.ui.reader.translate.PageOrigin
 import eu.kanade.tachiyomi.ui.reader.translate.PageTranslator
+import eu.kanade.tachiyomi.ui.reader.translate.UnreadableLanguageException
 import eu.kanade.tachiyomi.ui.reader.viewer.Viewer
 import eu.kanade.tachiyomi.util.chapter.filterDownloaded
 import eu.kanade.tachiyomi.util.chapter.removeDuplicates
@@ -73,10 +75,12 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
@@ -90,6 +94,7 @@ import okio.Buffer
 import okio.BufferedSource
 import okio.ByteString
 import tachiyomi.core.common.preference.toggle
+import tachiyomi.core.common.util.system.ImageUtil
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.chapter.interactor.GetChaptersByMangaId
 import tachiyomi.domain.chapter.interactor.UpdateChapter
@@ -209,6 +214,9 @@ class ReaderViewModel(
 
     private var nextTranslationWarning = 0L
 
+    /** The pages to translate before they are shown, with the settings for that. */
+    private val pagesAhead = MutableStateFlow("" to emptyList<ReaderPage>())
+
     /**
      * The time the chapter was started reading
      */
@@ -318,6 +326,8 @@ class ReaderViewModel(
     private val downloadAheadAmount = downloadPreferences.autoDownloadWhileReading.get()
 
     init {
+        viewModelScope.launch(Dispatchers.Default) { translateAhead() }
+
         // To save state
         state.map { it.viewerChapters?.currChapter }
             .distinctUntilChanged()
@@ -580,6 +590,7 @@ class ReaderViewModel(
         }
 
         eventChannel.trySend(Event.PageChanged)
+        planTranslations(page)
     }
 
     private fun downloadNextChapters() {
@@ -953,19 +964,76 @@ class ReaderViewModel(
 
     fun toggleTranslation(): Boolean {
         nextTranslationWarning = 0
-        return readerPreferences.translatePages.toggle()
+        return readerPreferences.translatePages.toggle().also { planTranslations(getCurrentPage()) }
+    }
+
+    private fun planTranslations(page: ReaderPage?) {
+        val amount = readerPreferences.translateAhead.get()
+        val pages = page?.chapter?.pages
+        pagesAhead.value = if (pages != null && amount > 0 && readerPreferences.translatePages.get()) {
+            pageTranslator.settings() to pages.drop(page.index + 1).take(amount)
+        } else {
+            "" to emptyList()
+        }
+    }
+
+    /** Translates the pages in [pagesAhead] one after the other, as soon as they are loaded. */
+    private suspend fun translateAhead() {
+        val done = mutableSetOf<ReaderPage>()
+        var lastSettings = ""
+        while (true) {
+            val plan = pagesAhead.value
+            val (settings, pages) = plan
+            if (settings != lastSettings) done.clear()
+            lastSettings = settings
+            done.retainAll(pages.toSet())
+            val waiting = pages.filter { it !in done }
+            val next = waiting.firstOrNull { it.status == Page.State.Ready }
+            if (next == null) {
+                val changes = pagesAhead.filter { it != plan }
+                val loaded = waiting.map { page -> page.statusFlow.filter { it == Page.State.Ready } }
+                merge(changes, *loaded.toTypedArray()).first()
+                continue
+            }
+            done += next
+            try {
+                translateAhead(next)
+            } catch (e: TimeoutCancellationException) {
+                logcat(LogPriority.WARN, e)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // The page itself tells about it when it is shown
+                logcat(LogPriority.WARN, e)
+            }
+        }
+    }
+
+    private suspend fun translateAhead(page: ReaderPage) {
+        val stream = page.stream ?: return
+        val original = withContext(Dispatchers.IO) { stream().use { Buffer().readFrom(it) } }
+        val changesWidePages = with(readerPreferences) {
+            listOf(dualPageSplitPaged, dualPageSplitWebtoon, dualPageRotateToFit, dualPageRotateToFitWebtoon)
+        }.any { it.get() }
+        if (changesWidePages && ImageUtil.isWideImage(original)) return
+        pageTranslator.translateAhead(original.readByteString(), originOf(page))
+    }
+
+    private fun originOf(page: ReaderPage): PageOrigin {
+        val chapter = page.chapter.chapter
+        return PageOrigin(chapter.id ?: -1, chapter.scanlator, source?.lang)
     }
 
     /**
-     * Shows [page], and its translation as soon as that is ready when translation is on. A page that cannot be
+     * Shows the [image] of [page], and its translation as soon as that is ready when translation is on. A page that cannot be
      * translated, such as without a connection for the first download, stays as it is.
      */
-    suspend fun showTranslated(page: BufferedSource, show: suspend (BufferedSource) -> Unit) {
-        if (!readerPreferences.translatePages.get()) return show(page)
-        val original = page.readByteString()
+    suspend fun showTranslated(page: ReaderPage, image: BufferedSource, show: suspend (BufferedSource) -> Unit) {
+        if (!readerPreferences.translatePages.get()) return show(image)
+        val original = image.readByteString()
         val isKnown = pageTranslator.isKnown(original)
         if (!isKnown) show(Buffer().write(original))
-        val translated = translate(original)
+        val translated = translate(original, originOf(page))
         if (translated != null) {
             show(translated)
         } else if (isKnown) {
@@ -973,9 +1041,12 @@ class ReaderViewModel(
         }
     }
 
-    private suspend fun translate(page: ByteString): BufferedSource? {
+    private suspend fun translate(page: ByteString, origin: PageOrigin): BufferedSource? {
+        var message = MR.strings.translate_failed
         try {
-            return pageTranslator.translate(page, source?.lang)
+            return pageTranslator.translate(page, origin)
+        } catch (e: UnreadableLanguageException) {
+            message = MR.strings.translate_unreadable
         } catch (e: TimeoutCancellationException) {
             logcat(LogPriority.WARN, e)
         } catch (e: CancellationException) {
@@ -987,7 +1058,7 @@ class ReaderViewModel(
             val now = SystemClock.elapsedRealtime()
             if (now >= nextTranslationWarning) {
                 nextTranslationWarning = now + TRANSLATION_WARNING_PAUSE
-                context.toast(MR.strings.translate_failed)
+                context.toast(message)
             }
         }
         return null

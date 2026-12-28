@@ -12,6 +12,7 @@ import android.graphics.Paint
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
@@ -30,11 +31,15 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import androidx.core.content.getSystemService
 import androidx.core.graphics.Insets
@@ -43,7 +48,9 @@ import androidx.core.transition.doOnEnd
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.davemorrissey.labs.subscaleview.SubsamplingScaleImageView
 import com.google.android.material.transition.platform.MaterialContainerTransform
 import com.hippo.unifile.UniFile
@@ -78,6 +85,7 @@ import eu.kanade.tachiyomi.ui.reader.autoscroll.AutoScroll
 import eu.kanade.tachiyomi.ui.reader.model.ReaderChapter
 import eu.kanade.tachiyomi.ui.reader.model.ReaderPage
 import eu.kanade.tachiyomi.ui.reader.model.ViewerChapters
+import eu.kanade.tachiyomi.ui.reader.setting.EyeBreak
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderOrientation
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderSettingsViewModel
@@ -91,6 +99,7 @@ import eu.kanade.tachiyomi.util.system.toShareIntent
 import eu.kanade.tachiyomi.util.system.toast
 import eu.kanade.tachiyomi.util.view.setComposeContent
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
@@ -110,6 +119,8 @@ import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.AlertDialog
 import tachiyomi.presentation.core.util.collectAsState
 import java.io.ByteArrayOutputStream
+import java.time.LocalTime
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 class ReaderActivity : BaseActivity() {
@@ -516,6 +527,32 @@ class ReaderActivity : BaseActivity() {
             colorBlendMode = colorOverlayBlendMode,
         )
 
+        val nightFilter by readerPreferences.nightFilter.collectAsState()
+        val nightColor by produceState(nightFilter.colorAt(LocalTime.now()), nightFilter) {
+            while (true) {
+                value = nightFilter.colorAt(LocalTime.now())
+                delay(1.minutes)
+            }
+        }
+        ReaderContentOverlay(
+            brightness = 0,
+            color = nightColor?.toArgb(),
+            colorBlendMode = BlendMode.Multiply,
+        )
+
+        val eyeBreakMinutes by readerPreferences.eyeBreakMinutes.collectAsState()
+        LaunchedEffect(eyeBreakMinutes) {
+            if (eyeBreakMinutes == 0) return@LaunchedEffect
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                while (true) {
+                    if (eyeBreak.tick(SystemClock.elapsedRealtime(), eyeBreakMinutes)) {
+                        toast(MR.strings.eye_break_now, Toast.LENGTH_LONG)
+                    }
+                    delay(EyeBreak.STEP)
+                }
+            }
+        }
+
         if (flashOnPageChange) {
             DisplayRefreshHost(hostState = displayRefreshHost)
         }
@@ -584,7 +621,14 @@ class ReaderActivity : BaseActivity() {
             onToggleTranslation = {
                 val enabled = viewModel.toggleTranslation()
                 menuToggleToast?.cancel()
-                menuToggleToast = toast(if (enabled) MR.strings.translate_on else MR.strings.translate_off)
+                val isOnline = readerPreferences.translateEngine.get() == ReaderPreferences.TranslateEngine.ONLINE
+                menuToggleToast = toast(
+                    when {
+                        !enabled -> MR.strings.translate_off
+                        isOnline -> MR.strings.translate_on_online
+                        else -> MR.strings.translate_on
+                    },
+                )
             },
         )
     }
@@ -1033,3 +1077,6 @@ class ReaderActivity : BaseActivity() {
         }
     }
 }
+
+/** Kept outside the activity, so that opening another comic does not start the count over. */
+private val eyeBreak = EyeBreak()

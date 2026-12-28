@@ -9,6 +9,7 @@ import androidx.core.graphics.alpha
 import androidx.core.graphics.blue
 import androidx.core.graphics.green
 import androidx.core.graphics.red
+import eu.kanade.tachiyomi.ui.reader.setting.NightFilter
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences.Companion.ColorFilterMode
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderSettingsViewModel
 import tachiyomi.core.common.preference.getAndSet
@@ -111,6 +112,17 @@ internal fun ColumnScope.ColorFilterPage(viewModel: ReaderSettingsViewModel) {
                     label = { Text(stringResource(it.first)) },
                 )
             }
+        }
+    }
+
+    val nightFilter by viewModel.preferences.nightFilter.collectAsState()
+    SettingsChipRow(MR.strings.pref_night_filter) {
+        NightFilter.entries.map {
+            FilterChip(
+                selected = nightFilter == it,
+                onClick = { viewModel.preferences.nightFilter.set(it) },
+                label = { Text(stringResource(it.titleRes)) },
+            )
         }
     }
 

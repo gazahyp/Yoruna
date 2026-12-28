@@ -152,7 +152,7 @@ class PagerPageHolder(
             val buffer = withContext(Dispatchers.IO) { streamFn().use { Buffer().readFrom(it) } }
             // Splitting, merging and sampling the background decode the image, which is CPU work
             withContext(Dispatchers.Default) {
-                viewer.activity.viewModel.showTranslated(process(item, buffer), ::show)
+                viewer.activity.viewModel.showTranslated(page, process(item, buffer), ::show)
             }
         } catch (e: Throwable) {
             logcat(LogPriority.ERROR, e)

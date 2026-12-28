@@ -2,6 +2,19 @@
 
 Riwayat sebelum Yoruna ada di [catatan perubahan Mihon](https://github.com/mihonapp/mihon/blob/main/CHANGELOG.md).
 
+## 1.4.0
+
+- Terjemahan lebih akurat dan lebih cepat lewat Google, dan tulisannya pas di dalam gelembung
+- Pengaturan terjemahan: pilih Google atau di HP saja, bahasa asal, ukuran tulisan, dan halaman yang disiapkan lebih dulu
+- Unduhan versi baru tetap jalan walau halamannya ditutup, lengkap dengan persennya, dan bisa dilanjutkan kalau terputus
+- Versi baru bisa terunduh sendiri lewat Wi-Fi, nyalakan di halaman Tentang
+- Halaman Tentang menjelaskan isi setiap pembaruan, dan pemeriksaan versi baru lebih jelas
+- Filter malam: halaman lebih hangat dari jam 19.00 sampai 06.00
+- Istirahat mata: pengingat singkat saat membaca terlalu lama
+- Grafik waktu baca 7 hari terakhir di kartu target harian
+- Popup musik besar ditata ulang supaya simetris
+- Yoruna Android dan iPhone sekarang di satu halaman unduhan
+
 ## 1.3.0
 
 - Komik serupa lebih akurat: urut dari suara pembaca di AniList, dan pindah ke atas sinopsis

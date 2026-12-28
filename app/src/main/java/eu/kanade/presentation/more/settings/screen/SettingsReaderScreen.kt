@@ -8,9 +8,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import com.google.mlkit.nl.translate.TranslateLanguage
 import eu.kanade.presentation.more.settings.Preference
+import eu.kanade.tachiyomi.ui.reader.setting.NightFilter
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderOrientation
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import eu.kanade.tachiyomi.ui.reader.setting.ReadingMode
+import eu.kanade.tachiyomi.ui.reader.translate.ComicLanguage
 import eu.kanade.tachiyomi.util.system.hasDisplayCutout
 import mihon.app.di.appGraph
 import tachiyomi.i18n.MR
@@ -72,13 +74,9 @@ object SettingsReaderScreen : SearchableSettings {
                 title = stringResource(MR.strings.pref_data_saver),
                 subtitle = "%s\n${stringResource(MR.strings.pref_data_saver_summary)}",
             ),
-            Preference.PreferenceItem.ListPreference(
-                preference = readerPref.translateTo,
-                entries = translationLanguages(),
-                title = stringResource(MR.strings.pref_translate_to),
-                subtitle = "%s\n${stringResource(MR.strings.pref_translate_to_summary)}",
-            ),
+            getTranslationGroup(readerPreferences = readerPref),
             getDisplayGroup(readerPreferences = readerPref),
+            getEyeComfortGroup(readerPreferences = readerPref),
             getEInkGroup(readerPreferences = readerPref),
             getReadingGroup(readerPreferences = readerPref),
             getPagedGroup(readerPreferences = readerPref),
@@ -89,14 +87,61 @@ object SettingsReaderScreen : SearchableSettings {
     }
 
     @Composable
-    private fun translationLanguages(): Map<String, String> {
-        val app = stringResource(MR.strings.translate_to_app_language)
-        return remember(app) {
+    private fun getTranslationGroup(readerPreferences: ReaderPreferences): Preference.PreferenceGroup {
+        return Preference.PreferenceGroup(
+            title = stringResource(MR.strings.pref_category_translation),
+            preferenceItems = listOf(
+                Preference.PreferenceItem.InfoPreference(stringResource(MR.strings.pref_translate_to_summary)),
+                Preference.PreferenceItem.ListPreference(
+                    preference = readerPreferences.translateEngine,
+                    entries = ReaderPreferences.TranslateEngine.entries.associateWith { stringResource(it.titleRes) },
+                    title = stringResource(MR.strings.pref_translate_engine),
+                    subtitle = "%s\n${stringResource(MR.strings.pref_translate_engine_summary)}",
+                ),
+                Preference.PreferenceItem.ListPreference(
+                    preference = readerPreferences.translateFrom,
+                    entries = translationLanguages(
+                        first = stringResource(MR.strings.translate_from_automatic),
+                        filter = ComicLanguage::isReadable,
+                    ),
+                    title = stringResource(MR.strings.pref_translate_from),
+                    subtitle = "%s\n${stringResource(MR.strings.pref_translate_from_summary)}",
+                ),
+                Preference.PreferenceItem.ListPreference(
+                    preference = readerPreferences.translateTo,
+                    entries = translationLanguages(stringResource(MR.strings.translate_to_app_language)),
+                    title = stringResource(MR.strings.pref_translate_to),
+                ),
+                Preference.PreferenceItem.ListPreference(
+                    preference = readerPreferences.translateTextSize,
+                    entries = ReaderPreferences.TranslateTextSize.entries.associateWith { stringResource(it.titleRes) },
+                    title = stringResource(MR.strings.pref_translate_text_size),
+                ),
+                Preference.PreferenceItem.ListPreference(
+                    preference = readerPreferences.translateAhead,
+                    entries = (0..3).associateWith {
+                        if (it == 0) {
+                            stringResource(MR.strings.off)
+                        } else {
+                            pluralStringResource(MR.plurals.pref_pages, it, it)
+                        }
+                    },
+                    title = stringResource(MR.strings.pref_translate_ahead),
+                    subtitle = "%s\n${stringResource(MR.strings.pref_translate_ahead_summary)}",
+                ),
+            ),
+        )
+    }
+
+    @Composable
+    private fun translationLanguages(first: String, filter: (String) -> Boolean = { true }): Map<String, String> {
+        return remember(first) {
             val languages = TranslateLanguage.getAllLanguages()
+                .filter(filter)
                 .associateWith { tag ->
                     Locale.forLanguageTag(tag).let { it.getDisplayName(it) }.replaceFirstChar(Char::uppercase)
                 }
-            mapOf("" to app) + languages.entries.sortedBy { it.value }.associate { it.toPair() }
+            mapOf("" to first) + languages.entries.sortedBy { it.value }.associate { it.toPair() }
         }
     }
 
@@ -138,6 +183,33 @@ object SettingsReaderScreen : SearchableSettings {
                 Preference.PreferenceItem.SwitchPreference(
                     preference = readerPreferences.showPageNumber,
                     title = stringResource(MR.strings.pref_show_page_number),
+                ),
+            ),
+        )
+    }
+
+    @Composable
+    private fun getEyeComfortGroup(readerPreferences: ReaderPreferences): Preference.PreferenceGroup {
+        return Preference.PreferenceGroup(
+            title = stringResource(MR.strings.pref_category_eye_comfort),
+            preferenceItems = listOf(
+                Preference.PreferenceItem.ListPreference(
+                    preference = readerPreferences.nightFilter,
+                    entries = NightFilter.entries.associateWith { stringResource(it.titleRes) },
+                    title = stringResource(MR.strings.pref_night_filter),
+                    subtitle = "%s\n${stringResource(MR.strings.pref_night_filter_summary)}",
+                ),
+                Preference.PreferenceItem.ListPreference(
+                    preference = readerPreferences.eyeBreakMinutes,
+                    entries = listOf(0, 20, 30, 45, 60).associateWith {
+                        if (it == 0) {
+                            stringResource(MR.strings.off)
+                        } else {
+                            stringResource(MR.strings.eye_break_every, it)
+                        }
+                    },
+                    title = stringResource(MR.strings.pref_eye_break),
+                    subtitle = "%s\n${stringResource(MR.strings.pref_eye_break_summary)}",
                 ),
             ),
         )

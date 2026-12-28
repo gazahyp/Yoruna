@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Unduh Yoruna</title>
+<meta name="description" content="Aplikasi baca manga untuk Android dan iPhone.">
+<meta name="theme-color" content="#0b0d1a">
+<link rel="icon" href="icon.png">
+<style>
+:root { color-scheme: dark; --text: #eef0fb; --soft: #a9aecb; --line: #ffffff1f; --main: #a9b4ff; }
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; font: 17px/1.55 system-ui, sans-serif; color: var(--text); background: radial-gradient(900px 600px at 80% -10%, #2b2f66, transparent), radial-gradient(700px 500px at 0 110%, #3a2350, transparent), #0b0d1a; background-attachment: fixed; }
+main { max-width: 600px; margin: 0 auto; padding: 48px 20px 64px; display: flex; flex-direction: column; gap: 20px; }
+header { text-align: center; }
+header img { width: 104px; height: 104px; border-radius: 24px; }
+h1 { margin: 12px 0 0; font-size: 34px; }
+h2 { margin: 0; font-size: 22px; }
+p { margin: 6px 0 0; color: var(--soft); }
+section { padding: 24px; border: 1px solid var(--line); border-radius: 24px; background: #ffffff0f; }
+.button { display: block; width: 100%; margin-top: 16px; padding: 14px 18px; border: 0; border-radius: 16px; font: inherit; font-weight: 600; text-align: center; text-decoration: none; cursor: pointer; color: #10132a; background: var(--main); }
+.button.second { color: var(--text); background: #ffffff1a; }
+a { color: var(--main); }
+:is(a, button, summary):focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+ol { margin: 16px 0 0; padding-left: 22px; }
+li + li { margin-top: 8px; }
+details { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+summary { cursor: pointer; font-weight: 600; }
+footer { text-align: center; color: var(--soft); font-size: 15px; }
+.iphone #iphone { order: 1; }
+.iphone #android { order: 2; }
+.iphone footer { order: 3; }
+</style>
+</head>
+<body>
+<main id="page">
+  <header>
+    <img src="icon.png" alt="">
+    <h1>Yoruna</h1>
+    <p>Baca manga di Android dan iPhone.</p>
+  </header>
+
+  <section id="android">
+    <h2>Android</h2>
+    <p>Android 8.0 ke atas.</p>
+    <a class="button" href="https://github.com/gazahyp/Yoruna/releases/latest/download/Yoruna-arm64-v8a.apk">Unduh untuk Android</a>
+    <ol>
+      <li>Buka berkas yang sudah terunduh.</li>
+      <li>Kalau diminta, izinkan pemasangan dari browser ini.</li>
+      <li>Ketuk Pasang. Versi berikutnya diunduh dari dalam aplikasi.</li>
+    </ol>
+    <details>
+      <summary>HP lama atau Chromebook</summary>
+      <p>Tidak bisa dipasang? HP lama 32-bit memakai <a href="https://github.com/gazahyp/Yoruna/releases/latest/download/Yoruna-armeabi-v7a.apk">berkas ini</a>. Chromebook dan emulator memakai <a href="https://github.com/gazahyp/Yoruna/releases/latest/download/Yoruna-x86_64.apk">berkas ini</a>.</p>
+    </details>
+  </section>
+
+  <section id="iphone">
+    <h2>iPhone dan iPad</h2>
+    <p>iOS 17 ke atas, dipasang lewat AltStore.</p>
+    <a class="button" href="https://altstore.io/source/gazahyp.github.io/Yoruna/apps.json">Tambahkan ke AltStore</a>
+    <a class="button second" id="ipa" href="https://github.com/gazahyp/Yoruna/releases">Unduh berkas IPA</a>
+    <ol>
+      <li>Belum punya AltStore? Pasang dulu dari <a href="https://altstore.io">altstore.io</a>. Ini perlu komputer, cukup sekali.</li>
+      <li>Ketuk Tambahkan ke AltStore, lalu pasang Yoruna dari sana.</li>
+      <li>Dengan Apple ID gratis, perpanjang izinnya tiap 7 hari di AltStore. Datamu tetap ada.</li>
+    </ol>
+    <details>
+      <summary>Pakai SideStore atau Sideloadly</summary>
+      <p>Di SideStore, tambahkan alamat ini di halaman Sources:</p>
+      <button class="button second" id="copy" type="button">Salin alamat sumber</button>
+      <p>Di <a href="https://sideloadly.io">Sideloadly</a>, unduh berkas IPA di komputer, lalu pasang lewat kabel.</p>
+    </details>
+  </section>
+
+  <footer>Kode sumber dan catatan perubahan ada di <a href="https://github.com/gazahyp/Yoruna">GitHub</a>.<br>by Gaza</footer>
+</main>
+<script>
+const isApple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
+if (isApple) document.getElementById("page").classList.add("iphone")
+
+const source = new URL("apps.json", location.href).href
+const copy = document.getElementById("copy")
+copy.addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText(source)
+    copy.textContent = "Tersalin"
+  } catch {
+    copy.textContent = source
+  }
+})
+
+// The newest iPhone file, also when the last release was only for Android.
+fetch("apps.json").then(answer => answer.json()).then(data => {
+  document.getElementById("ipa").href = data.apps[0].versions[0].downloadURL
+}).catch(() => {})
+</script>
+</body>
+</html>

@@ -97,6 +97,7 @@ data object LibraryTab : Tab {
 
         val snackbarHostState = remember { SnackbarHostState() }
         val appUpdate by context.appGraph.updateChecker.available.collectAsStateWithLifecycle()
+        val appUpdateDownload by context.appGraph.updateDownloader.state.collectAsStateWithLifecycle()
 
         val continueViewModel = metroViewModel<ContinueReadingViewModel>()
         val continueItems by continueViewModel.items.collectAsStateWithLifecycle()
@@ -146,6 +147,7 @@ data object LibraryTab : Tab {
                     onClickSelectAll = viewModel::selectAll,
                     onClickInvertSelection = viewModel::invertSelection,
                     appUpdateVersion = appUpdate?.version,
+                    appUpdateDownload = appUpdateDownload,
                     onClickAppUpdate = { appUpdate?.let { navigator.push(NewUpdateScreen(it)) } },
                     onClickFilter = { viewModel.showSettingsDialog() },
                     onClickDisplay = { viewModel.showSettingsDialog(showDisplay = true) },

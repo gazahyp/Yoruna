@@ -4,9 +4,11 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
+import android.os.SystemClock
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
@@ -17,12 +19,15 @@ import androidx.core.graphics.get
 import androidx.core.graphics.withTranslation
 import com.google.android.gms.tasks.Task
 import com.google.mlkit.common.model.DownloadConditions
+import com.google.mlkit.common.model.RemoteModelManager
 import com.google.mlkit.nl.languageid.LanguageIdentification
 import com.google.mlkit.nl.translate.TranslateLanguage
+import com.google.mlkit.nl.translate.TranslateRemoteModel
 import com.google.mlkit.nl.translate.Translation
 import com.google.mlkit.nl.translate.Translator
 import com.google.mlkit.nl.translate.TranslatorOptions
 import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.Text
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.TextRecognizer
 import com.google.mlkit.vision.text.chinese.ChineseTextRecognizerOptions
@@ -33,61 +38,133 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import logcat.LogPriority
 import okio.Buffer
 import okio.BufferedSource
 import okio.ByteString
 import tachiyomi.core.common.util.system.ImageUtil
+import tachiyomi.core.common.util.system.logcat
 import tachiyomi.decoder.ImageDecoder
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
+import kotlin.math.abs
 
 /**
- * Writes the translation over the text of a page. Reading the text and translating it both happen on the phone; only
- * the language itself is downloaded once.
+ * Where a page comes from, which tells its language.
+ *
+ * @property chapter pages with the same number are in the same language.
+ * @property group name of the translators of the chapter.
+ * @property language language of the source, such as "ja" or "all".
+ */
+data class PageOrigin(val chapter: Long, val group: String?, val language: String?)
+
+/**
+ * Writes the translation over the text of a page. The text is always read on the phone. Translating it happens online,
+ * or on the phone when the user wants that.
  */
 @Inject
 @SingleIn(AppScope::class)
-class PageTranslator(private val preferences: ReaderPreferences) {
+class PageTranslator(private val preferences: ReaderPreferences, private val online: OnlineTranslator) {
 
-    // One page at a time: a long strip takes a lot of memory
-    private val mutex = Mutex()
+    private val pages = Semaphore(2)
+
+    // One very long strip at a time, because it takes a lot of memory
+    private val strips = Mutex()
+
+    // Pages that are not on the screen yet leave room for the one that is
+    private val ahead = Mutex()
+    private val waiting = MutableStateFlow(0)
+    private val working = ConcurrentHashMap<String, Mutex>()
     private val done = object : LruCache<String, ByteString>(CACHE_BYTES) {
         override fun sizeOf(key: String, value: ByteString) = value.size.coerceAtLeast(1)
     }
-    private val recognizers = mutableMapOf<Script, TextRecognizer>()
+    private val recognizers = ConcurrentHashMap<Script, TextRecognizer>()
+
+    // The second look at a page runs next to the first one
+    private val secondRecognizers = ConcurrentHashMap<Script, TextRecognizer>()
+
+    /** Languages of chapters that had to be guessed. */
+    private val guessed = ConcurrentHashMap<Long, String>()
+
+    private val phone = Mutex()
     private var translator: Pair<String, Translator>? = null
+
+    @Volatile
+    private var onlineAgainAt = 0L
+
+    /** Changes with everything that makes a page look different. */
+    fun settings(): String = listOf(
+        preferences.translateEngine.get(),
+        preferences.translateTextSize.get(),
+        preferences.translateFrom.get(),
+        targetLanguage(),
+    ).joinToString(" ")
 
     /** Whether [translate] has the answer for this page already. */
     fun isKnown(page: ByteString): Boolean = done[key(page)] != null
 
-    private fun key(page: ByteString) = "${targetLanguage()} ${page.md5().hex()}"
+    private fun key(page: ByteString) = "${settings()} ${page.md5().hex()}"
 
     /**
      * Returns the page with its text translated, or null when there is nothing to translate.
      *
-     * @param sourceLanguage language of the source, such as "ja". Others, such as "all", are detected.
+     * @throws UnreadableLanguageException when the comic has letters that the phone cannot read.
      */
-    suspend fun translate(page: ByteString, sourceLanguage: String?): BufferedSource? {
+    suspend fun translate(page: ByteString, origin: PageOrigin): BufferedSource? {
+        waiting.update { it + 1 }
+        try {
+            return find(page, origin)
+        } finally {
+            waiting.update { it - 1 }
+        }
+    }
+
+    private suspend fun find(page: ByteString, origin: PageOrigin): BufferedSource? {
         if (ImageUtil.isAnimatedAndSupported(Buffer().write(page))) return null
-        val target = targetLanguage()
         val key = key(page)
-        val result = done[key] ?: mutex.withLock {
-            done[key] ?: withContext(Dispatchers.Default) {
-                (render(page, sourceLanguage?.lowercase(), target) ?: ByteString.EMPTY).also { done.put(key, it) }
+        // Someone may be busy with this page already
+        val result = done[key] ?: working.computeIfAbsent(key) { Mutex() }.withLock {
+            try {
+                done[key] ?: pages.withPermit {
+                    withContext(Dispatchers.Default) {
+                        (render(page, origin) ?: ByteString.EMPTY).also { done.put(key, it) }
+                    }
+                }
+            } finally {
+                working.remove(key)
             }
         }
         // An empty result stands for a page without anything to translate
         return if (result.size == 0) null else Buffer().write(result)
+    }
+
+    /** Has the translation of [page] ready for when it is shown. */
+    suspend fun translateAhead(page: ByteString, origin: PageOrigin) {
+        ahead.withLock {
+            // The page that someone looks at gets the whole phone for itself
+            waiting.first { it == 0 }
+            find(page, origin)
+        }
     }
 
     fun targetLanguage(): String {
@@ -97,33 +174,64 @@ class PageTranslator(private val preferences: ReaderPreferences) {
             ?: TranslateLanguage.ENGLISH
     }
 
-    private suspend fun render(original: ByteString, sourceLanguage: String?, target: String): ByteString? {
-        val bitmap = decode(original) ?: return null
-        try {
-            val (script, found) = read(bitmap, sourceLanguage)
-            val regions = TextRegion.merge(found, isRightToLeft = script == Script.JAPANESE)
-                .map { it.copy(text = TextRegion.clean(it.text, hasSpaces = script.hasSpaces)) }
-                .filter { region -> region.text.count { it.isLetter() } > 1 }
-            if (regions.isEmpty()) return null
-            val from = script.language ?: detect(regions.joinToString("\n") { it.text }, sourceLanguage) ?: return null
-            if (from == target) return null
+    private suspend fun render(page: ByteString, origin: PageOrigin): ByteString? {
+        val target = targetLanguage()
+        val language = ComicLanguage.find(preferences.translateFrom.get(), origin.group, origin.language)
+            ?: guessed[origin.chapter]
+        if (language != null && isSame(language, target)) return null
+        val script = language?.let(ComicLanguage::scriptOf)
 
-            val translator = translator(from, target)
+        val (width, height) = size(page)
+        if (width.toLong() * height > LONG_STRIP) {
+            return strips.withLock { render(page, origin.chapter, language, script, target) }
+        }
+        return render(page, origin.chapter, language, script, target)
+    }
+
+    private fun isSame(language: String, other: String) =
+        language.substringBefore('-').equals(other.substringBefore('-'), ignoreCase = true)
+
+    private suspend fun render(
+        page: ByteString,
+        chapter: Long,
+        language: String?,
+        knownScript: Script?,
+        target: String,
+    ): ByteString? {
+        val bitmap = decode(page) ?: return null
+        try {
+            val (script, lines) = read(bitmap, knownScript)
+            val sentences = group(bitmap, script, lines)
+            if (sentences.isEmpty()) return null
+            val regions = sentences.flatten()
+
+            val from = language ?: guess(script, regions, chapter)
+            if (from != null && isSame(from, target)) return null
+
+            val translations = translateAll(sentences, script, from, target) ?: return null
+            currentCoroutineContext().ensureActive()
+
+            val notes = regions.zip(translations)
+                .filter { (region, text) -> text.isNotBlank() && !text.trim().equals(region.text, ignoreCase = true) }
+                .map { (region, text) -> place(bitmap, region, regions, text.trim()) }
+            if (notes.isEmpty()) return null
+            // All old text goes first, so that nothing covers a translation
             val canvas = Canvas(bitmap)
-            regions.forEach { region ->
-                val text = translator.translate(TextRegion.lowerCapitals(region.text)).await().trim()
-                if (text.isNotEmpty() &&
-                    !text.equals(region.text, ignoreCase = true)
-                ) {
-                    canvas.write(bitmap, region, region.margin(regions), text)
-                }
-            }
+            notes.forEach { it.cover(canvas) }
+            notes.forEach { it.write(canvas) }
             val output = Buffer()
-            bitmap.compress(Bitmap.CompressFormat.JPEG, 92, output.outputStream())
+            bitmap.compress(Bitmap.CompressFormat.JPEG, 88, output.outputStream())
             return output.readByteString()
         } finally {
             bitmap.recycle()
         }
+    }
+
+    private fun size(page: ByteString): Pair<Int, Int> {
+        val bytes = page.toByteArray()
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        return bounds.outWidth to bounds.outHeight
     }
 
     private fun decode(page: ByteString): Bitmap? {
@@ -150,18 +258,136 @@ class PageTranslator(private val preferences: ReaderPreferences) {
         return decoded.copy(Bitmap.Config.ARGB_8888, true).also { decoded.recycle() }
     }
 
-    private suspend fun read(bitmap: Bitmap, sourceLanguage: String?): Pair<Script, List<TextRegion>> {
-        val known = when (sourceLanguage?.substringBefore('-')) {
-            "ja" -> Script.JAPANESE
-            "ko" -> Script.KOREAN
-            "zh" -> Script.CHINESE
-            null, "", "all", "other" -> null
-            else -> Script.LATIN
+    /** Translations for all pieces of the [sentences], in the same order. */
+    private suspend fun translateAll(
+        sentences: List<List<TextRegion>>,
+        script: Script,
+        from: String?,
+        to: String,
+    ): List<String>? {
+        val isSpanish = from?.substringBefore('-') == "es"
+        fun textOf(region: TextRegion): String {
+            if (script != Script.LATIN) return region.text
+            return TextRegion.lowerCapitals(if (isSpanish) TextRegion.openMarks(region.text) else region.text)
         }
+
+        // A sentence that goes on in the next bubble is translated with it, one line for each
+        val texts = sentences.map { pieces -> pieces.joinToString("\n", transform = ::textOf) }
+        val answers = translate(texts, from, to)?.map { it.trim().lines() } ?: return null
+        val mixedUp = sentences.zip(answers).filter { (pieces, lines) -> pieces.size > 1 && pieces.size != lines.size }
+            .flatMap { it.first }
+        val apart = if (mixedUp.isEmpty()) {
+            emptyMap()
+        } else {
+            mixedUp.zip(translate(mixedUp.map(::textOf), from, to) ?: return null).toMap()
+        }
+        return sentences.zip(answers).flatMap { (pieces, lines) ->
+            pieces.mapIndexed { index, piece ->
+                val answer = apart[piece] ?: if (pieces.size == 1) lines.joinToString(" ") else lines[index]
+                Wording.polish(piece.text, answer, to)
+            }
+        }
+    }
+
+    /** The texts of the speech bubbles in [lines]. Texts of bubbles that run into each other are together in a list. */
+    private suspend fun group(bitmap: Bitmap, script: Script, lines: List<TextRegion>): List<List<TextRegion>> {
+        val finder = BubbleFinder(bitmap.width, bitmap.height) { box ->
+            IntArray(box.width * box.height).also {
+                bitmap.getPixels(it, 0, box.width, box.left, box.top, box.width, box.height)
+            }
+        }
+        fun merge(lines: List<TextRegion>): List<TextRegion> {
+            // Drawn sounds and scribbles are read as nonsense. Inside of a bubble there is hardly any of that.
+            val inBubbles = lines.map { it.copy(bubble = finder.find(it)) }
+                .filter { it.confidence >= if (it.bubble != null) MIN_BUBBLE_CONFIDENCE else MIN_CONFIDENCE }
+            val sentences = if (script == Script.JAPANESE) TextRegion.withoutReadings(inBubbles) else inBubbles
+            return TextRegion.merge(sentences, isRightToLeft = script.hasColumns)
+        }
+
+        fun letters(regions: List<TextRegion>) = regions.sumOf { region -> region.text.count { it.isLetter() } }
+
+        var looks = MAX_LOOKS
+        val sentences = merge(lines)
+            .flatMap { region ->
+                val missing = region.bubble?.missing(region).orEmpty()
+                if (missing.isEmpty() || looks-- <= 0) return@flatMap listOf(region)
+                val area = missing.fold(region.box, Box::plus).grown(region.lineHeight)
+                val again = merge(lookAgain(bitmap, script, area, CLEAR_LETTERS / region.lineHeight))
+                    .filter { it.bubble === region.bubble }
+                val best = if (letters(again) > letters(listOf(region))) again else listOf(region)
+
+                // A short word that is still not found gets a look by itself
+                val rest = best.singleOrNull()?.let { it.bubble?.missing(it) }.orEmpty()
+                if (rest.isEmpty() || looks-- <= 0) return@flatMap best
+                val found = best.flatMap { part -> part.lines.ifEmpty { listOf(part) } }
+                val word = rest.reduce(Box::plus).grown(region.lineHeight)
+                val extra = lookAgain(bitmap, script, word, CLEAR_LETTERS * 1.5f / region.lineHeight)
+                    .filter { line -> line.confidence >= MIN_CONFIDENCE && found.none { it.touches(line) } }
+                if (extra.isEmpty()) best else merge(found + extra.map { it.copy(block = -1) })
+            }
+            .map { region ->
+                TextRegion.split(region, isRightToLeft = script.hasColumns)
+                    .map { it.copy(text = TextRegion.clean(it.text, hasSpaces = script.hasSpaces)) }
+                    .filter { piece ->
+                        // One character can be a word, but not one letter
+                        val least = if (script == Script.LATIN || piece.bubble == null) 2 else 1
+                        piece.text.count { it.isLetter() } >= least && !TextRegion.isAddress(piece.text)
+                    }
+            }
+        // A few letters can be read twice, once in the bubble and once as a text by itself
+        val all = sentences.flatten()
+        return sentences.map { pieces -> pieces.filterNot { piece -> all.any { piece.isRepeatedBy(it) } } }
+            .filter { it.isNotEmpty() }
+    }
+
+    /** Reads [box] by itself, [size] times larger, which finds words that were overlooked on the whole page. */
+    private suspend fun lookAgain(
+        bitmap: Bitmap,
+        script: Script,
+        box: Box,
+        size: Float,
+    ): List<TextRegion> {
+        currentCoroutineContext().ensureActive()
+        val left = box.left.coerceAtLeast(0)
+        val top = box.top.coerceAtLeast(0)
+        val width = box.right.coerceAtMost(bitmap.width) - left
+        val height = box.bottom.coerceAtMost(bitmap.height) - top
+        val scale = size.coerceIn(1f, 4f)
+            .coerceAtMost(MAX_PART.toFloat() / maxOf(width, height))
+        if (minOf(width, height) * scale < MIN_SIZE) return emptyList()
+        val part = Bitmap.createBitmap(
+            bitmap,
+            left,
+            top,
+            width,
+            height,
+            Matrix().apply { setScale(scale, scale) },
+            true,
+        )
+        try {
+            val picture = if (part.config ==
+                Bitmap.Config.ARGB_8888
+            ) {
+                part
+            } else {
+                part.copy(Bitmap.Config.ARGB_8888, false)
+            }
+            val text = withContext(NonCancellable) {
+                recognizers.computeIfAbsent(script, ::open).process(InputImage.fromBitmap(picture, 0)).await()
+            }
+            return text.textBlocks.flatMapIndexed { index, block ->
+                block.lines.mapNotNull { it.toRegion(script, left, top, scale, bitmap, index) }
+            }
+        } finally {
+            if (part !== bitmap) part.recycle()
+        }
+    }
+
+    /** @param known the letters of the comic, or null to find out. */
+    private suspend fun read(bitmap: Bitmap, known: Script?): Pair<Script, List<TextRegion>> {
         val found = (if (known != null) listOf(known) else Script.entries).associateWith { mutableListOf<TextRegion>() }
-        fun best() = found.maxBy { (script, regions) ->
-            regions.sumOf { region -> region.text.count { script.isOwn(it) } }
-        }.toPair()
+        fun score(script: Script) =
+            ComicLanguage.score(script, found.getValue(script).joinToString("") { it.text })
 
         // Long strips are read in overlapping parts, because small letters get lost when they are read at once
         val step = (bitmap.width * 2).coerceIn(MIN_PART, MAX_PART)
@@ -173,11 +399,14 @@ class PageTranslator(private val preferences: ReaderPreferences) {
             texts.forEach { (script, regions) -> found.getValue(script) += regions }
             if (scripts.size > 1) {
                 // Once there is enough text to know the script, the rest of the strip needs only that one
-                val (script, regions) = best()
-                if (regions.sumOf { region -> region.text.count { script.isOwn(it) } } >= CLEAR) scripts = setOf(script)
+                val best = scripts.maxBy(::score)
+                if (score(best) >= CLEAR) scripts = setOf(best)
             }
         }
-        return best()
+        val best = scripts.maxBy(::score)
+        // The second look was only taken when the script was known from the start
+        if (known == null && best != Script.LATIN && score(best) > 0) return read(bitmap, best)
+        return best to found.getValue(best)
     }
 
     private suspend fun read(bitmap: Bitmap, top: Int, step: Int, scripts: Set<Script>): Map<Script, List<TextRegion>> {
@@ -188,28 +417,93 @@ class PageTranslator(private val preferences: ReaderPreferences) {
         val isWhole = from == 0 && to == bitmap.height
         val part = if (isWhole) bitmap else bitmap.part(from, to)
         try {
-            return scripts.associateWith { script ->
-                val recognizer = recognizers.getOrPut(script) { script.open() }
-                recognizer.process(InputImage.fromBitmap(part, 0)).await().textBlocks.mapNotNull { block ->
-                    val box = block.boundingBox ?: return@mapNotNull null
-                    // Drawn sounds and scribbles are read as nonsense
-                    if (block.lines.map { it.confidence }.average() < MIN_CONFIDENCE) return@mapNotNull null
-                    val sizes = block.lines.mapNotNull { line ->
-                        line.boundingBox?.let { minOf(it.width(), it.height()) }
+            val scale = (CLEAR_WIDTH / part.width).coerceIn(1f, if (isWhole) 2f else 1.25f)
+            // Some bubbles are only found in one size, above all those with Asian letters
+            val single = scripts.singleOrNull()?.takeIf { it != Script.LATIN }
+            return coroutineScope {
+                val second = single?.let {
+                    async {
+                        look(
+                            part,
+                            it,
+                            scale * SECOND_SIZE,
+                            secondRecognizers,
+                            bitmap,
+                            from,
+                            (top / step * 2 + 1) * BLOCKS,
+                        )
                     }
-                    TextRegion(
-                        left = box.left.coerceIn(0, bitmap.width),
-                        top = (box.top + from).coerceIn(0, bitmap.height),
-                        right = box.right.coerceIn(0, bitmap.width),
-                        bottom = (box.bottom + from).coerceIn(0, bitmap.height),
-                        text = block.text,
-                        lineHeight = if (sizes.isEmpty()) box.height() else sizes.average().toInt(),
-                    )
-                }.filter { it.centerY in top until top + step && it.width > 0 && it.height > 0 }
+                }
+                // They all start at once, which is faster than one after the other
+                val first = scripts.map { script ->
+                    async { script to look(part, script, scale, recognizers, bitmap, from, top / step * 2 * BLOCKS) }
+                }.awaitAll().toMap()
+                val extra = second?.await().orEmpty()
+                first.mapValues { (_, lines) ->
+                    val overlooked = extra.filter { line ->
+                        line.confidence >= MIN_CONFIDENCE && lines.none { it.touches(line) }
+                    }
+                    (lines + overlooked)
+                        .filter { it.centerY in top until top + step && it.width > 0 && it.height > 0 }
+                }
             }
         } finally {
             if (part !== bitmap) part.recycle()
         }
+    }
+
+    /** Reads [part], which starts at [offset] on the page, in another size. */
+    private suspend fun look(
+        part: Bitmap,
+        script: Script,
+        scale: Float,
+        readers: ConcurrentHashMap<Script, TextRecognizer>,
+        bitmap: Bitmap,
+        offset: Int,
+        block: Int,
+    ): List<TextRegion> {
+        val width = (part.width * scale).toInt()
+        val height = (part.height * scale).toInt()
+        val picture = if (minOf(width, height) <
+            MIN_SIZE
+        ) {
+            part
+        } else {
+            Bitmap.createScaledBitmap(part, width, height, true)
+        }
+        try {
+            val text = readers.computeIfAbsent(script, ::open).process(InputImage.fromBitmap(picture, 0)).await()
+            val size = picture.width.toFloat() / part.width
+            return text.textBlocks.flatMapIndexed { index, found ->
+                found.lines.mapNotNull { it.toRegion(script, 0, offset, size, bitmap, block + index) }
+            }
+        } finally {
+            if (picture !== part) picture.recycle()
+        }
+    }
+
+    /** @param x and [y] are where the picture that was read starts on the page, and [scale] is how much larger it is. */
+    private fun Text.Line.toRegion(
+        script: Script,
+        x: Int,
+        y: Int,
+        scale: Float,
+        bitmap: Bitmap,
+        block: Int,
+    ): TextRegion? {
+        val box = boundingBox ?: return null
+        // Slanted titles and sounds are part of the drawing. Straight text over them would only hide it.
+        if (!script.hasColumns && abs(angle) > MAX_ANGLE) return null
+        return TextRegion(
+            left = (x + box.left / scale).toInt().coerceIn(0, bitmap.width),
+            top = (y + box.top / scale).toInt().coerceIn(0, bitmap.height),
+            right = (x + box.right / scale).toInt().coerceIn(0, bitmap.width),
+            bottom = (y + box.bottom / scale).toInt().coerceIn(0, bitmap.height),
+            text = text,
+            lineHeight = ((if (script.hasColumns) minOf(box.width(), box.height()) else box.height()) / scale).toInt(),
+            block = block,
+            confidence = confidence,
+        )
     }
 
     /** The text is read from full colours only. */
@@ -219,15 +513,73 @@ class PageTranslator(private val preferences: ReaderPreferences) {
         return part.copy(Bitmap.Config.ARGB_8888, false).also { part.recycle() }
     }
 
-    private suspend fun detect(text: String, sourceLanguage: String?): String? {
-        val identifier = LanguageIdentification.getClient()
-        val detected = try {
-            identifier.identifyLanguage(text).await()
-        } finally {
-            identifier.close()
+    private fun open(script: Script): TextRecognizer = TextRecognition.getClient(
+        when (script) {
+            Script.LATIN -> TextRecognizerOptions.DEFAULT_OPTIONS
+            Script.JAPANESE -> JapaneseTextRecognizerOptions.Builder().build()
+            Script.KOREAN -> KoreanTextRecognizerOptions.Builder().build()
+            Script.CHINESE -> ChineseTextRecognizerOptions.Builder().build()
+        },
+    )
+
+    /** Finds the language out of the text. The answer counts for the whole chapter when there is enough of it. */
+    private suspend fun guess(script: Script, regions: List<TextRegion>, chapter: Long): String? {
+        val text = regions.joinToString("\n") { TextRegion.lowerCapitals(it.text) }
+        val language = when (script) {
+            Script.JAPANESE -> TranslateLanguage.JAPANESE
+            Script.KOREAN -> TranslateLanguage.KOREAN
+            Script.CHINESE -> TranslateLanguage.CHINESE
+            Script.LATIN -> {
+                val identifier = LanguageIdentification.getClient()
+                val detected = try {
+                    identifier.identifyLanguage(text).await()
+                } finally {
+                    identifier.close()
+                }
+                // "ru-Latn" is Russian in Latin letters, which is a wrong guess in a comic
+                detected.takeUnless { it == "und" || it.endsWith("-Latn") }
+            }
         }
-        return TranslateLanguage.fromLanguageTag(detected)
-            ?: sourceLanguage?.substringBefore('-')?.let(TranslateLanguage::fromLanguageTag)
+        if (language != null && ComicLanguage.score(script, text) >= CLEAR) guessed[chapter] = language
+        return language
+    }
+
+    /** @param from null when it is not known, which only the online translator can handle. */
+    private suspend fun translate(texts: List<String>, from: String?, to: String): List<String>? {
+        if (preferences.translateEngine.get() == ReaderPreferences.TranslateEngine.PHONE) {
+            return from?.let { translateOnPhone(texts, it, to) }
+        }
+        var error: Exception? = null
+        if (SystemClock.elapsedRealtime() >= onlineAgainAt) {
+            try {
+                return online.translate(texts, from ?: "auto", to)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                currentCoroutineContext().ensureActive()
+                logcat(LogPriority.WARN, e) { "Cannot translate online" }
+                onlineAgainAt = SystemClock.elapsedRealtime() + ONLINE_PAUSE
+                error = e
+            }
+        }
+        // Without a connection the languages that are on the phone still work
+        if (from != null && isOnPhone(from) && isOnPhone(to)) return translateOnPhone(texts, from, to)
+        throw error ?: IllegalStateException("The online translator does not answer")
+    }
+
+    private suspend fun isOnPhone(language: String): Boolean {
+        val tag = TranslateLanguage.fromLanguageTag(language.substringBefore('-')) ?: return false
+        if (tag == TranslateLanguage.ENGLISH) return true
+        return RemoteModelManager.getInstance().isModelDownloaded(TranslateRemoteModel.Builder(tag).build()).await()
+    }
+
+    private suspend fun translateOnPhone(texts: List<String>, from: String, to: String): List<String> {
+        val source = TranslateLanguage.fromLanguageTag(from.substringBefore('-'))
+            ?: throw UnreadableLanguageException(from)
+        return phone.withLock {
+            val translator = translator(source, to)
+            texts.map { translator.translate(it) }.map { it.await() }
+        }
     }
 
     private suspend fun translator(from: String, to: String): Translator {
@@ -246,30 +598,87 @@ class PageTranslator(private val preferences: ReaderPreferences) {
         return opened
     }
 
-    /** Covers the old text with the colour around it and fits [text] in the same place. */
-    private fun Canvas.write(bitmap: Bitmap, region: TextRegion, margin: Float, text: String) {
-        val box = RectF(
-            (region.left - margin).coerceAtLeast(0f),
-            (region.top - margin).coerceAtLeast(0f),
-            (region.right + margin).coerceAtMost(bitmap.width.toFloat()),
-            (region.bottom + margin).coerceAtMost(bitmap.height.toFloat()),
-        )
-        val background = bitmap.colorAround(box)
-        drawRoundRect(box, margin * 2, margin * 2, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = background })
+    /** A translation with its place on the page. [covers] hide the old text. */
+    private class Note(
+        private val covers: List<RectF>,
+        private val radius: Float,
+        private val color: Int,
+        private val layout: StaticLayout,
+        private val left: Float,
+        private val top: Float,
+    ) {
+        fun cover(canvas: Canvas) {
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).also { it.color = color }
+            covers.forEach { canvas.drawRoundRect(it, radius, radius, paint) }
+        }
 
+        fun write(canvas: Canvas) = canvas.withTranslation(left, top) { layout.draw(this) }
+    }
+
+    private fun place(bitmap: Bitmap, region: TextRegion, all: List<TextRegion>, text: String): Note {
+        val margin = region.margin(all)
+        val largest = region.lineHeight * 1.1f * preferences.translateTextSize.get().scale
+        // Large pages are shown smaller, so their text has to be larger to be read
+        val smallest = (bitmap.width / 85f).coerceIn(MIN_TEXT, MAX_TEXT)
+        fun RectF.onPage() = also { it.intersect(0f, 0f, bitmap.width.toFloat(), bitmap.height.toFloat()) }
+
+        val bubble = region.bubble
+        if (bubble != null) {
+            val padding = region.lineHeight * 0.15f
+            val others = all.filter { it !== region && it.bubble === bubble }.map { it.box }
+            val (room, layout) = ROOM_PARTS.map { bubble.room(region.box, it, others) }.distinct().map { room ->
+                val width = (room.width - padding * 2).toInt().coerceAtLeast(1)
+                room to fit(text, bubble.color, width, room.height - padding * 2, largest, smallest)
+            }.maxBy { (_, layout) -> layout.paint.textSize }
+            val left = room.left + (room.width - layout.width) / 2
+            val top = room.top + (room.height - layout.height) / 2
+            val place = Box(left, top, left + layout.width, top + layout.height)
+            // Words between the lines that nobody could read would only be in the way
+            val gap = (region.lineHeight * 0.15f).coerceAtLeast(2f)
+            val lines = region.lines.map { it.box }
+            val rest = bubble.missing(region).filter { it in region.box.grown(region.lineHeight / 4) } +
+                bubble.dots(region) +
+                bubble.under(lines.map { it.grown(gap.toInt()) } + place, region.lineHeight) +
+                listOfNotNull(place.shared(region.box))
+            val covers = (lines + rest).map { box ->
+                RectF(box.left - gap, box.top - gap, box.right + gap, box.bottom + gap).onPage()
+            }
+            return Note(
+                covers = covers,
+                radius = padding,
+                color = bubble.color,
+                layout = layout,
+                left = left.toFloat(),
+                top = top.toFloat(),
+            )
+        }
+
+        val box = RectF(region.left - margin, region.top - margin, region.right + margin, region.bottom + margin)
+            .onPage()
+        val color = bitmap.colorAround(box)
+        val width = (box.width() - margin).toInt().coerceAtLeast(1)
+        val layout = fit(text, color, width, box.height(), largest, smallest)
+        val top = box.centerY() - layout.height / 2f
+        // Text that needs more room takes its background along
+        val cover = RectF(box.left, minOf(box.top, top), box.right, maxOf(box.bottom, top + layout.height)).onPage()
+        return Note(listOf(cover), margin * 2, color, layout, box.left + margin / 2, top)
+    }
+
+    /** The largest text that fits without a word being cut. */
+    private fun fit(
+        text: String,
+        background: Int,
+        width: Int,
+        height: Float,
+        largest: Float,
+        smallest: Float,
+    ): StaticLayout {
         val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = if (ColorUtils.calculateLuminance(background) > 0.4) Color.BLACK else Color.WHITE
             typeface = Typeface.DEFAULT_BOLD
         }
-        val width = (box.width() - margin).toInt().coerceAtLeast(1)
-        val layout = fit(text, paint, width, box.height(), largest = region.lineHeight * 1.1f)
-        withTranslation(box.left + margin / 2, box.top + (box.height() - layout.height) / 2) { layout.draw(this) }
-    }
-
-    /** The largest text that fits without a word being cut. */
-    private fun fit(text: String, paint: TextPaint, width: Int, height: Float, largest: Float): StaticLayout {
         val words = text.split(' ')
-        var size = largest.coerceIn(MIN_TEXT, MAX_TEXT)
+        var size = largest.coerceIn(smallest, MAX_TEXT)
         while (true) {
             paint.textSize = size
             val layout = StaticLayout.Builder.obtain(text, 0, text.length, paint, width)
@@ -277,9 +686,11 @@ class PageTranslator(private val preferences: ReaderPreferences) {
                 .setIncludePad(false)
                 .setLineSpacing(0f, 0.95f)
                 .build()
-            val fits = layout.height <= height && words.all { paint.measureText(it) <= width }
-            if (fits || size <= MIN_TEXT) return layout
-            size = (size * 0.92f).coerceAtLeast(MIN_TEXT)
+            val isWhole = words.all { paint.measureText(it) <= width }
+            // A word that is cut is harder to read than a small one
+            if (size <= smallest && (isWhole || size <= smallest * 0.7f)) return layout
+            if (isWhole && layout.height <= height) return layout
+            size = if (size > smallest) (size * 0.92f).coerceAtLeast(smallest) else size * 0.92f
         }
     }
 
@@ -299,61 +710,44 @@ class PageTranslator(private val preferences: ReaderPreferences) {
                 add(this@colorAround[right, y])
             }
         }
-        val common = edge.groupBy { color ->
-            Triple(
-                Color.red(color) / 32,
-                Color.green(color) / 32,
-                Color.blue(color) / 32,
-            )
-        }
-            .values.maxBy { it.size }
-        return common[common.size / 2] or 0xFF000000.toInt()
-    }
-
-    private enum class Script(val language: String?, val hasSpaces: Boolean) {
-        LATIN(null, true),
-        JAPANESE(TranslateLanguage.JAPANESE, false),
-        KOREAN(TranslateLanguage.KOREAN, true),
-        CHINESE(TranslateLanguage.CHINESE, false),
-        ;
-
-        fun open(): TextRecognizer = TextRecognition.getClient(
-            when (this) {
-                LATIN -> TextRecognizerOptions.DEFAULT_OPTIONS
-                JAPANESE -> JapaneseTextRecognizerOptions.Builder().build()
-                KOREAN -> KoreanTextRecognizerOptions.Builder().build()
-                CHINESE -> ChineseTextRecognizerOptions.Builder().build()
-            },
-        )
-
-        /** Whether [char] speaks for this script. Chinese characters are in Japanese text too, so kana count more. */
-        fun isOwn(char: Char): Boolean {
-            val script = Character.UnicodeScript.of(char.code)
-            return when (this) {
-                LATIN -> script == Character.UnicodeScript.LATIN
-                JAPANESE ->
-                    script == Character.UnicodeScript.HIRAGANA ||
-                        script == Character.UnicodeScript.KATAKANA ||
-                        script == Character.UnicodeScript.HAN
-                KOREAN -> script == Character.UnicodeScript.HANGUL
-                CHINESE -> script == Character.UnicodeScript.HAN
-            }
-        }
+        return BubbleFinder.mostCommon(edge)
     }
 
     private companion object {
-        const val CACHE_BYTES = 24 * 1024 * 1024
+        const val CACHE_BYTES = 32 * 1024 * 1024
         const val MAX_PIXELS = 40_000_000L
+        const val LONG_STRIP = 14_000_000L
         const val MIN_PART = 1200
         const val MAX_PART = 2400
         const val MIN_SIZE = 32
-        const val MIN_CONFIDENCE = 0.4
+        const val MIN_CONFIDENCE = 0.4f
+        const val MIN_BUBBLE_CONFIDENCE = 0.3f
+
+        /** So many bubbles of a page are read twice at most. */
+        const val MAX_LOOKS = 8
+
+        /** Pages of this width have the fewest overlooked bubbles, and the second look is this much smaller. */
+        const val CLEAR_WIDTH = 1350f
+        const val SECOND_SIZE = 0.65f
+
+        /** Letters of this height are the easiest to read. */
+        const val CLEAR_LETTERS = 40f
+
+        /** More blocks than any part of a page has. */
+        const val BLOCKS = 10_000
+
+        /** In degrees. */
+        const val MAX_ANGLE = 30f
 
         /** So many letters of a script do not come from scribbles. */
         const val CLEAR = 60
         const val MIN_TEXT = 9f
         const val MAX_TEXT = 96f
         const val DOWNLOAD_TIME = 180_000L
+        const val ONLINE_PAUSE = 60_000L
+
+        /** Parts of the height of the old text to start from, as round bubbles have more room in the middle. */
+        val ROOM_PARTS = listOf(1f, 0.85f, 0.7f, 0.55f)
     }
 }
 

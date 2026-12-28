@@ -41,11 +41,13 @@ struct TextRegion: Equatable {
             groups.removeAll { $0.contains { $0.isNear(region) } }
             groups.append(near.flatMap { $0 } + [region])
         }
-        while let (first, second) = overlap(in: groups.map { join($0, isRightToLeft: isRightToLeft) }) {
-            let later = groups.remove(at: second)
-            groups[first] += later
+        // Bubbles can reach into each other. Those are joined as a whole, so that their lines don't get mixed up.
+        var bubbles = groups.map { join($0, isRightToLeft: isRightToLeft) }
+        while let (first, second) = overlap(in: bubbles) {
+            let later = bubbles.remove(at: second)
+            bubbles[first] = join([bubbles[first], later], isRightToLeft: isRightToLeft)
         }
-        return groups.map { join($0, isRightToLeft: isRightToLeft) }.sorted { $0.frame.minY < $1.frame.minY }
+        return bubbles.sorted { $0.frame.minY < $1.frame.minY }
     }
 
     /// The first two regions that would hide each other, the later one second.

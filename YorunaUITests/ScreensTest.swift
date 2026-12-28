@@ -39,6 +39,9 @@ final class ScreensTest: XCTestCase {
         sleep(2)
         app.buttons["Simpan ke koleksi"].tap()
         shot("03-komik")
+        XCTAssertTrue(app.staticTexts["Komik serupa"].waitForExistence(timeout: 20), "No similar comics")
+        sleep(3)
+        shot("03-komik-serupa")
         read.tap()
         XCTAssertTrue(app.buttons["Gulir otomatis"].waitForExistence(timeout: 30))
         sleep(6)
@@ -79,7 +82,9 @@ final class ScreensTest: XCTestCase {
         let icon = app.buttons["ikon-musik"]
         XCTAssertTrue(icon.exists)
         let before = icon.frame
-        icon.press(forDuration: 0.1, thenDragTo: app.navigationBars.firstMatch)
+        // Half of the icon hides at the side after a while
+        icon.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5))
+            .press(forDuration: 0.1, thenDragTo: app.navigationBars.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)))
         sleep(1)
         XCTAssertLessThan(icon.frame.midY, before.midY - 100, "The music icon did not move")
         shot("12-ikon-digeser")
@@ -90,5 +95,41 @@ final class ScreensTest: XCTestCase {
         app.buttons["Tutup musik"].tap()
         sleep(1)
         shot("14-musik-ditutup")
+    }
+
+    func testMusicCard() {
+        app.terminate()
+        app.launchArguments += ["-ujiLagu", "Fix You", "-musicBubbleX", "1", "-musicBubbleY", "0.6", "-musicLyrics", "NO"]
+        app.launch()
+        let icon = app.buttons["ikon-musik"]
+        XCTAssertTrue(icon.waitForExistence(timeout: 10))
+        sleep(6)
+        shot("15-ikon-bersembunyi")
+        icon.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5)).tap()
+        XCTAssertTrue(app.buttons["Ulangi lagu ini"].waitForExistence(timeout: 5))
+        sleep(1)
+        shot("16-popup-musik")
+        app.buttons["Timer tidur"].tap()
+        XCTAssertTrue(app.buttons["15 menit"].waitForExistence(timeout: 5))
+        app.buttons["15 menit"].tap()
+        XCTAssertTrue(app.staticTexts["Berhenti 15 menit lagi"].waitForExistence(timeout: 5))
+        sleep(1)
+        shot("17-timer-tidur")
+        app.buttons["Lirik"].tap()
+        sleep(12)
+        shot("18-lirik")
+        XCTAssertFalse(app.staticTexts["Mencari di lrclib.net…"].exists, "The lyrics never came")
+    }
+
+    func testGoalAndSettings() {
+        tab("Lainnya")
+        let goal = app.descendants(matching: .any)["target-baca"].firstMatch
+        XCTAssertTrue(goal.waitForExistence(timeout: 10))
+        shot("22-target-baca")
+        for index in 1...3 {
+            app.swipeUp()
+            sleep(1)
+            shot("23-pengaturan-\(index)")
+        }
     }
 }

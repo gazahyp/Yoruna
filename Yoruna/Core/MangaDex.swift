@@ -54,6 +54,28 @@ struct MangaDex {
         return list.data.map { $0.manga(language: language) }
     }
 
+    /// Popular comics about the same things. Few comics share three subjects, so it goes on with one when needed.
+    func similar(to manga: Manga, language: String) async throws -> [Manga] {
+        let answer: ItemResponse<MangaData> = try await get("manga/\(manga.id)", [])
+        let subjects = answer.data.subjects
+        var found: [Manga] = []
+        for count in subjects.count > 1 ? [3, 1] : [1] where found.count < 5 && !subjects.isEmpty {
+            let list: ListResponse<MangaData> = try await get("manga", [
+                URLQueryItem(name: "limit", value: "20"),
+                URLQueryItem(name: "includes[]", value: "cover_art"),
+                URLQueryItem(name: "includes[]", value: "author"),
+                URLQueryItem(name: "contentRating[]", value: "safe"),
+                URLQueryItem(name: "contentRating[]", value: "suggestive"),
+                URLQueryItem(name: "availableTranslatedLanguage[]", value: language),
+                URLQueryItem(name: "hasAvailableChapters", value: "true"),
+                URLQueryItem(name: "order[followedCount]", value: "desc"),
+            ] + subjects.prefix(count).map { URLQueryItem(name: "includedTags[]", value: $0) })
+            let known = Set(found.map(\.id) + [manga.id])
+            found += list.data.filter { !known.contains($0.id) }.map { $0.manga(language: language) }
+        }
+        return found
+    }
+
     func chapters(of id: String, language: String) async throws -> [Chapter] {
         var result: [Chapter] = []
         while true {
@@ -85,9 +107,10 @@ struct MangaDex {
         return Array(Set(list.data.map(\.attributes.translatedLanguage)))
     }
 
-    func pages(of chapterID: String) async throws -> [URL] {
+    /// `isSaving` asks for the smaller pictures that MangaDex keeps for slow connections.
+    func pages(of chapterID: String, isSaving: Bool = false) async throws -> [URL] {
         let home: AtHome = try await get("at-home/server/\(chapterID)", [])
-        return home.chapter.data.compactMap { URL(string: "\(home.baseUrl)/data/\(home.chapter.hash)/\($0)") }
+        return home.pages(isSaving: isSaving)
     }
 
     private func get<T: Decodable>(_ path: String, _ query: [URLQueryItem]) async throws -> T {
@@ -111,6 +134,10 @@ struct ListResponse<T: Decodable>: Decodable {
     let total: Int?
 }
 
+struct ItemResponse<T: Decodable>: Decodable {
+    let data: T
+}
+
 struct Relationship: Decodable {
     struct Attributes: Decodable {
         let name: String?
@@ -123,7 +150,13 @@ struct Relationship: Decodable {
 
 struct MangaData: Decodable {
     struct Tag: Decodable {
-        struct Attributes: Decodable { let name: Localized }
+        struct Attributes: Decodable {
+            let name: Localized
+            /// "theme", "genre", "format" or "content".
+            let group: String?
+        }
+
+        let id: String?
         let attributes: Attributes
     }
 
@@ -138,6 +171,14 @@ struct MangaData: Decodable {
     let id: String
     let attributes: Attributes
     let relationships: [Relationship]
+
+    /// The tags that tell what the story is about. A theme, such as time travel, says more than a genre does.
+    var subjects: [String] {
+        let tags = attributes.tags ?? []
+        return ["theme", "genre"].flatMap { group in
+            tags.filter { $0.attributes.group == group }.compactMap(\.id)
+        }
+    }
 
     func manga(language: String) -> Manga {
         let title = attributes.title["en"]
@@ -215,8 +256,16 @@ struct AtHome: Decodable {
     struct Files: Decodable {
         let hash: String
         let data: [String]
+        let dataSaver: [String]?
     }
 
     let baseUrl: String
     let chapter: Files
+
+    func pages(isSaving: Bool) -> [URL] {
+        if isSaving, let small = chapter.dataSaver, small.count == chapter.data.count {
+            return small.compactMap { URL(string: "\(baseUrl)/data-saver/\(chapter.hash)/\($0)") }
+        }
+        return chapter.data.compactMap { URL(string: "\(baseUrl)/data/\(chapter.hash)/\($0)") }
+    }
 }

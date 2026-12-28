@@ -48,6 +48,11 @@ jobs:
           xcodebuild build -project Yoruna.xcodeproj -scheme Yoruna -configuration Release -sdk iphoneos \
             -destination "generic/platform=iOS" -derivedDataPath build/dd CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
             | grep -E "error:|\*\* "
+          APP=build/dd/Build/Products/Release-iphoneos/Yoruna.app/Yoruna
+          otool -l "$APP" | grep -A2 -E "cmd LC_LOAD(_WEAK)?_DYLIB" | grep -B2 Translation || true
+          if otool -l "$APP" | grep -A2 "cmd LC_LOAD_DYLIB" | grep Translation; then
+            echo "error: Translation is a strong link, the app would not open on iOS 17.0"; exit 1
+          fi
           mkdir -p build/Payload
           cp -R build/dd/Build/Products/Release-iphoneos/Yoruna.app build/Payload/
           (cd build && zip -qry Yoruna.ipa Payload)

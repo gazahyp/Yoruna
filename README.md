@@ -1,6 +1,11 @@
 # Yoruna untuk iPhone
 
-Pembaca komik untuk iPhone dan iPad (iOS 17 ke atas): katalog MangaDex, buka berkas CBZ dan ZIP, gulir otomatis, unduh bab, 12 tema, dan YouTube Music dengan ikon yang bisa digeser.
+Pembaca komik untuk iPhone dan iPad (iOS 17 ke atas): katalog MangaDex dengan komik serupa, buka berkas CBZ dan ZIP, gulir otomatis, unduh bab, 12 tema, dan target baca harian.
+
+- **Musik:** YouTube Music tanpa iklan, ulang lagu, lirik, dan timer tidur di satu ikon yang bisa digeser. Lirik dari [LRCLIB](https://lrclib.net).
+- **Terjemahan halaman:** langsung di iPhone, tanpa server (iOS 18 ke atas).
+- **Sinkron:** koleksi dan riwayat lewat satu berkas di iCloud Drive atau Google Drive, antar iPhone saja.
+- **Hemat data:** halaman yang lebih kecil, selalu atau hanya saat memakai data seluler.
 
 Versi Android ada di [gazahyp/Yoruna](https://github.com/gazahyp/Yoruna). Ekstensi Android tidak bisa jalan di iPhone, jadi versi ini memakai sumber bawaan.
 

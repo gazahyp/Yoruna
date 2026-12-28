@@ -7,6 +7,7 @@ struct SettingsView: View {
 
     var body: some View {
         @Bindable var settings = settings
+        @Bindable var music = music
         NavigationStack {
             List {
                 Group {
@@ -17,6 +18,8 @@ struct SettingsView: View {
                             }
                         }
                     }
+
+                    Section { ReadingGoalCard() }
 
                     Section {
                         themes
@@ -32,13 +35,30 @@ struct SettingsView: View {
                             ForEach(contentLanguages, id: \.0) { Text($0.1).tag($0.0) }
                         }
                         .id(settings.theme)
-                    } header: { Text("Membaca") }
+                        Picker("Hemat data", selection: $settings.dataSaver) {
+                            ForEach(DataSaver.allCases) { Text($0.name).tag($0) }
+                        }
+                        .id(settings.theme)
+                        if PageTranslator.isAvailable {
+                            Picker("Terjemahkan halaman ke", selection: $settings.translateTo) {
+                                ForEach(contentLanguages, id: \.0) { Text($0.1).tag($0.0) }
+                            }
+                            .id(settings.theme)
+                        }
+                    } header: { Text("Membaca") } footer: {
+                        Text(PageTranslator.isAvailable
+                            ? "Hemat data memuat gambar lebih kecil. Tombol terjemahan ada di atas halaman bab berbahasa lain."
+                            : "Hemat data memuat gambar lebih kecil.")
+                    }
+
+                    SyncSection()
 
                     Section {
                         Button { music.open() } label: { Label("Buka YouTube Music", systemImage: "music.note") }
                         Toggle("Ikon musik mengambang", isOn: $settings.showsMusicBubble)
+                        Toggle("Blokir iklan musik", isOn: $music.blocksAds)
                     } header: { Text("Musik") } footer: {
-                        Text("Geser ikonnya ke mana saja. Masuk akun lewat halaman musik.")
+                        Text("Masuk akun lewat halaman musik. Blokir iklan melanggar aturan YouTube, matikan kalau lagu macet.")
                     }
 
                     Section {
@@ -54,6 +74,7 @@ struct SettingsView: View {
                         LabeledContent("Versi", value: AppUpdate.installedVersion)
                         LabeledContent("Dibuat oleh", value: "Gaza")
                         Link("Komik dari MangaDex", destination: URL(string: "https://mangadex.org")!)
+                        Link("Lirik dari LRCLIB", destination: URL(string: "https://lrclib.net")!)
                         Link("Pembuka ZIP: ZIPFoundation (MIT)", destination: URL(string: "https://github.com/weichsel/ZIPFoundation")!)
                     } header: { Text("Tentang") }
                 }
@@ -75,6 +96,50 @@ struct SettingsView: View {
             }
             .padding(.vertical, 6)
         }
+    }
+}
+
+/// One file that several iPhones share, such as in iCloud Drive.
+private struct SyncSection: View {
+    @Environment(LibrarySync.self) private var sync
+    @Environment(Library.self) private var library
+    @State private var isCreating = false
+    @State private var isPicking = false
+
+    var body: some View {
+        Section {
+            if sync.isOn {
+                Button { Task { await sync.run() } } label: {
+                    LabeledContent {
+                        if sync.isRunning { ProgressView() }
+                    } label: {
+                        Label("Sinkronkan sekarang", systemImage: "arrow.triangle.2.circlepath")
+                    }
+                }
+                .disabled(sync.isRunning)
+                Button("Hentikan sinkron", role: .destructive) { sync.stop() }
+            } else {
+                Button { isCreating = true } label: { Label("Buat berkas sinkron", systemImage: "doc.badge.plus") }
+                    .fileExporter(
+                        isPresented: $isCreating, document: SyncFile(entries: library.shared), contentType: .json,
+                        defaultFilename: "Yoruna-sinkron"
+                    ) { use($0) }
+                Button { isPicking = true } label: { Label("Pakai berkas yang ada", systemImage: "folder") }
+                    .fileImporter(isPresented: $isPicking, allowedContentTypes: [.json]) { use($0) }
+            }
+        } header: { Text("Sinkron antar iPhone") } footer: { Text(status) }
+    }
+
+    private var status: String {
+        if sync.hasFailed { return "Sinkron gagal. Cek berkasnya, lalu coba lagi." }
+        guard sync.isOn else { return "Simpan berkasnya di iCloud Drive, lalu pilih berkas yang sama di iPhone lain." }
+        guard let time = sync.lastTime else { return "Belum pernah sinkron." }
+        return "Terakhir \(time.formatted(date: .abbreviated, time: .shortened)). Otomatis saat aplikasi dibuka dan ditutup."
+    }
+
+    private func use(_ result: Result<URL, Error>) {
+        guard case .success(let url) = result else { return }
+        Task { await sync.use(url) }
     }
 }
 

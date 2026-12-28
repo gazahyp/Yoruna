@@ -8,11 +8,15 @@ struct StripReader: UIViewControllerRepresentable {
     @Binding var jump: Int?
     @Binding var isAutoScrolling: Bool
     let speed: Double
+    /// Changes the pages, and a name that tells when they have to change again.
+    let decorator: PageDecorator?
+    let decoration: String
     let onTap: () -> Void
 
     func makeUIViewController(context: Context) -> StripController {
         let controller = StripController(pages: pages)
         controller.pendingPage = jump
+        controller.decorate(with: decorator, named: decoration)
         return controller
     }
 
@@ -21,6 +25,7 @@ struct StripReader: UIViewControllerRepresentable {
         controller.onTap = onTap
         controller.onEnd = { isAutoScrolling = false }
         controller.speed = speed
+        controller.decorate(with: decorator, named: decoration)
         controller.setAutoScrolling(isAutoScrolling)
         if let target = jump {
             controller.go(to: target)
@@ -46,6 +51,8 @@ final class StripController: UIViewController, UITableViewDataSource, UITableVie
     private var ratios: [Int: CGFloat] = [:]
     private var link: CADisplayLink?
     private var remainder = 0.0
+    private var decorator: PageDecorator?
+    private var decoration = ""
 
     init(pages: [URL]) {
         self.pages = pages
@@ -95,6 +102,13 @@ final class StripController: UIViewController, UITableViewDataSource, UITableVie
             return pages.count - 1
         }
         return table.indexPathForRow(at: CGPoint(x: 1, y: table.contentOffset.y + table.bounds.height * 0.35))?.row
+    }
+
+    func decorate(with decorator: PageDecorator?, named name: String) {
+        guard name != decoration else { return }
+        decoration = name
+        self.decorator = decorator
+        if isViewLoaded { table.reloadData() }
     }
 
     func go(to page: Int) {
@@ -151,7 +165,7 @@ final class StripController: UIViewController, UITableViewDataSource, UITableVie
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         let cell = tableView.dequeueReusableCell(withIdentifier: "page", for: indexPath) as! StripCell
         let width = max(tableView.bounds.width, 1) * max(view.traitCollection.displayScale, 1)
-        cell.show(pages[indexPath.row], width: width) { [weak self] image in
+        cell.show(pages[indexPath.row], width: width, decorator: decorator) { [weak self] image in
             self?.setRatio(image.size.height / image.size.width, row: indexPath.row)
         }
         return cell
@@ -209,24 +223,31 @@ private final class StripCell: UITableViewCell {
         picture.image = nil
     }
 
-    func show(_ url: URL, width: CGFloat, onLoad: @escaping (UIImage) -> Void) {
-        reload = { [weak self] in self?.show(url, width: width, onLoad: onLoad) }
+    func show(_ url: URL, width: CGFloat, decorator: PageDecorator?, onLoad: @escaping (UIImage) -> Void) {
+        reload = { [weak self] in self?.show(url, width: width, decorator: decorator, onLoad: onLoad) }
         retry.isHidden = true
         task?.cancel()
-        if let image = ImageStore.shared.cached(url, width: width) {
-            picture.image = image
+        let known = ImageStore.shared.cached(url, width: width)
+        if let known {
+            picture.image = known
             spinner.stopAnimating()
-            DispatchQueue.main.async { onLoad(image) }
-            return
+            DispatchQueue.main.async { onLoad(known) }
+            if decorator == nil { return }
+        } else {
+            spinner.startAnimating()
         }
-        spinner.startAnimating()
         task = Task { @MainActor [weak self] in
-            let image = try? await ImageStore.shared.image(for: url, width: width)
-            guard !Task.isCancelled, let self else { return }
-            self.spinner.stopAnimating()
-            self.picture.image = image
-            self.retry.isHidden = image != nil
-            if let image { onLoad(image) }
+            var image = known
+            if image == nil {
+                image = try? await ImageStore.shared.image(for: url, width: width)
+                guard !Task.isCancelled, let self else { return }
+                self.spinner.stopAnimating()
+                self.picture.image = image
+                self.retry.isHidden = image != nil
+                if let image { onLoad(image) }
+            }
+            guard let original = image, let decorated = await decorator?(original, url), !Task.isCancelled else { return }
+            self?.picture.image = decorated
         }
     }
 }

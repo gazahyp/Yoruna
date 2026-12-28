@@ -21,6 +21,8 @@ struct MangaView: View {
     /// Another language that the reader picked for this comic.
     @State private var pickedLanguage: String?
     @State private var otherLanguages: [String] = []
+    /// Nil while they load.
+    @State private var similar: [Manga]?
 
     private var language: String { pickedLanguage ?? settings.language }
 
@@ -39,6 +41,7 @@ struct MangaView: View {
             VStack(alignment: .leading, spacing: 18) {
                 header
                 if !manga.summary.isEmpty { summary }
+                if manga.origin != .local { similarRow }
                 chapterList
             }
             .padding(16)
@@ -65,6 +68,7 @@ struct MangaView: View {
             }
         }
         .task(id: "\(language)\(attempt)") { await load() }
+        .task { await loadSimilar() }
         .fullScreenCover(item: $target) { target in
             ReaderView(manga: manga, chapters: chapters.reversed(), chapter: target.chapter)
         }
@@ -149,6 +153,54 @@ struct MangaView: View {
                     ChapterRow(manga: manga, chapter: chapter) { target = ReaderTarget(chapter: chapter) }
                 }
             }
+        }
+    }
+
+    /// Keeps its place while it loads, so the chapters do not jump away under a finger.
+    @ViewBuilder private var similarRow: some View {
+        if similar?.isEmpty != true {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Komik serupa").font(.headline)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    LazyHStack(alignment: .top, spacing: 12) {
+                        if let similar {
+                            ForEach(similar) { other in
+                                NavigationLink(value: other) {
+                                    VStack(alignment: .leading, spacing: 6) {
+                                        CoverImage(url: other.coverURL)
+                                            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                        Text(other.title)
+                                            .font(.caption.weight(.semibold))
+                                            .lineLimit(2)
+                                            .multilineTextAlignment(.leading)
+                                    }
+                                    .frame(width: 100)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        } else {
+                            ForEach(0..<4, id: \.self) { _ in
+                                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                    .fill(.quaternary)
+                                    .frame(width: 100, height: 150)
+                            }
+                        }
+                    }
+                }
+                .frame(height: 190)
+                .scrollClipDisabled()
+            }
+            .accessibilityIdentifier("komik-serupa")
+        }
+    }
+
+    private func loadSimilar() async {
+        guard manga.origin != .local, similar == nil else { return }
+        do {
+            similar = try await MangaDex.shared.similar(to: manga, language: settings.language)
+        } catch {
+            // An extra: the comic itself works without it
+            if !Task.isCancelled { similar = [] }
         }
     }
 

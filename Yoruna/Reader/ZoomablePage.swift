@@ -4,6 +4,8 @@ import UIKit
 /// One page that can be pinched or double tapped to look closer.
 struct ZoomablePage: View {
     let url: URL
+    let decorator: PageDecorator?
+    let decoration: String
     let onTap: () -> Void
     @State private var image: UIImage?
     @State private var hasFailed = false
@@ -22,11 +24,13 @@ struct ZoomablePage: View {
                 }
             }
         }
-        .task(id: attempt) {
+        .task(id: "\(attempt)\(decoration)") {
             hasFailed = false
             let width = UIScreen.main.bounds.width * UIScreen.main.scale * 1.5
             image = try? await ImageStore.shared.image(for: url, width: width)
             hasFailed = image == nil && !Task.isCancelled
+            guard let original = image, let decorated = await decorator?(original, url), !Task.isCancelled else { return }
+            image = decorated
         }
     }
 }

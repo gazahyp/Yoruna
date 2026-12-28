@@ -53,6 +53,38 @@ enum DnsChoice: String, CaseIterable, Identifiable {
     }
 }
 
+enum DataSaver: String, CaseIterable, Identifiable {
+    case off, cellular, always
+
+    var id: String { rawValue }
+
+    var name: String {
+        switch self {
+        case .off: "Mati"
+        case .cellular: "Hanya saat data seluler"
+        case .always: "Selalu"
+        }
+    }
+
+    var isOn: Bool {
+        switch self {
+        case .off: false
+        case .cellular: Connection.shared.isCellular
+        case .always: true
+        }
+    }
+}
+
+/// Knows whether the phone is on mobile data now.
+final class Connection {
+    static let shared = Connection()
+    private let monitor = NWPathMonitor()
+
+    private init() { monitor.start(queue: .global(qos: .utility)) }
+
+    var isCellular: Bool { monitor.currentPath.isExpensive || monitor.currentPath.isConstrained }
+}
+
 @Observable
 final class AppSettings {
     var theme: AppTheme { didSet { save(theme.rawValue, "theme") } }
@@ -61,6 +93,9 @@ final class AppSettings {
     var scrollSpeed: Double { didSet { save(scrollSpeed, "scrollSpeed") } }
     var showsMusicBubble: Bool { didSet { save(showsMusicBubble, "musicBubble") } }
     var language: String { didSet { save(language, "language") } }
+    var dataSaver: DataSaver { didSet { save(dataSaver.rawValue, "dataSaver") } }
+    var translatesPages: Bool { didSet { save(translatesPages, "translatesPages") } }
+    var translateTo: String { didSet { save(translateTo, "translateTo") } }
     var dns: DnsChoice {
         didSet {
             save(dns.rawValue, "dns")
@@ -78,6 +113,11 @@ final class AppSettings {
         scrollSpeed = store.object(forKey: "scrollSpeed") as? Double ?? 90
         showsMusicBubble = store.object(forKey: "musicBubble") as? Bool ?? true
         language = store.string(forKey: "language") ?? "id"
+        dataSaver = DataSaver(rawValue: store.string(forKey: "dataSaver") ?? "") ?? .off
+        translatesPages = store.bool(forKey: "translatesPages")
+        translateTo = store.string(forKey: "translateTo") ?? "id"
+        // The first answer takes a moment, so ask before a page needs it
+        _ = Connection.shared
         dns = DnsChoice(rawValue: store.string(forKey: "dns") ?? "") ?? .cloudflare
         dns.apply()
     }

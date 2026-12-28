@@ -33,7 +33,7 @@ struct Chapter: Codable, Identifiable, Hashable {
     }
 }
 
-struct LibraryEntry: Codable, Identifiable {
+struct LibraryEntry: Codable, Identifiable, Equatable {
     var manga: Manga
     var isSaved = false
     var readChapters: Set<String> = []
@@ -43,8 +43,38 @@ struct LibraryEntry: Codable, Identifiable {
     var lastRead: Date?
     /// Only for imported comics.
     var localChapters: [Chapter] = []
+    /// Tell which phone has the last word.
+    var savedChange: Date?
+    var historyCleared: Date?
+    /// When a chapter was marked as read or unread by hand or by reading, by chapter.
+    var readChanges: [String: Date]?
 
     var id: String { manga.id }
+
+    func merged(with other: LibraryEntry) -> LibraryEntry {
+        let isOlder = (lastRead ?? .distantPast) < (other.lastRead ?? .distantPast)
+        let (newest, oldest) = isOlder ? (other, self) : (self, other)
+        var result = newest
+        if let change = [savedChange, other.savedChange].compactMap({ $0 }).max() {
+            result.isSaved = savedChange == change ? isSaved : other.isSaved
+            result.savedChange = change
+        } else {
+            result.isSaved = isSaved || other.isSaved
+        }
+        let changes = (readChanges ?? [:]).merging(other.readChanges ?? [:]) { max($0, $1) }
+        result.readChapters = readChapters.union(other.readChapters).filter { chapter in
+            guard let change = changes[chapter] else { return true }
+            return (readChanges?[chapter] == change ? self : other).readChapters.contains(chapter)
+        }
+        result.readChanges = changes.isEmpty ? nil : changes
+        result.pages = newest.pages.merging(oldest.pages.filter { !result.readChapters.contains($0.key) }) { new, _ in new }
+        result.historyCleared = [historyCleared, other.historyCleared].compactMap { $0 }.max()
+        if let cleared = result.historyCleared, let read = result.lastRead, read <= cleared {
+            result.lastRead = nil
+            result.lastChapter = nil
+        }
+        return result
+    }
 }
 
 enum Files {

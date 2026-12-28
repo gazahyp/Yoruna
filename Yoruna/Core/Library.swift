@@ -46,7 +46,12 @@ final class Library {
 
     func isSaved(_ manga: Manga) -> Bool { entries[manga.id]?.isSaved == true }
 
-    func toggleSaved(_ manga: Manga) { change(manga) { $0.isSaved.toggle() } }
+    func toggleSaved(_ manga: Manga) {
+        change(manga) {
+            $0.isSaved.toggle()
+            $0.savedChange = .now
+        }
+    }
 
     func isRead(_ chapter: Chapter, of manga: Manga) -> Bool {
         entries[manga.id]?.readChapters.contains(chapter.id) == true
@@ -55,6 +60,7 @@ final class Library {
     func setRead(_ isRead: Bool, _ chapter: Chapter, of manga: Manga) {
         change(manga) {
             if isRead { $0.readChapters.insert(chapter.id) } else { $0.readChapters.remove(chapter.id) }
+            $0.readChanges = ($0.readChanges ?? [:]).merging([chapter.id: .now]) { _, new in new }
             $0.pages[chapter.id] = nil
         }
     }
@@ -66,7 +72,9 @@ final class Library {
             $0.lastChapter = chapter
             $0.lastRead = .now
             if page >= count - 1 {
-                $0.readChapters.insert(chapter.id)
+                if $0.readChapters.insert(chapter.id).inserted {
+                    $0.readChanges = ($0.readChanges ?? [:]).merging([chapter.id: .now]) { _, new in new }
+                }
                 $0.pages[chapter.id] = nil
             } else {
                 $0.pages[chapter.id] = page
@@ -78,6 +86,7 @@ final class Library {
         change(entry.manga) {
             $0.lastRead = nil
             $0.lastChapter = nil
+            $0.historyCleared = .now
         }
     }
 
@@ -94,6 +103,17 @@ final class Library {
         entry.manga = manga
         edit(&entry)
         entries[manga.id] = entry
+        save()
+    }
+
+    /// What other phones can use. Imported files are only on this one.
+    var shared: [LibraryEntry] { entries.values.filter { $0.manga.origin == .mangaDex }.sorted { $0.id < $1.id } }
+
+    /// Joins what another phone knows with what this one knows.
+    func merge(_ others: [LibraryEntry]) {
+        for other in others where other.manga.origin == .mangaDex {
+            entries[other.id] = entries[other.id]?.merged(with: other) ?? other
+        }
         save()
     }
 
@@ -158,14 +178,14 @@ final class Library {
 
     // MARK: Pages and downloads
 
-    func pages(of chapter: Chapter, in manga: Manga) async throws -> [URL] {
+    func pages(of chapter: Chapter, in manga: Manga, isSaving: Bool = false) async throws -> [URL] {
         if manga.origin == .local {
             return Files.images(in: Files.comics.appendingPathComponent(manga.id).appendingPathComponent(chapter.id))
         }
         if downloaded.contains(chapter.id) {
             return Files.images(in: Files.downloads.appendingPathComponent(chapter.id))
         }
-        return try await MangaDex.shared.pages(of: chapter.id)
+        return try await MangaDex.shared.pages(of: chapter.id, isSaving: isSaving)
     }
 
     func download(_ chapter: Chapter) {

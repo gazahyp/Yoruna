@@ -3,6 +3,8 @@ import SwiftUI
 struct ReaderView: View {
     @Environment(Library.self) private var library
     @Environment(AppSettings.self) private var settings
+    @Environment(ReadingGoal.self) private var goal
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dismiss) private var dismiss
 
     let manga: Manga
@@ -16,6 +18,8 @@ struct ReaderView: View {
     @State private var showsControls = true
     @State private var isAutoScrolling = false
     @State private var attempt = 0
+    @State private var translator = PageTranslator()
+    @State private var note: String?
     /// Set when the slider or an opened chapter moves the reader, so that it does not follow its own scrolling.
     @State private var jump: Int?
 
@@ -23,11 +27,36 @@ struct ReaderView: View {
     private var previous: Chapter? { index.flatMap { $0 > 0 ? chapters[$0 - 1] : nil } }
     private var next: Chapter? { index.flatMap { $0 + 1 < chapters.count ? chapters[$0 + 1] : nil } }
 
+    private var canTranslate: Bool {
+        PageTranslator.isAvailable && !PageTranslator.isSame(chapter.language, settings.translateTo)
+    }
+
+    private var decorator: PageDecorator? {
+        guard canTranslate, settings.translatesPages else { return nil }
+        return { [translator, language = chapter.language, target = settings.translateTo] image, url in
+            await translator.translated(image, url: url, from: language, to: target)
+        }
+    }
+
+    private var decoration: String { canTranslate && settings.translatesPages ? settings.translateTo : "" }
+
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
             content
             if showsControls { controls.transition(.opacity) }
+            if let note { NoteBanner(text: note).transition(.move(edge: .top).combined(with: .opacity)) }
+        }
+        .translates(with: translator)
+        .task(id: scenePhase) { await countTime() }
+        .task(id: note) {
+            guard note != nil, (try? await Task.sleep(for: .seconds(4))) != nil else { return }
+            withAnimation { note = nil }
+        }
+        .onChange(of: translator.hasFailed) { _, hasFailed in
+            guard hasFailed else { return }
+            settings.translatesPages = false
+            withAnimation { note = "Terjemahan gagal. Unduh bahasanya, lalu nyalakan lagi." }
         }
         .statusBarHidden(!showsControls)
         .persistentSystemOverlays(showsControls ? .automatic : .hidden)
@@ -56,6 +85,8 @@ struct ReaderView: View {
                 jump: $jump,
                 isAutoScrolling: $isAutoScrolling,
                 speed: settings.scrollSpeed,
+                decorator: decorator,
+                decoration: decoration,
                 onTap: toggleControls
             )
             .id(chapter.id)
@@ -68,7 +99,7 @@ struct ReaderView: View {
     private var pager: some View {
         TabView(selection: $page) {
             ForEach(Array(pages.enumerated()), id: \.offset) { index, url in
-                ZoomablePage(url: url, onTap: toggleControls)
+                ZoomablePage(url: url, decorator: decorator, decoration: decoration, onTap: toggleControls)
                     .environment(\.layoutDirection, .leftToRight)
                     .tag(index)
             }
@@ -86,6 +117,7 @@ struct ReaderView: View {
                     Text(chapter.name).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
                 Spacer(minLength: 0)
+                if canTranslate { translateButton }
                 modeMenu
             }
             .padding(10)
@@ -121,6 +153,23 @@ struct ReaderView: View {
             }
             RoundButton(icon: "forward.end.fill", label: "Bab berikutnya") { open(next) }.disabled(next == nil)
         }
+    }
+
+    private var translateButton: some View {
+        Button {
+            translator.reset()
+            settings.translatesPages.toggle()
+        } label: {
+            ZStack {
+                if translator.isBusy {
+                    ProgressView()
+                } else {
+                    Image(systemName: "character.bubble").symbolVariant(settings.translatesPages ? .fill : .none)
+                }
+            }
+            .frame(width: 40, height: 40)
+        }
+        .accessibilityLabel(settings.translatesPages ? "Matikan terjemahan" : "Terjemahkan halaman")
     }
 
     private var modeMenu: some View {
@@ -173,7 +222,7 @@ struct ReaderView: View {
         errorText = nil
         pages = []
         do {
-            let loaded = try await library.pages(of: chapter, in: manga)
+            let loaded = try await library.pages(of: chapter, in: manga, isSaving: settings.dataSaver.isOn)
             if loaded.isEmpty { throw LibraryError.noImages(chapter.name) }
             let start = min(library.page(of: chapter, in: manga), loaded.count - 1)
             page = start
@@ -186,6 +235,14 @@ struct ReaderView: View {
         }
     }
 
+    /// Counts towards the daily goal while a chapter is on the screen.
+    private func countTime() async {
+        while scenePhase == .active, (try? await Task.sleep(for: .seconds(10))) != nil {
+            guard !pages.isEmpty, goal.add(seconds: 10) else { continue }
+            withAnimation { note = "Target baca hari ini tercapai!" }
+        }
+    }
+
     private func remember() {
         guard !pages.isEmpty else { return }
         library.remember(page: page, of: pages.count, chapter: chapter, manga: manga)
@@ -194,6 +251,23 @@ struct ReaderView: View {
         for url in pages.dropFirst(page + 1).prefix(3) {
             Task(priority: .utility) { _ = try? await ImageStore.shared.image(for: url, width: width) }
         }
+    }
+}
+
+private struct NoteBanner: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(.subheadline.bold())
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, 18)
+            .padding(.vertical, 12)
+            .background(.ultraThinMaterial, in: Capsule())
+            .frame(maxHeight: .infinity, alignment: .top)
+            .padding(.top, 72)
+            .padding(.horizontal, 20)
+            .allowsHitTesting(false)
     }
 }
 

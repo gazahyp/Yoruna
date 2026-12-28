@@ -61,6 +61,12 @@ abstract class ViewerConfig(readerPreferences: ReaderPreferences, private val sc
         readerPreferences.readWithVolumeKeysInverted
             .register({ volumeKeysInverted = it })
 
+        // The pages ask for the translation themselves when they are shown again
+        readerPreferences.translatePages
+            .register({}, { imagePropertyChangedListener?.invoke() })
+        readerPreferences.translateTo
+            .register({}, { imagePropertyChangedListener?.invoke() })
+
         readerPreferences.alwaysShowChapterTransition
             .register({ alwaysShowChapterTransition = it })
 

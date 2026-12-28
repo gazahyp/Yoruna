@@ -37,8 +37,8 @@ android {
     defaultConfig {
         applicationId = "id.yoruna.app"
 
-        versionCode = 43
-        versionName = "1.1.0"
+        versionCode = 44
+        versionName = "1.2.0"
 
         buildConfigField("boolean", "TELEMETRY_INCLUDED", "${Config.includeTelemetry}")
         buildConfigField("boolean", "UPDATER_ENABLED", "${Config.enableUpdater}")
@@ -319,6 +319,7 @@ dependencies {
 
     // String similarity
     implementation(libs.stringSimilarity)
+    implementation(libs.bundles.mlkit)
 
     // GraphQL generation
     implementation(libs.apollo)

@@ -25,6 +25,13 @@ class ReaderPreferences(
 
     val autoScrollSpeed: Preference<Int> = preferenceStore.getInt("reader_auto_scroll_speed", AutoScroll.DEFAULT_SPEED)
 
+    val translatePages: Preference<Boolean> = preferenceStore.getBoolean("reader_translate_pages", false)
+
+    /** Language tag, or empty for the language of the app. */
+    val translateTo: Preference<String> = preferenceStore.getString("reader_translate_to", "")
+
+    val dataSaver: Preference<DataSaverMode> = preferenceStore.getEnum("reader_data_saver", DataSaverMode.OFF)
+
     val loadAheadOnlyOverWifi: Preference<Boolean> = preferenceStore.getBoolean(
         "pref_reader_load_ahead_only_over_wifi",
         true,
@@ -201,6 +208,12 @@ class ReaderPreferences(
     )
 
     // endregion
+
+    enum class DataSaverMode(val titleRes: StringResource) {
+        OFF(MR.strings.data_saver_off),
+        MOBILE_DATA(MR.strings.data_saver_mobile),
+        ALWAYS(MR.strings.data_saver_always),
+    }
 
     enum class FlashColor {
         BLACK,

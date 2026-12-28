@@ -63,8 +63,8 @@ data object BrowseTab : Tab {
         val extensionsSearchQuery by extensionsViewModel.searchQuery.collectAsStateWithLifecycle()
 
         val tabs = listOf(
-            extensionsTab(extensionsViewModel),
             sourcesTab(),
+            extensionsTab(extensionsViewModel),
             migrateSourceTab(),
         )
 
@@ -79,11 +79,13 @@ data object BrowseTab : Tab {
         )
         LaunchedEffect(Unit) {
             switchToExtensionTabChannel.receiveAsFlow()
-                .collectLatest { state.scrollToPage(0) }
+                .collectLatest { state.scrollToPage(EXTENSIONS_PAGE) }
         }
 
         LaunchedEffect(Unit) {
             (context as? MainActivity)?.ready = true
         }
     }
+
+    private const val EXTENSIONS_PAGE = 1
 }

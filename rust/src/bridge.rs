@@ -1,16 +1,19 @@
 //! Functions that Kotlin calls. The matching declarations are in
-//! `mihon.core.archive.NativeZip` and `tachiyomi.core.common.util.system.NativePages`.
+//! `mihon.core.archive.NativeZip`, `tachiyomi.core.common.util.system.NativePages` and
+//! `eu.kanade.tachiyomi.network.adblock.NativeAds`.
 //!
 //! Kotlin owns the memory map and every handle. It guarantees that a handle is
 //! used only while its archive is open, and is freed once.
 
 use std::io::Read;
 use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::path::Path;
 
 use jni::objects::{JByteArray, JClass, JObjectArray, JString};
-use jni::sys::{jboolean, jbyteArray, jint, jlong, jobjectArray};
+use jni::sys::{jboolean, jbyteArray, jint, jlong, jobjectArray, jstring};
 use jni::JNIEnv;
 
+use crate::ads::{self, AdFilter};
 use crate::pages::{self, Side};
 use crate::zip::{Archive, EntryStream};
 
@@ -224,4 +227,95 @@ pub extern "system" fn Java_tachiyomi_core_common_util_system_NativePages_rotate
     degrees: jint,
 ) -> jbyteArray {
     edit(&env, &page, |b| pages::rotate(b, degrees))
+}
+
+fn text(env: &mut JNIEnv, value: &JString) -> Option<String> {
+    Some(env.get_string(value).ok()?.into())
+}
+
+/// Compiles filter lists into `target`. False when a list or the target cannot be used.
+#[no_mangle]
+pub extern "system" fn Java_eu_kanade_tachiyomi_network_adblock_NativeAds_compile(
+    mut env: JNIEnv,
+    _class: JClass,
+    lists: JObjectArray,
+    target: JString,
+) -> jboolean {
+    guard(0, || {
+        let mut paths = Vec::new();
+        for i in 0..env.get_array_length(&lists).ok()? {
+            let path: JString = env.get_object_array_element(&lists, i).ok()?.into();
+            paths.push(text(&mut env, &path)?);
+        }
+        let target = text(&mut env, &target)?;
+        AdFilter::compile(&paths, Path::new(&target)).ok()?;
+        Some(1)
+    })
+}
+
+/// The handle stays valid for as long as the app runs. Returns 0 for a file that must be compiled again.
+#[no_mangle]
+pub extern "system" fn Java_eu_kanade_tachiyomi_network_adblock_NativeAds_open(
+    mut env: JNIEnv,
+    _class: JClass,
+    file: JString,
+) -> jlong {
+    guard(0, || {
+        let file = text(&mut env, &file)?;
+        AdFilter::open(Path::new(&file)).map(handle)
+    })
+}
+
+#[no_mangle]
+pub extern "system" fn Java_eu_kanade_tachiyomi_network_adblock_NativeAds_blocks(
+    mut env: JNIEnv,
+    _class: JClass,
+    filter: jlong,
+    url: JString,
+    page: JString,
+    kinds: JString,
+) -> jboolean {
+    guard(0, || {
+        let filter = unsafe { borrow::<AdFilter>(filter) }?;
+        let url = text(&mut env, &url)?;
+        let page = text(&mut env, &page)?;
+        let kinds = text(&mut env, &kinds)?;
+        Some(filter.blocks(&url, &page, &kinds).into())
+    })
+}
+
+/// One selector per line. Without `names`, only those that need no names.
+#[no_mangle]
+pub extern "system" fn Java_eu_kanade_tachiyomi_network_adblock_NativeAds_selectors(
+    mut env: JNIEnv,
+    _class: JClass,
+    filter: jlong,
+    page: JString,
+    names: JString,
+) -> jstring {
+    guard(std::ptr::null_mut(), || {
+        let filter = unsafe { borrow::<AdFilter>(filter) }?;
+        let page = text(&mut env, &page)?;
+        let selectors = if names.is_null() {
+            filter.page_selectors(&page)
+        } else {
+            let names = text(&mut env, &names)?;
+            filter.name_selectors(&page, &names)
+        };
+        Some(env.new_string(selectors.join("\n")).ok()?.into_raw())
+    })
+}
+
+#[no_mangle]
+pub extern "system" fn Java_eu_kanade_tachiyomi_network_adblock_NativeAds_isSameSite(
+    mut env: JNIEnv,
+    _class: JClass,
+    a: JString,
+    b: JString,
+) -> jboolean {
+    guard(0, || {
+        let a = text(&mut env, &a)?;
+        let b = text(&mut env, &b)?;
+        Some(ads::is_same_site(&a, &b).into())
+    })
 }

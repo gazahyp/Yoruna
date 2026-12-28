@@ -14,6 +14,7 @@ import eu.kanade.presentation.music.addMusicOverlay
 import eu.kanade.presentation.webview.WebViewScreenContent
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.network.NetworkHelper
+import eu.kanade.tachiyomi.network.adblock.AdBlocker
 import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.ui.base.activity.BaseActivity
 import eu.kanade.tachiyomi.util.system.WebViewUtil
@@ -38,6 +39,8 @@ class WebViewActivity : BaseActivity() {
     @Inject private lateinit var sourceManager: SourceManager
 
     @Inject private lateinit var network: NetworkHelper
+
+    @Inject private lateinit var adBlocker: AdBlocker
 
     private var assistUrl: String? = null
 
@@ -75,6 +78,7 @@ class WebViewActivity : BaseActivity() {
                 value = withContext(Dispatchers.IO) {
                     // The first page must already use the chosen DNS
                     network.webViewDns.apply()
+                    adBlocker.prepare()
                     try {
                         source?.headers?.toWebViewHeaders().orEmpty()
                     } catch (e: Exception) {
@@ -101,6 +105,7 @@ class WebViewActivity : BaseActivity() {
                 onClearCookies = this::clearCookies,
                 canSwitchDns = network.webViewDns::canSwitch,
                 onSwitchDns = this::switchDns,
+                adBlocker = adBlocker,
             )
         }
         addMusicOverlay(onlyWithTrack = true)

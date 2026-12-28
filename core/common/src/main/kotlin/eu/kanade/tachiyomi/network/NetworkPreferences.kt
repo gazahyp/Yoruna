@@ -28,6 +28,16 @@ class NetworkPreferences(
 
     val customDnsUrl: Preference<String> = preferenceStore.getString("doh_custom_url", "")
 
+    val webAdBlock: Preference<Boolean> = preferenceStore.getBoolean("web_ad_block", true)
+
+    /** Hosts where ads are welcome. */
+    val webAdBlockAllowed: Preference<Set<String>> = preferenceStore.getStringSet("web_ad_block_allowed", emptySet())
+
+    val webAdListsFetchedAt: Preference<Long> = preferenceStore.getLong(
+        Preference.appStateKey("web_ad_lists_fetched_at"),
+        0L,
+    )
+
     val defaultUserAgent: Preference<String> = preferenceStore.getString(
         "default_user_agent",
         "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Mobile Safari/537.36",

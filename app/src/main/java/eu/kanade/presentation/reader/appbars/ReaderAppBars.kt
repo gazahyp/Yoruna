@@ -35,8 +35,6 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.reader.components.ChapterNavigator
 import eu.kanade.presentation.reader.components.ChapterNavigatorType
-import eu.kanade.tachiyomi.ui.reader.setting.ReaderOrientation
-import eu.kanade.tachiyomi.ui.reader.setting.ReadingMode
 import tachiyomi.presentation.core.components.glass.LocalGlassTheme
 import tachiyomi.presentation.core.components.material.padding
 
@@ -68,17 +66,13 @@ fun ReaderAppBars(
     onPageIndexChange: (Int) -> Unit,
     onPageIndexChangeFinished: () -> Unit,
 
-    readingMode: ReadingMode,
-    onClickReadingMode: () -> Unit,
-    orientation: ReaderOrientation,
-    onClickOrientation: () -> Unit,
-    cropEnabled: Boolean,
-    onClickCropBorder: () -> Unit,
     onClickSettings: () -> Unit,
     autoScrolling: Boolean,
     onToggleAutoScroll: () -> Unit,
     pageBookmarked: Boolean,
     onTogglePageBookmark: () -> Unit,
+    translating: Boolean,
+    onToggleTranslation: () -> Unit,
 ) {
     val barAlpha = when {
         LocalGlassTheme.current -> 0.75f
@@ -176,17 +170,13 @@ fun ReaderAppBars(
                         .background(backgroundColor)
                         .padding(horizontal = MaterialTheme.padding.small)
                         .windowInsetsPadding(WindowInsets.navigationBars),
-                    readingMode = readingMode,
-                    onClickReadingMode = onClickReadingMode,
-                    orientation = orientation,
-                    onClickOrientation = onClickOrientation,
-                    cropEnabled = cropEnabled,
-                    onClickCropBorder = onClickCropBorder,
                     onClickSettings = onClickSettings,
                     autoScrolling = autoScrolling,
                     onToggleAutoScroll = onToggleAutoScroll,
                     pageBookmarked = pageBookmarked,
                     onTogglePageBookmark = onTogglePageBookmark,
+                    translating = translating,
+                    onToggleTranslation = onToggleTranslation,
                 )
             }
         }

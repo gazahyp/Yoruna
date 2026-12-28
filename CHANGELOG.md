@@ -2,6 +2,20 @@
 
 Riwayat sebelum Yoruna ada di [catatan perubahan Mihon](https://github.com/mihonapp/mihon/blob/main/CHANGELOG.md).
 
+## 1.2.0
+
+- Anti iklan di halaman web dan YouTube Music, bisa dimatikan
+- Terjemahan halaman komik langsung di HP
+- Sinkron antar HP lewat satu berkas, misalnya di Google Drive
+- Hemat data: halaman lebih kecil saat memakai data seluler
+- Target baca harian
+- Komik serupa di halaman komik
+- Popup musik: volume, ulang lagu, lirik, dan timer tidur
+- Ikon musik memudar dan bersembunyi di tepi layar
+- Baris ikon saat membaca lebih ringkas: 4 tombol, sisanya di Pengaturan
+- Tab Jelajahi langsung membuka Sumber
+- Muat ulang yang macet dan lagu yang berhenti di detik ke-60 sudah diperbaiki
+
 ## 1.1.0
 
 - Halaman web tidak lagi hitam: ada pesan yang jelas, tombol coba lagi, dan tombol ganti DNS

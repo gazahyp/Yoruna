@@ -23,6 +23,16 @@ class MusicTrackTest {
     }
 
     @Test
+    fun `The volume reaches the page as a share`() {
+        MusicPlayer.soundScript(100, isRepeating = false, isBlockingAds = true) shouldBe
+            "window.__yoruna&&__yoruna.sound(1.0,false,true)"
+        MusicPlayer.soundScript(50, isRepeating = true, isBlockingAds = false) shouldBe
+            "window.__yoruna&&__yoruna.sound(0.25,true,false)"
+        MusicPlayer.soundScript(0, isRepeating = false, isBlockingAds = true) shouldBe
+            "window.__yoruna&&__yoruna.sound(0.0,false,true)"
+    }
+
+    @Test
     fun `Progress stays within the bar`() {
         MusicTrack("A", position = 30.0, duration = 120.0).progress shouldBe 0.25f
         MusicTrack("A", position = 130.0, duration = 120.0).progress shouldBe 1f

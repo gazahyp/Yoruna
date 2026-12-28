@@ -14,8 +14,6 @@ import eu.kanade.domain.source.interactor.ToggleSourcePin
 import eu.kanade.presentation.browse.SourceUiModel
 import eu.kanade.tachiyomi.source.website.Website
 import eu.kanade.tachiyomi.source.website.WebsiteStore
-import java.util.TreeMap
-import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -34,6 +32,8 @@ import okhttp3.HttpUrl
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.source.model.Pin
 import tachiyomi.domain.source.model.Source
+import java.util.TreeMap
+import kotlin.time.Duration.Companion.seconds
 
 @Inject
 @ViewModelKey

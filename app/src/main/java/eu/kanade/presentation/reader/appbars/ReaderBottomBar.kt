@@ -10,32 +10,25 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
-import eu.kanade.tachiyomi.ui.reader.setting.ReaderOrientation
-import eu.kanade.tachiyomi.ui.reader.setting.ReadingMode
-import mihon.icons.custommaterialsymbols.CustomMaterialSymbols
-import mihon.icons.custommaterialsymbols.rounded.CropOff
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.BookmarkAdd
-import mihon.icons.materialsymbols.rounded.Crop
 import mihon.icons.materialsymbols.rounded.KeyboardDoubleArrowDown
 import mihon.icons.materialsymbols.rounded.Settings
+import mihon.icons.materialsymbols.rounded.Translate
 import mihon.icons.materialsymbols.roundedfilled.Bookmark
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
 
+/** Only what is used while reading. Reading mode, rotation and crop are in the settings sheet. */
 @Composable
 fun ReaderBottomBar(
-    readingMode: ReadingMode,
-    onClickReadingMode: () -> Unit,
-    orientation: ReaderOrientation,
-    onClickOrientation: () -> Unit,
-    cropEnabled: Boolean,
-    onClickCropBorder: () -> Unit,
     onClickSettings: () -> Unit,
     autoScrolling: Boolean,
     onToggleAutoScroll: () -> Unit,
     pageBookmarked: Boolean,
     onTogglePageBookmark: () -> Unit,
+    translating: Boolean,
+    onToggleTranslation: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -66,24 +59,11 @@ fun ReaderBottomBar(
             )
         }
 
-        IconButton(onClick = onClickReadingMode) {
+        IconButton(onClick = onToggleTranslation) {
             Icon(
-                imageVector = readingMode.icon,
-                contentDescription = stringResource(MR.strings.viewer),
-            )
-        }
-
-        IconButton(onClick = onClickOrientation) {
-            Icon(
-                imageVector = orientation.icon,
-                contentDescription = stringResource(MR.strings.rotation_type),
-            )
-        }
-
-        IconButton(onClick = onClickCropBorder) {
-            Icon(
-                imageVector = if (cropEnabled) MaterialSymbols.Rounded.Crop else CustomMaterialSymbols.Rounded.CropOff,
-                contentDescription = stringResource(MR.strings.pref_crop_borders),
+                imageVector = MaterialSymbols.Rounded.Translate,
+                contentDescription = stringResource(MR.strings.action_translate_page),
+                tint = if (translating) MaterialTheme.colorScheme.primary else LocalContentColor.current,
             )
         }
 

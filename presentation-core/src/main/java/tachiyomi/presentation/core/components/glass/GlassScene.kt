@@ -30,13 +30,13 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.min
 import kotlin.math.sin
-import kotlinx.coroutines.delay
 
 /** The scenery that a theme draws behind its screens. */
 enum class GlassScene {
@@ -297,7 +297,13 @@ private class ScenePainter(private val scene: GlassScene, private val colors: Co
                 alpha = 0.20f * strength,
             )
         }
-        drawLine(tertiary, center + Offset(0f, -r * 0.7f), center + Offset(r * 0.18f, -r * 1.1f), 3f * unit, alpha = 0.4f)
+        drawLine(
+            tertiary,
+            center + Offset(0f, -r * 0.7f),
+            center + Offset(r * 0.18f, -r * 1.1f),
+            3f * unit,
+            alpha = 0.4f,
+        )
         path.reset()
         for (side in floatArrayOf(-0.42f, 0.42f)) {
             path.moveTo(center.x + side * r, center.y - r * 0.35f)
@@ -601,7 +607,8 @@ private class ScenePainter(private val scene: GlassScene, private val colors: Co
         repeat(22) { i ->
             val center = Offset(
                 random(i, 1) * size.width + sin(time * (0.3f + 0.3f * random(i, 2)) + i) * 26f * unit,
-                size.height * (0.25f + 0.65f * random(i, 3)) + cos(time * (0.25f + 0.3f * random(i, 4)) + i) * 20f * unit,
+                size.height * (0.25f + 0.65f * random(i, 3)) +
+                    cos(time * (0.25f + 0.3f * random(i, 4)) + i) * 20f * unit,
             )
             val pulse = 0.5f + 0.5f * sin(time * (1f + random(i, 5)) + i * 2f)
             glow(center, 11f * unit, secondary, 0.45f * pulse)

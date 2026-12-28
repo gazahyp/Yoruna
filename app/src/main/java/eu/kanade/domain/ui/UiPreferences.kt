@@ -48,6 +48,18 @@ class UiPreferences(
     val musicBubbleX: Preference<Float> = preferenceStore.getFloat("music_bubble_x", 1f)
     val musicBubbleY: Preference<Float> = preferenceStore.getFloat("music_bubble_y", 0.7f)
 
+    /** In percent of what the phone plays. */
+    val musicVolume: Preference<Int> = preferenceStore.getInt("music_volume", 100)
+    val musicRepeat: Preference<Boolean> = preferenceStore.getBoolean("music_repeat", false)
+    val musicAdBlock: Preference<Boolean> = preferenceStore.getBoolean("music_ad_block", true)
+    val musicLyrics: Preference<Boolean> = preferenceStore.getBoolean("music_lyrics", false)
+
+    /** 0 is no goal. */
+    val readingGoalMinutes: Preference<Int> = preferenceStore.getInt("reading_goal_minutes", 0)
+
+    /** See [ReadingGoal]. */
+    val readingDays: Preference<String> = preferenceStore.getString("reading_days", "")
+
     companion object {
         fun dateFormat(format: String, locale: Locale): DateTimeFormatter = when (format) {
             "" -> DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT).withLocale(locale)

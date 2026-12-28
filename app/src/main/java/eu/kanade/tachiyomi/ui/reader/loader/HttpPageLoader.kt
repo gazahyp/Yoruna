@@ -27,6 +27,7 @@ internal class HttpPageLoader(
     private val chapterCache: ChapterCache,
     private val appScope: CoroutineScope,
     private val canLoadAhead: () -> Boolean,
+    private val dataSaver: DataSaver,
 ) : PageLoader() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -232,7 +233,8 @@ internal class HttpPageLoader(
 
             if (force || !chapterCache.isImageInCache(imageUrl)) {
                 page.status = Page.State.DownloadImage
-                val imageResponse = source.getImage(page)
+                // Asking again for a page means that something was wrong with it, so that brings the original
+                val imageResponse = (if (force) null else dataSaver.getImage(source, page)) ?: source.getImage(page)
                 chapterCache.putImageToCache(imageUrl, imageResponse)
             }
 

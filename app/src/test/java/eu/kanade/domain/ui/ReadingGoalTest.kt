@@ -1,0 +1,51 @@
+package eu.kanade.domain.ui
+
+import io.kotest.matchers.shouldBe
+import org.junit.jupiter.api.Test
+import tachiyomi.core.common.preference.InMemoryPreferenceStore
+import java.time.LocalDate
+
+class ReadingGoalTest {
+
+    private val today = LocalDate.of(2026, 12, 28)
+    private val preferences = UiPreferences(InMemoryPreferenceStore())
+    private val goal = ReadingGoal(preferences)
+
+    private fun minutes(count: Int) = count * 60_000L
+
+    @Test
+    fun `The goal is reached once a day`() {
+        preferences.readingGoalMinutes.set(10)
+        goal.add(minutes(6), today) shouldBe false
+        goal.add(minutes(5), today) shouldBe true
+        goal.add(minutes(5), today) shouldBe false
+        goal.add(minutes(10), today.plusDays(1)) shouldBe true
+    }
+
+    @Test
+    fun `Without a goal the time still counts`() {
+        preferences.readingGoalMinutes.set(0)
+        goal.add(minutes(6), today) shouldBe false
+        ReadingGoal.parse(preferences.readingDays.get()) shouldBe mapOf(today to minutes(6))
+    }
+
+    @Test
+    fun `A streak ends with the first day that missed the goal`() {
+        val days = mapOf(
+            today.minusDays(1) to minutes(20),
+            today.minusDays(2) to minutes(15),
+            today.minusDays(3) to minutes(14),
+            today.minusDays(4) to minutes(60),
+        )
+        ReadingGoal.progress(days, 15, today) shouldBe ReadingGoal.Progress(15, 0, 2)
+        ReadingGoal.progress(days + (today to minutes(15)), 15, today) shouldBe ReadingGoal.Progress(15, 15, 3)
+        ReadingGoal.progress(days, 0, today).streak shouldBe 0
+    }
+
+    @Test
+    fun `Old days and broken text are dropped`() {
+        val text = ReadingGoal.format(mapOf(today to 5L, today.minusDays(500) to 9L), today)
+        text shouldBe "2026-12-28=5"
+        ReadingGoal.parse("x;2026-12-28=5;2026-99-01=1;2026-12-27=y") shouldBe mapOf(today to 5L)
+    }
+}

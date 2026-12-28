@@ -35,6 +35,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.core.net.toUri
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import cafe.adriel.voyager.core.stack.mutableStateStackOf
 import com.kevinnzou.web.AccompanistWebChromeClient
 import com.kevinnzou.web.AccompanistWebViewClient
@@ -44,15 +47,19 @@ import com.kevinnzou.web.WebView
 import com.kevinnzou.web.WebViewNavigator
 import com.kevinnzou.web.WebViewState
 import eu.kanade.tachiyomi.BuildConfig
+import eu.kanade.tachiyomi.network.adblock.AdBlocker
+import eu.kanade.tachiyomi.network.adblock.requestKinds
 import eu.kanade.tachiyomi.util.system.getHtml
 import eu.kanade.tachiyomi.util.system.isOnline
 import eu.kanade.tachiyomi.util.system.setDefaultSettings
 import eu.kanade.tachiyomi.util.system.setUserAgent
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import logcat.LogPriority
 import tachiyomi.core.common.Constants
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.presentation.core.components.material.Scaffold
+import java.util.concurrent.atomic.AtomicInteger
 
 class WebViewWindow(webContent: WebContent, url: String, val navigator: WebViewNavigator) {
     var state by mutableStateOf(WebViewState(webContent))
@@ -71,6 +78,25 @@ class WebViewWindow(webContent: WebContent, url: String, val navigator: WebViewN
     /** Whether the answer for a new page is still awaited. Set from another thread. */
     @Volatile
     var isPageRequested = false
+
+    /** Goes up with every page that is drawn. */
+    var pageCount by mutableIntStateOf(0)
+
+    private val adCounter = AtomicInteger()
+
+    /** Ads kept away from this page. */
+    var adCount by mutableIntStateOf(0)
+        private set
+
+    /** Runs on the threads that load a page. */
+    fun countAd() {
+        adCount = adCounter.incrementAndGet()
+    }
+
+    fun forgetAds() {
+        adCounter.set(0)
+        adCount = 0
+    }
 
     constructor(popupMessage: Message, url: String, navigator: WebViewNavigator) :
         this(WebContent.NavigatorOnly, url, navigator) {
@@ -93,6 +119,9 @@ class WebViewWindow(webContent: WebContent, url: String, val navigator: WebViewN
     }
 }
 
+/** Something that was kept closed. */
+private class BlockedPage(val url: String, val isPopup: Boolean)
+
 @Composable
 fun WebViewScreenContent(
     onNavigateUp: () -> Unit,
@@ -104,6 +133,7 @@ fun WebViewScreenContent(
     onClearCookies: (String) -> Unit,
     canSwitchDns: () -> Boolean,
     onSwitchDns: suspend () -> Boolean,
+    adBlocker: AdBlocker,
     headers: Map<String, String> = emptyMap(),
     onUrlChange: (String) -> Unit = {},
 ) {
@@ -131,10 +161,16 @@ fun WebViewScreenContent(
     var showCloudflareHelp by remember { mutableStateOf(false) }
     var hideCloudflareHelp by remember { mutableStateOf(false) }
     var isActive by remember { mutableStateOf(true) }
+    var blockedPage by remember { mutableStateOf<BlockedPage?>(null) }
+    // Pages that were opened from the message about a blocked one
+    val wantedPages = remember { mutableSetOf<String>() }
+    val probes = remember { mutableSetOf<PopupProbe>() }
 
     DisposableEffect(Unit) {
         onDispose {
             isActive = false
+            probes.forEach { it.cancel() }
+            probes.clear()
             // A page that was left would keep its memory, and its sound
             windowStack.items.forEach { window ->
                 window.webView?.let {
@@ -179,6 +215,7 @@ fun WebViewScreenContent(
                 super.onPageCommitVisible(view, url)
                 windowOf(view)?.let { window ->
                     window.hasContent = true
+                    window.pageCount++
                     // A refused page is never drawn, so this is another one
                     if (window.failure == WebFailure.UNSAFE) window.failure = null
                 }
@@ -205,8 +242,34 @@ fun WebViewScreenContent(
             }
 
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
-                if (request.isForMainFrame) windowOf(view)?.isPageRequested = true
-                return super.shouldInterceptRequest(view, request)
+                val window = windowOf(view)
+                if (request.isForMainFrame) {
+                    window?.isPageRequested = true
+                    window?.forgetAds()
+                    return null
+                }
+                if (window == null || !adBlocker.isActiveOn(window.url)) return null
+                val url = request.url.toString()
+                if (!url.startsWith("http")) return null
+                val requestHeaders = request.requestHeaders.orEmpty()
+                val kinds = requestKinds(url, requestHeaders)
+                if (!adBlocker.blocks(url, requestHeaders["Referer"] ?: window.url, kinds)) return null
+                window.countAd()
+                return emptyResponse(kinds, requestHeaders["Origin"])
+            }
+
+            /** Pages send the reader to an ad, right away or after a tap on something else. */
+            private fun isForcedAd(view: WebView, request: WebResourceRequest): Boolean {
+                if (!request.isForMainFrame) return false
+                val page = windowOf(view)?.url ?: return false
+                val url = request.url.toString()
+                if (!adBlocker.isActiveOn(page) || adBlocker.isSameSite(url, page)) return false
+                if (request.url.host in wantedPages) return false
+                val isTappedLink = request.hasGesture() && !request.isRedirect && url == view.tappedLink()
+                if (!adBlocker.blocks(url, page, if (isTappedLink) "popup" else AdBlocker.KIND_NEW_PAGE)) return false
+                windowOf(view)?.countAd()
+                blockedPage = BlockedPage(url, isPopup = false)
+                return true
             }
 
             override fun onReceivedError(view: WebView, request: WebResourceRequest?, error: WebResourceError?) {
@@ -237,6 +300,8 @@ fun WebViewScreenContent(
 
                 // Links to other apps would replace the page with an error
                 if (request.url.scheme?.lowercase() !in WEB_SCHEMES) return true
+
+                if (view != null && isForcedAd(view, request)) return true
 
                 // Only send source headers to the source itself
                 if (request.url.host != headersHost) return false
@@ -279,6 +344,57 @@ fun WebViewScreenContent(
         }
     }
 
+    val background = MaterialTheme.colorScheme.background.toArgb()
+
+    fun setUp(webView: WebView) {
+        webView.setDefaultSettings()
+        // No white flash before the first page is there
+        webView.setBackgroundColor(background)
+
+        // Debug mode (chrome://inspect/#devices)
+        if (BuildConfig.DEBUG &&
+            0 != webView.context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE
+        ) {
+            WebView.setWebContentsDebuggingEnabled(true)
+        }
+
+        webView.setUserAgent(headers["user-agent"] ?: defaultUserAgentProvider())
+
+        // Without this a file link leaves an empty tab
+        webView.setDownloadListener { fileUrl, _, _, _, _ ->
+            if (fileUrl.startsWith("http")) onOpenInBrowser(fileUrl)
+            if (windowOf(webView)?.hasContent == false) popState()
+        }
+    }
+
+    fun openWantedPopup(view: WebView, opener: WebViewWindow, message: Message) {
+        val page = opener.url
+        val tappedLink = view.tappedLink()
+        val webView = WebView(view.context)
+        setUp(webView)
+        val probe = PopupProbe(
+            webView = webView,
+            isWanted = { adBlocker.isPopupWanted(it, page, tappedLink) },
+            onDecided = { probe, show, target ->
+                probes -= probe
+                if (show) {
+                    val window =
+                        WebViewWindow(WebContent.NavigatorOnly, target ?: page, WebViewNavigator(coroutineScope))
+                    window.webView = webView
+                    window.hasContent = probe.hasContent
+                    windowStack.push(window)
+                } else {
+                    // Not from inside its own callback
+                    webView.post { webView.destroy() }
+                    opener.countAd()
+                    if (target?.startsWith("http") == true) blockedPage = BlockedPage(target, isPopup = true)
+                }
+            },
+        )
+        probes += probe
+        probe.start(message)
+    }
+
     val webChromeClient = remember {
         object : AccompanistWebChromeClient() {
             override fun onCreateWindow(
@@ -288,11 +404,14 @@ fun WebViewScreenContent(
                 resultMsg: Message,
             ): Boolean {
                 // if it wasn't initiated by a user gesture, we should ignore it like a normal browser would
-                if (isUserGesture) {
-                    windowStack.push(WebViewWindow(resultMsg, windowOf(view)?.url ?: url, WebViewNavigator(coroutineScope)))
-                    return true
+                if (!isUserGesture) return false
+                val opener = windowOf(view)
+                if (opener != null && adBlocker.isActiveOn(opener.url)) {
+                    openWantedPopup(view, opener, resultMsg)
+                } else {
+                    windowStack.push(WebViewWindow(resultMsg, opener?.url ?: url, WebViewNavigator(coroutineScope)))
                 }
-                return false
+                return true
             }
 
             override fun onCloseWindow(window: WebView) {
@@ -346,7 +465,25 @@ fun WebViewScreenContent(
         navigator.loadUrl(currentUrl, if (currentUrl.toUri().host == headersHost) headers else emptyMap())
     }
 
-    val background = MaterialTheme.colorScheme.background.toArgb()
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(currentWindow, currentWindow.pageCount) {
+        val webView = currentWindow.webView ?: return@LaunchedEffect
+        val page = currentWindow.url
+        if (currentWindow.pageCount == 0 || !adBlocker.isActiveOn(page)) return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            hideAdBoxes(webView) { names -> adBlocker.hidingCss(page, names) }
+        }
+    }
+
+    LaunchedEffect(blockedPage) {
+        if (blockedPage == null) return@LaunchedEffect
+        delay(BLOCKED_MESSAGE_MS)
+        blockedPage = null
+    }
+
+    // Read again after the switch below was used
+    var isBlockingAds by remember(currentUrl) { mutableStateOf(adBlocker.isActiveOn(currentUrl)) }
+
     val loadingState = currentWindow.state.loadingState
     val isLoading = loadingState !is LoadingState.Finished && currentWindow.failure == null
 
@@ -364,6 +501,15 @@ fun WebViewScreenContent(
                     if (currentWindow.hasContent && currentWindow.failure == null) navigator.reload() else retry()
                 },
                 onStop = navigator::stopLoading,
+                adCount = currentWindow.adCount,
+                isBlockingAds = isBlockingAds,
+                onBlockAds = {
+                    scope.launch {
+                        adBlocker.setActiveOn(currentUrl, it)
+                        isBlockingAds = adBlocker.isActiveOn(currentUrl)
+                        navigator.reload()
+                    }
+                },
             )
         },
         bottomBar = {
@@ -393,26 +539,8 @@ fun WebViewScreenContent(
                     state = currentWindow.state,
                     modifier = Modifier.fillMaxSize(),
                     navigator = navigator,
-                    onCreated = { webView ->
-                        webView.setDefaultSettings()
-                        // No white flash before the first page is there
-                        webView.setBackgroundColor(background)
+                    onCreated = ::setUp,
 
-                        // Debug mode (chrome://inspect/#devices)
-                        if (BuildConfig.DEBUG &&
-                            0 != webView.context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE
-                        ) {
-                            WebView.setWebContentsDebuggingEnabled(true)
-                        }
-
-                        webView.setUserAgent(headers["user-agent"] ?: defaultUserAgentProvider())
-
-                        // Without this a file link leaves an empty tab
-                        webView.setDownloadListener { fileUrl, _, _, _, _ ->
-                            if (fileUrl.startsWith("http")) onOpenInBrowser(fileUrl)
-                            if (windowOf(webView)?.hasContent == false) popState()
-                        }
-                    },
                     onDispose = { webView ->
                         val window = windowStack.items.find { it.webView == webView }
                         if (window == null) {
@@ -473,9 +601,38 @@ fun WebViewScreenContent(
                 onClose = { hideCloudflareHelp = true },
                 modifier = Modifier.align(Alignment.BottomCenter),
             )
+
+            BlockedPageMessage(
+                host = blockedPage?.url?.toUri()?.host?.removePrefix("www."),
+                isPopup = blockedPage?.isPopup == true,
+                onOpen = {
+                    blockedPage?.let { page ->
+                        page.url.toUri().host?.let(wantedPages::add)
+                        if (page.isPopup) {
+                            windowStack.push(
+                                WebViewWindow(WebContent.Url(page.url), page.url, WebViewNavigator(coroutineScope)),
+                            )
+                        } else {
+                            navigator.loadUrl(page.url)
+                        }
+                    }
+                    blockedPage = null
+                },
+                onClose = { blockedPage = null },
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
         }
     }
 }
 
+/** The address of the link under the last tap. */
+private fun WebView.tappedLink(): String? {
+    val hit = hitTestResult
+    return hit.extra.takeIf {
+        hit.type == WebView.HitTestResult.SRC_ANCHOR_TYPE || hit.type == WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE
+    }
+}
+
+private const val BLOCKED_MESSAGE_MS = 6_000L
 private const val CRASH_REPEAT_MS = 60_000L
 private val WEB_SCHEMES = setOf("http", "https", "about", "blob", "data", "javascript")

@@ -473,6 +473,7 @@ fun MangaListItem(
         }
     }
 }
+
 @Composable
 private fun ContinueReadingButton(
     size: Dp,

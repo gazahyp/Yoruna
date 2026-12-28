@@ -20,6 +20,7 @@ import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.core.preference.asState
 import eu.kanade.domain.base.BasePreferences
+import eu.kanade.domain.ui.ReadingGoal
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.more.MoreScreen
 import eu.kanade.presentation.util.Tab
@@ -67,7 +68,10 @@ data object MoreTab : Tab {
         val viewModel = metroViewModel<MoreViewModel>()
         val downloadQueueState by viewModel.downloadQueueState.collectAsState()
         val appUpdate by viewModel.appUpdate.collectAsState()
+        val readingProgress by viewModel.readingProgress.collectAsState(ReadingGoal.Progress())
         MoreScreen(
+            readingProgress = readingProgress,
+            onReadingGoalChange = { viewModel.readingGoalMinutes = it },
             appUpdateVersion = appUpdate?.version,
             onClickAppUpdate = { appUpdate?.let { navigator.push(NewUpdateScreen(it)) } },
             downloadQueueStateProvider = { downloadQueueState },
@@ -77,6 +81,8 @@ data object MoreTab : Tab {
             onIncognitoModeChange = { viewModel.incognitoMode = it },
             musicBubble = viewModel.musicBubble,
             onMusicBubbleChange = { viewModel.musicBubble = it },
+            musicAdBlock = viewModel.musicAdBlock,
+            onMusicAdBlockChange = { viewModel.musicAdBlock = it },
             onClickMusic = viewModel.musicPlayer::open,
             onClickBookmarks = { navigator.push(BookmarksScreen()) },
             onClickDownloadQueue = { navigator.push(DownloadQueueScreen) },
@@ -98,13 +104,18 @@ class MoreViewModel(
     updateChecker: AppUpdateChecker,
     preferences: BasePreferences,
     uiPreferences: UiPreferences,
+    readingGoal: ReadingGoal,
 ) : ViewModel() {
 
     val appUpdate = updateChecker.available
 
+    val readingProgress = readingGoal.progress()
+    var readingGoalMinutes by uiPreferences.readingGoalMinutes.asState(viewModelScope)
+
     var downloadedOnly by preferences.downloadedOnly.asState(viewModelScope)
     var incognitoMode by preferences.incognitoMode.asState(viewModelScope)
     var musicBubble by uiPreferences.musicBubble.asState(viewModelScope)
+    var musicAdBlock by uiPreferences.musicAdBlock.asState(viewModelScope)
 
     private var _downloadQueueState: MutableStateFlow<DownloadQueueState> = MutableStateFlow(DownloadQueueState.Stopped)
     val downloadQueueState: StateFlow<DownloadQueueState> = _downloadQueueState.asStateFlow()

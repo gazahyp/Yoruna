@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import com.google.mlkit.nl.translate.TranslateLanguage
 import eu.kanade.presentation.more.settings.Preference
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderOrientation
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
@@ -17,6 +18,7 @@ import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.collectAsState
 import java.text.NumberFormat
+import java.util.Locale
 
 object SettingsReaderScreen : SearchableSettings {
 
@@ -64,6 +66,18 @@ object SettingsReaderScreen : SearchableSettings {
                 title = stringResource(MR.strings.pref_load_ahead_only_over_wifi),
                 subtitle = stringResource(MR.strings.pref_load_ahead_only_over_wifi_summary),
             ),
+            Preference.PreferenceItem.ListPreference(
+                preference = readerPref.dataSaver,
+                entries = ReaderPreferences.DataSaverMode.entries.associateWith { stringResource(it.titleRes) },
+                title = stringResource(MR.strings.pref_data_saver),
+                subtitle = "%s\n${stringResource(MR.strings.pref_data_saver_summary)}",
+            ),
+            Preference.PreferenceItem.ListPreference(
+                preference = readerPref.translateTo,
+                entries = translationLanguages(),
+                title = stringResource(MR.strings.pref_translate_to),
+                subtitle = "%s\n${stringResource(MR.strings.pref_translate_to_summary)}",
+            ),
             getDisplayGroup(readerPreferences = readerPref),
             getEInkGroup(readerPreferences = readerPref),
             getReadingGroup(readerPreferences = readerPref),
@@ -72,6 +86,18 @@ object SettingsReaderScreen : SearchableSettings {
             getNavigationGroup(readerPreferences = readerPref),
             getActionsGroup(readerPreferences = readerPref),
         )
+    }
+
+    @Composable
+    private fun translationLanguages(): Map<String, String> {
+        val app = stringResource(MR.strings.translate_to_app_language)
+        return remember(app) {
+            val languages = TranslateLanguage.getAllLanguages()
+                .associateWith { tag ->
+                    Locale.forLanguageTag(tag).let { it.getDisplayName(it) }.replaceFirstChar(Char::uppercase)
+                }
+            mapOf("" to app) + languages.entries.sortedBy { it.value }.associate { it.toPair() }
+        }
     }
 
     @Composable

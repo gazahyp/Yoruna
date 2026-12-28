@@ -33,9 +33,10 @@ object WebViewUtil {
      * Example of Chrome on Android:
      *   Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/116.0.0.0 Mobile Safari/537.3
      */
-    fun getInferredUserAgent(context: Context): String {
-        return WebView(context)
-            .getDefaultUserAgentString()
+    fun getInferredUserAgent(context: Context): String = asChrome(WebView(context).getDefaultUserAgentString())
+
+    internal fun asChrome(webViewUserAgent: String): String {
+        return webViewUserAgent
             .replace("; Android .*?\\)".toRegex(), "; Android 10; K)")
             .replace("Version/.* Chrome/".toRegex(), "Chrome/")
     }
@@ -145,6 +146,9 @@ fun WebView.setUserAgent(userAgent: String) {
         logcat(LogPriority.ERROR, e) { "Failed to set user agent metadata" }
     }
 }
+
+/** Like [setUserAgent], with the real version of this WebView. For sites that check whether the two agree. */
+fun WebView.setInferredUserAgent() = setUserAgent(WebViewUtil.asChrome(getDefaultUserAgentString()))
 
 fun Headers.toWebViewHeaders(): Map<String, String> {
     return this

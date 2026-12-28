@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import eu.kanade.domain.ui.ReadingGoal
 import eu.kanade.presentation.more.settings.widget.SwitchPreferenceWidget
 import eu.kanade.presentation.more.settings.widget.TextPreferenceWidget
 import eu.kanade.tachiyomi.R
@@ -69,8 +70,12 @@ fun MoreScreen(
     onIncognitoModeChange: (Boolean) -> Unit,
     appUpdateVersion: String?,
     onClickAppUpdate: () -> Unit,
+    readingProgress: ReadingGoal.Progress,
+    onReadingGoalChange: (Int) -> Unit,
     musicBubble: Boolean,
     onMusicBubbleChange: (Boolean) -> Unit,
+    musicAdBlock: Boolean,
+    onMusicAdBlockChange: (Boolean) -> Unit,
     onClickMusic: () -> Unit,
     onClickBookmarks: () -> Unit,
     onClickDownloadQueue: () -> Unit,
@@ -134,6 +139,7 @@ fun MoreScreen(
                     ),
                 )
             }
+            item { ReadingGoalCard(readingProgress, onReadingGoalChange) }
             item {
                 MenuGroup {
                     TextPreferenceWidget(
@@ -147,6 +153,12 @@ fun MoreScreen(
                         subtitle = stringResource(MR.strings.pref_music_bubble_summary),
                         checked = musicBubble,
                         onCheckedChanged = onMusicBubbleChange,
+                    )
+                    SwitchPreferenceWidget(
+                        title = stringResource(MR.strings.pref_music_ad_block),
+                        subtitle = stringResource(MR.strings.pref_music_ad_block_summary),
+                        checked = musicAdBlock,
+                        onCheckedChanged = onMusicAdBlockChange,
                     )
                 }
             }

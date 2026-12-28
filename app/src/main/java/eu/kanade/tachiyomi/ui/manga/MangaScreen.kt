@@ -84,6 +84,7 @@ class MangaScreen(
             }
 
         val state by viewModel.state.collectAsStateWithLifecycle()
+        val similar by viewModel.similar.collectAsStateWithLifecycle()
 
         if (state is MangaViewModel.State.Loading) {
             LoadingScreen()
@@ -107,6 +108,8 @@ class MangaScreen(
 
         MangaScreen(
             state = successState,
+            similar = similar,
+            onSimilarClicked = { navigator.push(MangaScreen(it.id, true)) },
             snackbarHostState = viewModel.snackbarHostState,
             nextUpdate = successState.manga.expectedNextUpdate,
             isTabletUi = isTabletUi(),

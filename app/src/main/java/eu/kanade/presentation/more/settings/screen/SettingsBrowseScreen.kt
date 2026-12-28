@@ -33,6 +33,8 @@ object SettingsBrowseScreen : SearchableSettings {
         val sourcePreferences = remember { context.appGraph.sourcePreferences }
         val getExtensionStoreCountAsFlow = remember { context.appGraph.getExtensionStoreCountAsFlow }
 
+        val networkPreferences = remember { context.appGraph.networkPreferences }
+
         val reposCount by getExtensionStoreCountAsFlow().collectAsState(0)
 
         return listOf(
@@ -49,6 +51,16 @@ object SettingsBrowseScreen : SearchableSettings {
                         onClick = {
                             navigator.push(ExtensionStoresScreen())
                         },
+                    ),
+                ),
+            ),
+            Preference.PreferenceGroup(
+                title = stringResource(MR.strings.web_pages),
+                preferenceItems = listOf(
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = networkPreferences.webAdBlock,
+                        title = stringResource(MR.strings.web_ads_block),
+                        subtitle = stringResource(MR.strings.web_ads_block_summary),
                     ),
                 ),
             ),

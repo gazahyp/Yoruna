@@ -4,8 +4,6 @@ import android.annotation.SuppressLint
 import androidx.webkit.ProxyConfig
 import androidx.webkit.ProxyController
 import androidx.webkit.WebViewFeature
-import kotlin.coroutines.resume
-import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -18,6 +16,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import logcat.LogPriority
 import tachiyomi.core.common.util.system.logcat
+import kotlin.coroutines.resume
+import kotlin.time.Duration.Companion.seconds
 
 /** Makes web pages inside the app use the same DNS server as the rest of the app. */
 class WebViewDns internal constructor(

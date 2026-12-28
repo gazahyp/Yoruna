@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.ui.reader
 
 import android.content.Context
 import android.net.Uri
+import android.os.SystemClock
 import androidx.annotation.IntRange
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.SavedStateHandle
@@ -25,6 +26,7 @@ import eu.kanade.domain.manga.model.readingMode
 import eu.kanade.domain.source.interactor.GetIncognitoState
 import eu.kanade.domain.track.interactor.TrackChapter
 import eu.kanade.domain.track.service.TrackPreferences
+import eu.kanade.domain.ui.ReadingGoal
 import eu.kanade.tachiyomi.data.cache.ChapterCache
 import eu.kanade.tachiyomi.data.cache.CoverCache
 import eu.kanade.tachiyomi.data.download.DownloadCache
@@ -40,6 +42,7 @@ import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.ui.bookmark.PageBookmark
 import eu.kanade.tachiyomi.ui.bookmark.PageBookmarkStore
 import eu.kanade.tachiyomi.ui.reader.loader.ChapterLoader
+import eu.kanade.tachiyomi.ui.reader.loader.DataSaver
 import eu.kanade.tachiyomi.ui.reader.loader.DownloadPageLoader
 import eu.kanade.tachiyomi.ui.reader.loader.HttpPageLoader
 import eu.kanade.tachiyomi.ui.reader.model.InsertPage
@@ -49,6 +52,7 @@ import eu.kanade.tachiyomi.ui.reader.model.ViewerChapters
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderOrientation
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import eu.kanade.tachiyomi.ui.reader.setting.ReadingMode
+import eu.kanade.tachiyomi.ui.reader.translate.PageTranslator
 import eu.kanade.tachiyomi.ui.reader.viewer.Viewer
 import eu.kanade.tachiyomi.util.chapter.filterDownloaded
 import eu.kanade.tachiyomi.util.chapter.removeDuplicates
@@ -57,13 +61,12 @@ import eu.kanade.tachiyomi.util.lang.byteSize
 import eu.kanade.tachiyomi.util.storage.DiskUtil
 import eu.kanade.tachiyomi.util.storage.cacheImageDir
 import eu.kanade.tachiyomi.util.system.activeNetworkState
-import kotlin.time.Clock
-import kotlin.time.Duration.Companion.seconds
-import kotlin.time.Instant
+import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -83,6 +86,9 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import logcat.LogPriority
 import mihon.core.metro.AppCoroutineScope
+import okio.Buffer
+import okio.BufferedSource
+import okio.ByteString
 import tachiyomi.core.common.preference.toggle
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.chapter.interactor.GetChaptersByMangaId
@@ -98,8 +104,12 @@ import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.manga.interactor.GetManga
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.source.service.SourceManager
+import tachiyomi.i18n.MR
 import tachiyomi.source.local.image.LocalCoverManager
 import tachiyomi.source.local.isLocal
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 
 /**
  * Presenter used by the activity to perform background operations.
@@ -132,6 +142,9 @@ class ReaderViewModel(
     private val chapterCache: ChapterCache,
     private val downloadCache: DownloadCache,
     val pageBookmarks: PageBookmarkStore,
+    private val dataSaver: DataSaver,
+    private val readingGoal: ReadingGoal,
+    private val pageTranslator: PageTranslator,
 ) : ViewModel() {
 
     @AssistedFactory
@@ -193,6 +206,8 @@ class ReaderViewModel(
      * The chapter loader for the loaded manga. It'll be null until [manga] is set.
      */
     private var loader: ChapterLoader? = null
+
+    private var nextTranslationWarning = 0L
 
     /**
      * The time the chapter was started reading
@@ -363,6 +378,7 @@ class ReaderViewModel(
                     chapterCache,
                     appScope,
                     ::canLoadAhead,
+                    dataSaver,
                     manga,
                     source,
                 )
@@ -758,6 +774,7 @@ class ReaderViewModel(
             chapterReadStartTime = null
 
             upsertHistory.await(HistoryUpdate(chapterId, endTime, sessionReadDuration))
+            if (readingGoal.add(sessionReadDuration)) context.toast(MR.strings.reading_goal_reached)
         }
     }
 
@@ -932,6 +949,48 @@ class ReaderViewModel(
                 eventChannel.send(Event.ReloadViewerChapters)
             }
         }
+    }
+
+    fun toggleTranslation(): Boolean {
+        nextTranslationWarning = 0
+        return readerPreferences.translatePages.toggle()
+    }
+
+    /**
+     * Shows [page], and its translation as soon as that is ready when translation is on. A page that cannot be
+     * translated, such as without a connection for the first download, stays as it is.
+     */
+    suspend fun showTranslated(page: BufferedSource, show: suspend (BufferedSource) -> Unit) {
+        if (!readerPreferences.translatePages.get()) return show(page)
+        val original = page.readByteString()
+        val isKnown = pageTranslator.isKnown(original)
+        if (!isKnown) show(Buffer().write(original))
+        val translated = translate(original)
+        if (translated != null) {
+            show(translated)
+        } else if (isKnown) {
+            show(Buffer().write(original))
+        }
+    }
+
+    private suspend fun translate(page: ByteString): BufferedSource? {
+        try {
+            return pageTranslator.translate(page, source?.lang)
+        } catch (e: TimeoutCancellationException) {
+            logcat(LogPriority.WARN, e)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logcat(LogPriority.WARN, e)
+        }
+        withContext(Dispatchers.Main) {
+            val now = SystemClock.elapsedRealtime()
+            if (now >= nextTranslationWarning) {
+                nextTranslationWarning = now + TRANSLATION_WARNING_PAUSE
+                context.toast(MR.strings.translate_failed)
+            }
+        }
+        return null
     }
 
     fun toggleCropBorders(): Boolean {
@@ -1190,3 +1249,5 @@ class ReaderViewModel(
 }
 
 private val PROGRESS_SAVE_DELAY = 2.seconds
+
+private const val TRANSLATION_WARNING_PAUSE = 30_000L

@@ -90,8 +90,6 @@ import eu.kanade.tachiyomi.util.system.readerBackgroundColor
 import eu.kanade.tachiyomi.util.system.toShareIntent
 import eu.kanade.tachiyomi.util.system.toast
 import eu.kanade.tachiyomi.util.view.setComposeContent
-import java.io.ByteArrayOutputStream
-import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -111,6 +109,8 @@ import tachiyomi.core.common.util.system.logcat
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.AlertDialog
 import tachiyomi.presentation.core.util.collectAsState
+import java.io.ByteArrayOutputStream
+import kotlin.time.Duration.Companion.seconds
 
 class ReaderActivity : BaseActivity() {
 
@@ -525,10 +525,7 @@ class ReaderActivity : BaseActivity() {
     fun AppBars(state: ReaderViewModel.State) {
         val isHttpSource = state.source is HttpSource
 
-        val cropBorderPaged by readerPreferences.cropBorders.collectAsState()
-        val cropBorderWebtoon by readerPreferences.cropBordersWebtoon.collectAsState()
-        val isPagerType = ReadingMode.isPagerType(viewModel.getMangaReadingMode())
-        val cropEnabled = if (isPagerType) cropBorderPaged else cropBorderWebtoon
+        val translating by readerPreferences.translatePages.collectAsState()
 
         val verticalNavigatorModes by readerPreferences.verticalNavigator.collectAsState()
         val verticalNavigator = verticalNavigatorModes.contains(
@@ -578,25 +575,18 @@ class ReaderActivity : BaseActivity() {
                 isScrollingThroughPages = false
             },
 
-            readingMode = ReadingMode.fromPreference(
-                viewModel.getMangaReadingMode(resolveDefault = false),
-            ),
-            onClickReadingMode = viewModel::openReadingModeSelectDialog,
-            orientation = ReaderOrientation.fromPreference(
-                viewModel.getMangaOrientation(resolveDefault = false),
-            ),
-            onClickOrientation = viewModel::openOrientationModeSelectDialog,
-            cropEnabled = cropEnabled,
-            onClickCropBorder = {
-                val enabled = viewModel.toggleCropBorders()
-                menuToggleToast?.cancel()
-                menuToggleToast = toast(if (enabled) MR.strings.on else MR.strings.off)
-            },
             onClickSettings = viewModel::openSettingsDialog,
             autoScrolling = state.autoScroll,
             onToggleAutoScroll = ::toggleAutoScroll,
             pageBookmarked = isPageBookmarked(state.currentChapter?.pages?.getOrNull(state.currentPage - 1)),
-            onTogglePageBookmark = { togglePageBookmark(viewModel.getCurrentPage()) },        )
+            onTogglePageBookmark = { togglePageBookmark(viewModel.getCurrentPage()) },
+            translating = translating,
+            onToggleTranslation = {
+                val enabled = viewModel.toggleTranslation()
+                menuToggleToast?.cancel()
+                menuToggleToast = toast(if (enabled) MR.strings.translate_on else MR.strings.translate_off)
+            },
+        )
     }
 
     /**

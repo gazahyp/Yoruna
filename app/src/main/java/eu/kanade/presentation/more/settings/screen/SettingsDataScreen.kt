@@ -48,6 +48,7 @@ import eu.kanade.presentation.more.settings.widget.PrefsHorizontalPadding
 import eu.kanade.presentation.util.relativeTimeSpanString
 import eu.kanade.tachiyomi.data.backup.create.BackupCreateWorker
 import eu.kanade.tachiyomi.data.backup.restore.BackupRestoreWorker
+import eu.kanade.tachiyomi.data.backup.sync.SyncWorker
 import eu.kanade.tachiyomi.data.export.LibraryExporter
 import eu.kanade.tachiyomi.data.export.LibraryExporter.ExportOptions
 import eu.kanade.tachiyomi.util.system.DeviceUtil
@@ -104,6 +105,7 @@ object SettingsDataScreen : SearchableSettings {
             Preference.PreferenceItem.InfoPreference(stringResource(MR.strings.pref_storage_location_info)),
 
             getBackupAndRestoreGroup(backupPreferences = backupPreferences),
+            getSyncGroup(backupPreferences = backupPreferences),
             getDataGroup(),
             getExportGroup(),
         )
@@ -275,6 +277,85 @@ object SettingsDataScreen : SearchableSettings {
                         stringResource(MR.strings.last_auto_backup_info, relativeTimeSpanString(lastAutoBackup)),
                 ),
             ),
+        )
+    }
+
+    @Composable
+    private fun getSyncGroup(backupPreferences: BackupPreferences): Preference.PreferenceGroup {
+        val context = LocalContext.current
+        val file by backupPreferences.syncFile.collectAsState()
+        val lastSync by backupPreferences.lastSyncTimestamp.collectAsState()
+        val hasFailed by backupPreferences.lastSyncFailed.collectAsState()
+
+        val onPicked: (Uri?) -> Unit = { uri ->
+            if (uri != null) {
+                try {
+                    SyncWorker.setFile(context, uri)
+                } catch (e: SecurityException) {
+                    logcat(LogPriority.ERROR, e)
+                    context.toast(MR.strings.sync_file_unsupported)
+                }
+            }
+        }
+        val create = rememberLauncherForActivityResult(
+            ActivityResultContracts.CreateDocument("application/octet-stream"),
+            onPicked,
+        )
+        val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument(), onPicked)
+        val pick = { launch: () -> Unit ->
+            try {
+                launch()
+            } catch (_: ActivityNotFoundException) {
+                context.toast(MR.strings.file_picker_error)
+            }
+        }
+
+        val items = if (file.isEmpty()) {
+            listOf(
+                Preference.PreferenceItem.TextPreference(
+                    title = stringResource(MR.strings.sync_create),
+                    subtitle = stringResource(MR.strings.sync_create_summary),
+                    onClick = { pick { create.launch("yoruna_sync.tachibk") } },
+                ),
+                Preference.PreferenceItem.TextPreference(
+                    title = stringResource(MR.strings.sync_open),
+                    subtitle = stringResource(MR.strings.sync_open_summary),
+                    onClick = { pick { open.launch(arrayOf("*/*")) } },
+                ),
+            )
+        } else {
+            listOf(
+                Preference.PreferenceItem.TextPreference(
+                    title = stringResource(MR.strings.sync_now),
+                    subtitle = if (hasFailed) {
+                        stringResource(MR.strings.sync_failed)
+                    } else {
+                        stringResource(MR.strings.sync_last, relativeTimeSpanString(lastSync))
+                    },
+                    onClick = {
+                        context.toast(MR.strings.syncing_library)
+                        SyncWorker.startNow(context, isManual = true)
+                    },
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = backupPreferences.syncAutomatically,
+                    title = stringResource(MR.strings.sync_automatically),
+                    subtitle = stringResource(MR.strings.sync_automatically_summary),
+                    onValueChanged = {
+                        SyncWorker.setupTask(context, it)
+                        true
+                    },
+                ),
+                Preference.PreferenceItem.TextPreference(
+                    title = stringResource(MR.strings.sync_stop),
+                    subtitle = stringResource(MR.strings.sync_stop_summary),
+                    onClick = { SyncWorker.setFile(context, null) },
+                ),
+            )
+        }
+        return Preference.PreferenceGroup(
+            title = stringResource(MR.strings.sync_phones),
+            preferenceItems = items + Preference.PreferenceItem.InfoPreference(stringResource(MR.strings.sync_info)),
         )
     }
 

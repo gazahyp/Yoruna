@@ -74,6 +74,7 @@ import kotlinx.coroutines.withContext
 import logcat.LogPriority
 import mihon.core.metro.AppCoroutineScope
 import mihon.domain.chapter.interactor.FilterChaptersForDownload
+import mihon.domain.manga.model.toDomainManga
 import mihon.domain.source.interactor.UpdateMangaFromRemote
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.preference.CheckboxState
@@ -96,10 +97,12 @@ import tachiyomi.domain.chapter.service.missingChaptersCount
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.manga.interactor.GetDuplicateLibraryManga
 import tachiyomi.domain.manga.interactor.GetMangaWithChapters
+import tachiyomi.domain.manga.interactor.NetworkToLocalManga
 import tachiyomi.domain.manga.interactor.SetMangaChapterFlags
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.manga.model.MangaWithChapterCount
 import tachiyomi.domain.manga.model.applyFilter
+import tachiyomi.domain.source.model.StubSource
 import tachiyomi.domain.source.service.SourceManager
 import tachiyomi.domain.track.interactor.GetTracks
 import tachiyomi.i18n.MR
@@ -137,6 +140,7 @@ class MangaViewModel(
     private val filterChaptersForDownload: FilterChaptersForDownload,
     private val updateMangaFromRemote: UpdateMangaFromRemote,
     private val sourceManager: SourceManager,
+    private val networkToLocalManga: NetworkToLocalManga,
     private val refreshTracks: RefreshTracks,
     private val coverCache: CoverCache,
 ) : ViewModel() {
@@ -185,6 +189,10 @@ class MangaViewModel(
     private val dialog = MutableStateFlow<Dialog?>(null)
 
     private val isRefreshingData = MutableStateFlow(false)
+
+    /** Entries that look like this one. Null while they load, empty when there are none. */
+    val similar: StateFlow<List<Manga>?>
+        field = MutableStateFlow<List<Manga>?>(null)
 
     private val downloadStates = MutableStateFlow(emptyMap<Long, Download.State>())
 
@@ -329,6 +337,23 @@ class MangaViewModel(
                 )
                 isRefreshingData.value = false
             }
+
+            // Uses the genres, so it waits for the info
+            similar.value = findSimilar(getMangaAndChapters.awaitManga(mangaId))
+        }
+    }
+
+    private suspend fun findSimilar(manga: Manga): List<Manga> = withContext(Dispatchers.IO) {
+        val source = sourceManager.getOrStub(manga.source)
+        if (source.isLocal() || source is StubSource) return@withContext emptyList()
+        try {
+            networkToLocalManga(SimilarManga.find(source, manga).map { it.toDomainManga(source.id) })
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            // An extra: extensions can fail here in any way, and the entry itself still works
+            logcat(LogPriority.WARN, e) { "No similar entries" }
+            emptyList()
         }
     }
 

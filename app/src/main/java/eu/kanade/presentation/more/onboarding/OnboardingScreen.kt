@@ -73,7 +73,9 @@ fun OnboardingScreen(
                 .padding(vertical = MaterialTheme.padding.small)
                 .clip(MaterialTheme.shapes.small)
                 .fillMaxSize()
-                .background(if (LocalGlassTheme.current) glassCardColor() else MaterialTheme.colorScheme.surfaceVariant),
+                .background(
+                    if (LocalGlassTheme.current) glassCardColor() else MaterialTheme.colorScheme.surfaceVariant,
+                ),
         ) {
             AnimatedContent(
                 targetState = currentStep,

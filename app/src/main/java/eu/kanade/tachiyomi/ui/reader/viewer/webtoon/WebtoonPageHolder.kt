@@ -189,28 +189,30 @@ class WebtoonPageHolder(
         try {
             val buffer = withContext(Dispatchers.IO) { streamFn().use { Buffer().readFrom(it) } }
             // Splitting and merging decode the image, which is CPU work
-            val (source, isAnimated) = withContext(Dispatchers.Default) {
-                val source = process(buffer)
-                val isAnimated = ImageUtil.isAnimatedAndSupported(source)
-                Pair(source, isAnimated)
-            }
-            withContext(Dispatchers.Main) {
-                frame.setImage(
-                    source,
-                    isAnimated,
-                    ReaderPageImageView.Config(
-                        zoomDuration = viewer.config.doubleTapAnimDuration,
-                        minimumScaleType = SubsamplingScaleImageView.SCALE_TYPE_FIT_WIDTH,
-                        cropBorders = viewer.config.imageCropBorders,
-                    ),
-                )
-                removeErrorLayout()
+            withContext(Dispatchers.Default) {
+                viewer.activity.viewModel.showTranslated(process(buffer), ::show)
             }
         } catch (e: Throwable) {
             logcat(LogPriority.ERROR, e)
             withContext(Dispatchers.Main) {
                 setError(e)
             }
+        }
+    }
+
+    private suspend fun show(source: BufferedSource) {
+        val isAnimated = ImageUtil.isAnimatedAndSupported(source)
+        withContext(Dispatchers.Main) {
+            frame.setImage(
+                source,
+                isAnimated,
+                ReaderPageImageView.Config(
+                    zoomDuration = viewer.config.doubleTapAnimDuration,
+                    minimumScaleType = SubsamplingScaleImageView.SCALE_TYPE_FIT_WIDTH,
+                    cropBorders = viewer.config.imageCropBorders,
+                ),
+            )
+            removeErrorLayout()
         }
     }
 

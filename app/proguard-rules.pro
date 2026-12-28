@@ -91,3 +91,7 @@
     public <init>();
     public void destroy();
 }
+
+# ML Kit creates its parts by name, its own rules do not keep the constructors
+-keep class * implements com.google.firebase.components.ComponentRegistrar { <init>(); }
+-keep class com.google.mlkit.** { *; }

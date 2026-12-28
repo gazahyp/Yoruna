@@ -40,7 +40,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.icerock.moko.resources.StringResource
-import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.CloudOff
@@ -52,6 +51,7 @@ import mihon.icons.materialsymbols.rounded.WifiOff
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.glass.glassEdge
 import tachiyomi.presentation.core.i18n.stringResource
+import kotlin.time.Duration.Companion.seconds
 
 /** Why a page can't be shown. */
 enum class WebFailure(

@@ -151,38 +151,40 @@ class PagerPageHolder(
         try {
             val buffer = withContext(Dispatchers.IO) { streamFn().use { Buffer().readFrom(it) } }
             // Splitting, merging and sampling the background decode the image, which is CPU work
-            val (source, isAnimated, background) = withContext(Dispatchers.Default) {
-                val source = process(item, buffer)
-                val isAnimated = ImageUtil.isAnimatedAndSupported(source)
-                val background = if (!isAnimated && viewer.config.automaticBackground) {
-                    ImageUtil.chooseBackground(context, source.peek().inputStream())
-                } else {
-                    null
-                }
-                Triple(source, isAnimated, background)
-            }
-            withContext(Dispatchers.Main) {
-                setImage(
-                    source,
-                    isAnimated,
-                    Config(
-                        zoomDuration = viewer.config.doubleTapAnimDuration,
-                        minimumScaleType = viewer.config.imageScaleType,
-                        cropBorders = viewer.config.imageCropBorders,
-                        zoomStartPosition = viewer.config.imageZoomType,
-                        landscapeZoom = viewer.config.landscapeZoom,
-                    ),
-                )
-                if (!isAnimated) {
-                    pageBackground = background
-                }
-                removeErrorLayout()
+            withContext(Dispatchers.Default) {
+                viewer.activity.viewModel.showTranslated(process(item, buffer), ::show)
             }
         } catch (e: Throwable) {
             logcat(LogPriority.ERROR, e)
             withContext(Dispatchers.Main) {
                 setError(e)
             }
+        }
+    }
+
+    private suspend fun show(source: BufferedSource) {
+        val isAnimated = ImageUtil.isAnimatedAndSupported(source)
+        val background = if (!isAnimated && viewer.config.automaticBackground) {
+            ImageUtil.chooseBackground(context, source.peek().inputStream())
+        } else {
+            null
+        }
+        withContext(Dispatchers.Main) {
+            setImage(
+                source,
+                isAnimated,
+                Config(
+                    zoomDuration = viewer.config.doubleTapAnimDuration,
+                    minimumScaleType = viewer.config.imageScaleType,
+                    cropBorders = viewer.config.imageCropBorders,
+                    zoomStartPosition = viewer.config.imageZoomType,
+                    landscapeZoom = viewer.config.landscapeZoom,
+                ),
+            )
+            if (!isAnimated) {
+                pageBackground = background
+            }
+            removeErrorLayout()
         }
     }
 

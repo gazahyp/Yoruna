@@ -40,8 +40,8 @@ struct MangaView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 header
-                if !manga.summary.isEmpty { summary }
                 if manga.origin != .local { similarRow }
+                if !manga.summary.isEmpty { summary }
                 chapterList
             }
             .padding(16)

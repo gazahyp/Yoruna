@@ -54,10 +54,69 @@ struct MangaDex {
         return list.data.map { $0.manga(language: language) }
     }
 
-    /// Popular comics about the same things. Few comics share three subjects, so it goes on with one when needed.
+    /// What readers of this comic recommend, then popular comics about the same things.
     func similar(to manga: Manga, language: String) async throws -> [Manga] {
         let answer: ItemResponse<MangaData> = try await get("manga/\(manga.id)", [])
-        let subjects = answer.data.subjects
+        let titles = (try? await Recommendations.shared.find(for: answer.data)) ?? []
+        let found = try await recommended(Array(titles.prefix(12)), besides: manga.id, language: language)
+        if found.count >= 8 { return found }
+        do {
+            let others = try await alike(answer.data, language: language)
+            return found + others.filter { other in !found.contains { $0.id == other.id } }
+        } catch {
+            if found.isEmpty { throw error }
+            return found
+        }
+    }
+
+    /// Those that can be read here. A few at a time, since the server only takes some requests per second.
+    private func recommended(
+        _ titles: [Recommendations.Title],
+        besides id: String,
+        language: String
+    ) async throws -> [Manga] {
+        var found: [Manga] = []
+        for start in stride(from: 0, to: titles.count, by: 3) {
+            if start > 0 { try await Task.sleep(for: .milliseconds(500)) }
+            let part = Array(titles[start..<min(start + 3, titles.count)])
+            let answers = await withTaskGroup(of: (Int, Manga?).self, returning: [Manga].self) { group in
+                for (index, title) in part.enumerated() {
+                    group.addTask { (index, try? await self.find(title, language: language)) }
+                }
+                var answers: [(Int, Manga?)] = []
+                for await answer in group { answers.append(answer) }
+                return answers.sorted { $0.0 < $1.0 }.compactMap { $0.1 }
+            }
+            try Task.checkCancellation()
+            for manga in answers where manga.id != id && !found.contains(where: { $0.id == manga.id }) {
+                found.append(manga)
+            }
+        }
+        return found
+    }
+
+    private func find(_ title: Recommendations.Title, language: String) async throws -> Manga? {
+        let list: ListResponse<MangaData> = try await get("manga", [
+            URLQueryItem(name: "limit", value: "5"),
+            URLQueryItem(name: "title", value: title.names[0]),
+            URLQueryItem(name: "order[relevance]", value: "desc"),
+            URLQueryItem(name: "includes[]", value: "cover_art"),
+            URLQueryItem(name: "includes[]", value: "author"),
+            URLQueryItem(name: "contentRating[]", value: "safe"),
+            URLQueryItem(name: "contentRating[]", value: "suggestive"),
+            URLQueryItem(name: "availableTranslatedLanguage[]", value: language),
+            URLQueryItem(name: "hasAvailableChapters", value: "true"),
+        ])
+        let fitting = list.data.filter { title.fits($0) }
+        // Editions, such as one that fans coloured, have more in their name
+        let names = title.names.map(Recommendations.plain)
+        let exact = fitting.first { names.contains(Recommendations.plain($0.attributes.title.any ?? "")) }
+        return (exact ?? fitting.first)?.manga(language: language)
+    }
+
+    /// Few comics share three subjects, so it goes on with one when needed.
+    private func alike(_ data: MangaData, language: String) async throws -> [Manga] {
+        let subjects = data.subjects
         var found: [Manga] = []
         for count in subjects.count > 1 ? [3, 1] : [1] where found.count < 5 && !subjects.isEmpty {
             let list: ListResponse<MangaData> = try await get("manga", [
@@ -70,7 +129,7 @@ struct MangaDex {
                 URLQueryItem(name: "hasAvailableChapters", value: "true"),
                 URLQueryItem(name: "order[followedCount]", value: "desc"),
             ] + subjects.prefix(count).map { URLQueryItem(name: "includedTags[]", value: $0) })
-            let known = Set(found.map(\.id) + [manga.id])
+            let known = Set(found.map(\.id) + [data.id])
             found += list.data.filter { !known.contains($0.id) }.map { $0.manga(language: language) }
         }
         return found
@@ -166,11 +225,17 @@ struct MangaData: Decodable {
         let description: Localized?
         let status: String?
         let tags: [Tag]?
+        /// Its ids at other sites, such as "al" for anilist.co.
+        let links: Localized?
     }
 
     let id: String
     let attributes: Attributes
     let relationships: [Relationship]
+
+    var names: [String] {
+        ([attributes.title] + (attributes.altTitles ?? [])).flatMap { Array($0.values.values) }
+    }
 
     /// The tags that tell what the story is about. A theme, such as time travel, says more than a genre does.
     var subjects: [String] {

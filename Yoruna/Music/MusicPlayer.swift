@@ -30,6 +30,8 @@ final class MusicPlayer: NSObject, WKNavigationDelegate, WKUIDelegate {
     private(set) var errorText: String?
     private(set) var lyrics = LyricsState.loading
     var sleepTimer: SleepTimer?
+    /// The reader covers the whole app, so it shows the music icon itself.
+    var isReading = false
 
     var isRepeating: Bool { didSet { keep(isRepeating, "musicRepeat") } }
     var blocksAds: Bool { didSet { keep(blocksAds, "musicAdBlock") } }

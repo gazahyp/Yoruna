@@ -5,6 +5,8 @@ import WebKit
 struct MusicOverlay: View {
     @Environment(MusicPlayer.self) private var music
     @Environment(AppSettings.self) private var settings
+    /// Above the reader instead of above the rest of the app.
+    var isInReader = false
     @AppStorage("musicBubbleX") private var x = 1.0
     @AppStorage("musicBubbleY") private var y = 0.72
     @State private var drag: CGSize = .zero
@@ -25,12 +27,18 @@ struct MusicOverlay: View {
         return music.showsLyrics ? 104 + 92 : 104
     }
 
+    /// There is only one page. The reader borrows it while it is open, so that a song goes on when a comic opens.
+    private var showsPage: Bool {
+        let isBorrowed = music.isReading && music.isOpen
+        return isInReader ? isBorrowed : music.isStarted && !isBorrowed
+    }
+
     private static let grow = Animation.spring(response: 0.38, dampingFraction: 0.74)
 
     var body: some View {
         GeometryReader { area in
             ZStack {
-                if settings.showsMusicBubble, !music.isOpen {
+                if settings.showsMusicBubble, !music.isOpen, isInReader == music.isReading {
                     bubble
                         .scaleEffect(isDragged ? 1.15 : 1)
                         .opacity(isResting ? (hidingShift == 0 ? 0.35 : 0.85) : 1)
@@ -38,7 +46,7 @@ struct MusicOverlay: View {
                         .position(showsCard ? cardPlace(in: area.size) : place(in: area.size))
                         .gesture(dragGesture(in: area.size))
                 }
-                if music.isStarted {
+                if showsPage {
                     MusicPage()
                         .offset(y: music.isOpen ? 0 : area.size.height + 200)
                         .allowsHitTesting(music.isOpen)
@@ -417,6 +425,26 @@ private struct MusicPage: View {
 private struct WebPage: UIViewRepresentable {
     let view: WKWebView
 
-    func makeUIView(context: Context) -> WKWebView { view }
-    func updateUIView(_ view: WKWebView, context: Context) {}
+    func makeUIView(context: Context) -> Holder { Holder(page: view) }
+    func updateUIView(_ holder: Holder, context: Context) {}
+
+    /// Takes the page when it comes on the screen, since the app and the reader take turns with it.
+    final class Holder: UIView {
+        private let page: WKWebView
+
+        init(page: WKWebView) {
+            self.page = page
+            super.init(frame: .zero)
+        }
+
+        @available(*, unavailable) required init?(coder: NSCoder) { fatalError("Not made from a file") }
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            guard window != nil, page.superview !== self else { return }
+            page.frame = bounds
+            page.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            addSubview(page)
+        }
+    }
 }

@@ -4,6 +4,7 @@ struct ReaderView: View {
     @Environment(Library.self) private var library
     @Environment(AppSettings.self) private var settings
     @Environment(ReadingGoal.self) private var goal
+    @Environment(MusicPlayer.self) private var music
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dismiss) private var dismiss
 
@@ -47,6 +48,7 @@ struct ReaderView: View {
             if showsControls { controls.transition(.opacity) }
             if let note { NoteBanner(text: note).transition(.move(edge: .top).combined(with: .opacity)) }
         }
+        .overlay { MusicOverlay(isInReader: true) }
         .translates(with: translator)
         .task(id: scenePhase) { await countTime() }
         .task(id: note) {
@@ -67,7 +69,11 @@ struct ReaderView: View {
             jump = page
         }
         .onChange(of: isAutoScrolling) { _, isOn in UIApplication.shared.isIdleTimerDisabled = isOn }
-        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
+        .onAppear { music.isReading = true }
+        .onDisappear {
+            music.isReading = false
+            UIApplication.shared.isIdleTimerDisabled = false
+        }
     }
 
     @ViewBuilder private var content: some View {

@@ -99,7 +99,7 @@ struct SettingsView: View {
     }
 }
 
-/// One file that several iPhones share, such as in iCloud Drive.
+/// One file that several phones share, such as in iCloud Drive.
 private struct SyncSection: View {
     @Environment(LibrarySync.self) private var sync
     @Environment(Library.self) private var library
@@ -127,12 +127,12 @@ private struct SyncSection: View {
                 Button { isPicking = true } label: { Label("Pakai berkas yang ada", systemImage: "folder") }
                     .fileImporter(isPresented: $isPicking, allowedContentTypes: [.json]) { use($0) }
             }
-        } header: { Text("Sinkron antar iPhone") } footer: { Text(status) }
+        } header: { Text("Sinkron antar HP") } footer: { Text(status) }
     }
 
     private var status: String {
         if sync.hasFailed { return "Sinkron gagal. Cek berkasnya, lalu coba lagi." }
-        guard sync.isOn else { return "Simpan berkasnya di iCloud Drive, lalu pilih berkas yang sama di iPhone lain." }
+        guard sync.isOn else { return "Simpan berkasnya di iCloud Drive, lalu pilih berkas yang sama di iPhone lain. Untuk Android, simpan di Google Drive." }
         guard let time = sync.lastTime else { return "Belum pernah sinkron." }
         return "Terakhir \(time.formatted(date: .abbreviated, time: .shortened)). Otomatis saat aplikasi dibuka dan ditutup."
     }

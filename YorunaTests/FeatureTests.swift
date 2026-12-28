@@ -282,3 +282,67 @@ final class MangaDexTests: XCTestCase {
         XCTAssertEqual(answer.data.subjects, ["t", "g"])
     }
 }
+
+final class RecommendationsTests: XCTestCase {
+    private func answer(_ media: [String]) throws -> Recommendations.Answer {
+        let json = #"{"data":{"Page":{"media":["# + media.joined(separator: ",") + "]}}}"
+        return try JSONDecoder().decode(Recommendations.Answer.self, from: Data(json.utf8))
+    }
+
+    private func media(_ id: Int, _ name: String, format: String = "MANGA", isAdult: Bool = false, votes: [String] = []) -> String {
+        """
+        {"id":\(id),"type":"MANGA","format":"\(format)","isAdult":\(isAdult),"title":{"english":"\(name)","native":null},
+        "synonyms":[],"recommendations":{"nodes":[\(votes.joined(separator: ","))]}}
+        """
+    }
+
+    private func vote(_ rating: Int, _ media: String) -> String { "{\"rating\":\(rating),\"mediaRecommendation\":\(media)}" }
+
+    func testTheMostVotesComeFirstWithoutNovels() throws {
+        let votes = [
+            vote(5, media(11, "Few")),
+            vote(90, media(12, "Many")),
+            vote(50, media(13, "Novel", format: "NOVEL")),
+            vote(40, media(14, "Adult", isAdult: true)),
+            vote(-2, media(15, "Bad")),
+            vote(3, "null"),
+        ]
+        let found = try answer([
+            media(1, "Hero", format: "NOVEL", votes: [vote(1, media(16, "Wrong"))]),
+            media(2, "Hero Academy", votes: [vote(1, media(17, "Wrong too"))]),
+            media(3, "Hero!", votes: votes),
+        ])
+        XCTAssertEqual(Recommendations.choose(found, id: nil, names: ["hero"]).map(\.id), [12, 11])
+        XCTAssertEqual(Recommendations.choose(found, id: 2, names: ["hero"]).map(\.id), [17])
+        XCTAssertEqual(Recommendations.choose(found, id: nil, names: ["Other"]), [])
+    }
+
+    private func comic(_ title: String, links: String) throws -> MangaData {
+        let json = """
+        {"id":"a","relationships":[],"attributes":{"title":{"en":"\(title)"},"altTitles":[{"id":"Lain"}],"links":\(links)}}
+        """
+        return try JSONDecoder().decode(MangaData.self, from: Data(json.utf8))
+    }
+
+    func testAComicFitsByItsNumberOrElseByItsName() throws {
+        let title = Recommendations.Title(id: 7, names: ["Solo Leveling"])
+        XCTAssertTrue(title.fits(try comic("Anything", links: "{\"al\":\"7\"}")))
+        XCTAssertFalse(title.fits(try comic("Solo Leveling", links: "{\"al\":\"8\"}")))
+        XCTAssertTrue(title.fits(try comic("SOLO-leveling", links: "[]")))
+        XCTAssertFalse(title.fits(try comic("Solo Leveling: Ragnarok", links: "null")))
+        XCTAssertTrue(Recommendations.Title(id: 1, names: ["lain"]).fits(try comic("X", links: "{}")))
+    }
+
+    func testReadsASyncFileWrittenByAndroid() throws {
+        let json = """
+        {"app":"Yoruna iPhone","version":1,"entries":[{"manga":{"id":"m","origin":"mangaDex","title":"T","author":"",
+        "summary":"","status":"","tags":[]},"isSaved":true,"readChapters":["a"],"pages":{"b":3},"lastChapter":{"id":"b",
+        "number":"2","title":"","language":"id","group":""},"lastRead":8.0E8,"localChapters":[],"savedChange":7.9E8,
+        "readChanges":{"a":7.95E8}}]}
+        """
+        let entry = try XCTUnwrap(SyncFile(data: Data(json.utf8)).entries.first)
+        XCTAssertTrue(entry.isSaved)
+        XCTAssertEqual(entry.pages, ["b": 3])
+        XCTAssertEqual(entry.lastRead, Date(timeIntervalSinceReferenceDate: 8.0e8))
+    }
+}

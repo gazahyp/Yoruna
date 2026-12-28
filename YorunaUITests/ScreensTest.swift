@@ -52,8 +52,18 @@ final class ScreensTest: XCTestCase {
         app.tables.firstMatch.tap()
         XCTAssertTrue(app.buttons["Tutup"].waitForExistence(timeout: 5))
         shot("06-setelah-gulir")
+        // No song is on, and still the icon has to be there and open the music above the comic
+        let music = app.buttons["ikon-musik"].firstMatch
+        XCTAssertTrue(music.waitForExistence(timeout: 5), "The reader has no music icon")
+        music.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5)).tap()
+        XCTAssertTrue(app.buttons["Tutup musik"].waitForExistence(timeout: 10), "The music did not open in the reader")
+        sleep(10)
+        shot("06-musik-di-pembaca")
+        app.buttons["Tutup musik"].tap()
+        XCTAssertTrue(music.waitForExistence(timeout: 5))
         app.buttons["Tutup"].tap()
         tab("Koleksi")
+        XCTAssertTrue(music.waitForExistence(timeout: 5), "The music icon did not come back")
         sleep(2)
         shot("07-koleksi")
         tab("Riwayat")

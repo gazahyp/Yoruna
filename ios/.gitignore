@@ -1,0 +1,8 @@
+*.xcodeproj
+build/
+DerivedData/
+.DS_Store
+Yoruna/Info.plist
+
+Engine/node_modules/
+Engine/live.json

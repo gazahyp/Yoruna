@@ -140,12 +140,10 @@ import mihon.icons.materialsymbols.rounded.Lyrics as LyricsIcon
 
 /**
  * Puts the music bubble and the music page over everything in this activity. Call it after the content is set.
- *
- * @param onlyWithTrack keeps the bubble away while nothing plays, for screens that should stay clear.
  */
-fun ComponentActivity.addMusicOverlay(onlyWithTrack: Boolean = false) {
+fun ComponentActivity.addMusicOverlay() {
     val view = ComposeView(this)
-    view.setComposeContent { MusicOverlay(appGraph.musicPlayer, onlyWithTrack) }
+    view.setComposeContent { MusicOverlay(appGraph.musicPlayer) }
     addContentView(
         view,
         FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT),
@@ -153,7 +151,7 @@ fun ComponentActivity.addMusicOverlay(onlyWithTrack: Boolean = false) {
 }
 
 @Composable
-private fun MusicOverlay(player: MusicPlayer, onlyWithTrack: Boolean) {
+private fun MusicOverlay(player: MusicPlayer) {
     val context = LocalContext.current
     val preferences = remember { context.appGraph.uiPreferences }
     val isBubbleEnabled by preferences.musicBubble.collectAsState()
@@ -162,7 +160,7 @@ private fun MusicOverlay(player: MusicPlayer, onlyWithTrack: Boolean) {
 
     Box(modifier = Modifier.fillMaxSize()) {
         val track = player.track
-        if (isReady && isBubbleEnabled && !player.isOpen && (track != null || !onlyWithTrack)) {
+        if (isReady && isBubbleEnabled && !player.isOpen) {
             MovableBubble(
                 player = player,
                 track = track,

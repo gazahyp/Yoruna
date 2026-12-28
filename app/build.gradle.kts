@@ -37,8 +37,8 @@ android {
     defaultConfig {
         applicationId = "id.yoruna.app"
 
-        versionCode = 44
-        versionName = "1.2.0"
+        versionCode = 45
+        versionName = "1.3.0"
 
         buildConfigField("boolean", "TELEMETRY_INCLUDED", "${Config.includeTelemetry}")
         buildConfigField("boolean", "UPDATER_ENABLED", "${Config.enableUpdater}")
@@ -134,6 +134,8 @@ android {
 
     packaging {
         jniLibs {
+            // Packed small in the download. Android unpacks them when it installs the app
+            useLegacyPackaging = true
             keepDebugSymbols += listOf(
                 "libandroidx.graphics.path",
                 "libarchive-jni",

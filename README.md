@@ -23,10 +23,10 @@ Butuh Android 8.0 ke atas. Aplikasi memberi tahu sendiri saat ada versi baru.
 - Jumlah gambar per baris (juga dengan cubit dua jari), bentuk sampul, sudut, dan jarak bisa diatur
 - Daftar ekstensi langsung tersedia, bisa ditambah repo lain
 - Terjemahan halaman komik langsung di HP, bahasanya diunduh sekali
-- Komik serupa di halaman komik
+- Komik serupa di atas sinopsis, urut dari suara pembaca di AniList
 - Target baca harian
 - Hemat data: halaman lebih kecil, selalu atau hanya saat memakai data seluler
-- Sinkron antar HP lewat satu berkas, misalnya di Google Drive
+- Sinkron antar HP lewat satu berkas, misalnya di Google Drive, juga dengan Yoruna di iPhone
 - Anti iklan di halaman web dan YouTube Music
 - YouTube Music di dalam aplikasi: lirik, ulang lagu, volume, dan timer tidur di satu ikon yang bisa digeser
 - Tambah alamat situs web sendiri
@@ -47,6 +47,7 @@ Aplikasi ini tidak menyimpan komik. Daftar ekstensinya dibuat pihak lain dan bis
 - **Pembaruan banyak sekaligus:** memperbarui atau mengunduh sangat banyak judul bisa membebani sumber dan membuat akses Anda dibatasi.
 - **Pindah HP:** buat cadangan di Pengaturan > Data dan penyimpanan, lalu pulihkan di HP baru.
 - **Sinkron antar HP:** di HP pertama buat berkas sinkron di Pengaturan > Data dan penyimpanan, simpan di Google Drive, lalu buka berkas yang sama di HP kedua. Pengaturan dan judul yang dihapus tidak ikut disinkronkan.
+- **Sinkron dengan iPhone:** buat berkasnya di Yoruna iPhone 1.3.0 ke atas, simpan di Google Drive, lalu buka berkas itu di HP Android. Hanya komik dari MangaDex, jadi ekstensi MangaDex harus terpasang.
 - **Situs rusak karena anti iklan:** matikan lewat tombol perisai di halaman itu.
 
 Masih bermasalah? Tulis di [Issues](https://github.com/gazahyp/Yoruna/issues).
@@ -68,6 +69,7 @@ Yoruna dibuat dari kode sumber [Mihon](https://github.com/mihonapp/mihon) v0.21.
 ## Layanan dan komponen lain
 
 - Anti iklan: [adblock-rust](https://github.com/brave/adblock-rust) dari Brave (MPL-2.0), dengan daftar [EasyList dan EasyPrivacy](https://easylist.to) (GPL-3.0 atau CC BY-SA 3.0) serta [ABPindo](https://github.com/ABPindo/indonesianadblockrules) (GPL-3.0 atau CC BY-SA 3.0). Daftar [AdGuard Mobile Ads](https://github.com/AdguardTeam/AdguardFilters) (GPL-3.0) diunduh oleh aplikasi.
+- Komik serupa: [AniList](https://anilist.co). Judul komik (atau nomornya di AniList) dikirim ke sana saat halaman komik dibuka.
 - Lirik: [LRCLIB](https://lrclib.net). Judul dan penyanyi lagu dikirim ke sana saat lirik dibuka.
 - Hemat data: [wsrv.nl](https://wsrv.nl), yang mengambil dan mengecilkan halaman. MangaDex memakai gambar kecil miliknya sendiri.
 - Terjemahan: [Google ML Kit](https://developers.google.com/ml-kit). Isi halaman tetap di HP; ML Kit bisa mengirim data pemakaian ke Google.

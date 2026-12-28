@@ -26,4 +26,10 @@ class DatabaseRepositoryImpl(
             driver.value.executeQuery(null, "SELECT 1", { QueryResult.Value(Unit) }, 0).await()
         }
     }
+
+    override suspend fun flush() {
+        withContext(Dispatchers.IO) {
+            driver.value.execute(null, "PRAGMA wal_checkpoint(FULL)", 0).await()
+        }
+    }
 }

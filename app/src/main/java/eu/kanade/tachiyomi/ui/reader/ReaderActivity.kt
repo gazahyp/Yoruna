@@ -181,7 +181,7 @@ class ReaderActivity : BaseActivity() {
         binding = ReaderActivityBinding.inflate(layoutInflater)
         setContentView(binding.root)
         binding.setComposeOverlay()
-        addMusicOverlay(onlyWithTrack = true)
+        addMusicOverlay()
 
         if (!viewModel.hasValidArgs) {
             finish()

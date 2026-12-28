@@ -2,6 +2,14 @@
 
 Riwayat sebelum Yoruna ada di [catatan perubahan Mihon](https://github.com/mihonapp/mihon/blob/main/CHANGELOG.md).
 
+## 1.3.0
+
+- Komik serupa lebih akurat: urut dari suara pembaca di AniList, dan pindah ke atas sinopsis
+- Sinkron dengan Yoruna di iPhone lewat berkas yang sama (komik MangaDex)
+- Ikon musik tetap ada saat membaca, walau belum ada lagu yang diputar
+- Terjemahan strip panjang lebih cepat, dan halaman yang sangat panjang ikut diterjemahkan
+- Unduhan aplikasi lebih kecil
+
 ## 1.2.0
 
 - Anti iklan di halaman web dan YouTube Music, bisa dimatikan

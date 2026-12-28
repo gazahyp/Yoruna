@@ -34,6 +34,9 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -127,8 +130,14 @@ class PageTranslator(private val preferences: ReaderPreferences) {
         val bytes = page.toByteArray()
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-        if (bounds.outWidth.toLong() * bounds.outHeight > MAX_PIXELS) return null
-        val options = BitmapFactory.Options().apply { inMutable = true }
+        val pixels = bounds.outWidth.toLong() * bounds.outHeight
+        val options = BitmapFactory.Options().apply {
+            inMutable = true
+            // A very long strip gets fewer colours, and after that fewer details, to fit in the memory
+            if (pixels > MAX_PIXELS) inPreferredConfig = Bitmap.Config.RGB_565
+            inSampleSize = if (pixels > MAX_PIXELS * 2) 2 else 1
+        }
+        if (pixels > MAX_PIXELS * 8) return null
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)?.let { return it }
         // Formats that Android does not know, such as JPEG XL
         val decoder = ImageDecoder.newInstance(bytes.inputStream()) ?: return null
@@ -149,24 +158,38 @@ class PageTranslator(private val preferences: ReaderPreferences) {
             null, "", "all", "other" -> null
             else -> Script.LATIN
         }
-        if (known != null) return known to read(bitmap, known)
-        return Script.entries.map { it to read(bitmap, it) }.maxBy { (script, regions) ->
+        val found = (if (known != null) listOf(known) else Script.entries).associateWith { mutableListOf<TextRegion>() }
+        fun best() = found.maxBy { (script, regions) ->
             regions.sumOf { region -> region.text.count { script.isOwn(it) } }
+        }.toPair()
+
+        // Long strips are read in overlapping parts, because small letters get lost when they are read at once
+        val step = (bitmap.width * 2).coerceIn(MIN_PART, MAX_PART)
+        var scripts = found.keys
+        for (top in 0 until bitmap.height step step) {
+            currentCoroutineContext().ensureActive()
+            // The picture has to stay until the reading ends, even when nobody waits for it any more
+            val texts = withContext(NonCancellable) { read(bitmap, top, step, scripts) }
+            texts.forEach { (script, regions) -> found.getValue(script) += regions }
+            if (scripts.size > 1) {
+                // Once there is enough text to know the script, the rest of the strip needs only that one
+                val (script, regions) = best()
+                if (regions.sumOf { region -> region.text.count { script.isOwn(it) } } >= CLEAR) scripts = setOf(script)
+            }
         }
+        return best()
     }
 
-    /** Long strips are read in overlapping parts, because small letters get lost when they are read at once. */
-    private suspend fun read(bitmap: Bitmap, script: Script): List<TextRegion> {
-        val recognizer = recognizers.getOrPut(script) { script.open() }
-        val step = (bitmap.width * 2).coerceIn(MIN_PART, MAX_PART)
+    private suspend fun read(bitmap: Bitmap, top: Int, step: Int, scripts: Set<Script>): Map<Script, List<TextRegion>> {
         val overlap = step / 4
-        return (0 until bitmap.height step step).flatMap { top ->
-            val from = (top - overlap).coerceAtLeast(0)
-            val to = (top + step + overlap).coerceAtMost(bitmap.height)
-            if (to - from < MIN_SIZE || bitmap.width < MIN_SIZE) return@flatMap emptyList()
-            val isWhole = from == 0 && to == bitmap.height
-            val part = if (isWhole) bitmap else Bitmap.createBitmap(bitmap, 0, from, bitmap.width, to - from)
-            try {
+        val from = (top - overlap).coerceAtLeast(0)
+        val to = (top + step + overlap).coerceAtMost(bitmap.height)
+        if (to - from < MIN_SIZE || bitmap.width < MIN_SIZE) return emptyMap()
+        val isWhole = from == 0 && to == bitmap.height
+        val part = if (isWhole) bitmap else bitmap.part(from, to)
+        try {
+            return scripts.associateWith { script ->
+                val recognizer = recognizers.getOrPut(script) { script.open() }
                 recognizer.process(InputImage.fromBitmap(part, 0)).await().textBlocks.mapNotNull { block ->
                     val box = block.boundingBox ?: return@mapNotNull null
                     // Drawn sounds and scribbles are read as nonsense
@@ -183,10 +206,17 @@ class PageTranslator(private val preferences: ReaderPreferences) {
                         lineHeight = if (sizes.isEmpty()) box.height() else sizes.average().toInt(),
                     )
                 }.filter { it.centerY in top until top + step && it.width > 0 && it.height > 0 }
-            } finally {
-                if (part !== bitmap) part.recycle()
             }
+        } finally {
+            if (part !== bitmap) part.recycle()
         }
+    }
+
+    /** The text is read from full colours only. */
+    private fun Bitmap.part(from: Int, to: Int): Bitmap {
+        val part = Bitmap.createBitmap(this, 0, from, width, to - from)
+        if (part.config == Bitmap.Config.ARGB_8888) return part
+        return part.copy(Bitmap.Config.ARGB_8888, false).also { part.recycle() }
     }
 
     private suspend fun detect(text: String, sourceLanguage: String?): String? {
@@ -318,6 +348,9 @@ class PageTranslator(private val preferences: ReaderPreferences) {
         const val MAX_PART = 2400
         const val MIN_SIZE = 32
         const val MIN_CONFIDENCE = 0.4
+
+        /** So many letters of a script do not come from scribbles. */
+        const val CLEAR = 60
         const val MIN_TEXT = 9f
         const val MAX_TEXT = 96f
         const val DOWNLOAD_TIME = 180_000L

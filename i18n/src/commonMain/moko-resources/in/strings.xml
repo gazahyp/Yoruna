@@ -1094,7 +1094,7 @@
     <string name="sync_create">Buat file sinkron</string>
     <string name="sync_create_summary">Di HP pertama. Simpan di Google Drive.</string>
     <string name="sync_open">Buka file sinkron</string>
-    <string name="sync_open_summary">Di HP lain. Pilih file yang sama.</string>
+    <string name="sync_open_summary">Di HP lain, atau untuk file dari iPhone. Pilih file yang sama.</string>
     <string name="sync_now">Sinkronkan sekarang</string>
     <string name="sync_last">Terakhir: %s</string>
     <string name="sync_automatically">Sinkron otomatis</string>
@@ -1103,8 +1103,9 @@
     <string name="sync_stop_summary">Pustaka di HP ini tetap ada</string>
     <string name="sync_done">HP sudah sinkron</string>
     <string name="sync_failed">Gagal sinkron. Cek koneksi atau pilih ulang filenya.</string>
+    <string name="sync_needs_mangadex">Pasang ekstensi MangaDex dulu untuk sinkron dengan iPhone.</string>
     <string name="sync_file_unsupported">File ini tidak bisa dipakai untuk sinkron. Pilih tempat lain.</string>
-    <string name="sync_info">Pustaka, riwayat, dan kategori digabung. Judul yang dihapus bisa muncul lagi dari HP lain.</string>
+    <string name="sync_info">Pustaka, riwayat, dan kategori digabung. Judul yang dihapus bisa muncul lagi dari HP lain. Dengan iPhone: buat filenya di iPhone dulu. Hanya judul MangaDex yang ikut, dan HP ini perlu ekstensi MangaDex.</string>
     <string name="app_update_ready">Versi %s tersedia</string>
     <string name="app_update_ready_summary">Ketuk untuk memperbarui</string>
 </resources>

@@ -51,6 +51,8 @@ import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -143,6 +145,7 @@ class MangaViewModel(
     private val networkToLocalManga: NetworkToLocalManga,
     private val refreshTracks: RefreshTracks,
     private val coverCache: CoverCache,
+    private val recommendations: Recommendations,
 ) : ViewModel() {
 
     private val subscriberGate = SubscriberGate()
@@ -347,14 +350,25 @@ class MangaViewModel(
         val source = sourceManager.getOrStub(manga.source)
         if (source.isLocal() || source is StubSource) return@withContext emptyList()
         try {
-            networkToLocalManga(SimilarManga.find(source, manga).map { it.toDomainManga(source.id) })
-        } catch (e: CancellationException) {
-            throw e
+            val found = recommendations.similar[manga.id]
+                ?: SimilarManga.find(source, manga, recommendedTitles(manga))
+                    .also { recommendations.similar.put(manga.id, it) }
+            networkToLocalManga(found.map { it.toDomainManga(source.id) })
         } catch (e: Throwable) {
+            currentCoroutineContext().ensureActive()
             // An extra: extensions can fail here in any way, and the entry itself still works
             logcat(LogPriority.WARN, e) { "No similar entries" }
             emptyList()
         }
+    }
+
+    private suspend fun recommendedTitles(manga: Manga): List<Recommendations.Titles> = try {
+        recommendations.find(manga.title)
+    } catch (e: Exception) {
+        currentCoroutineContext().ensureActive()
+        // The genres still find something
+        logcat(LogPriority.WARN, e) { "No recommendations" }
+        emptyList()
     }
 
     fun fetchAllFromSource(manualFetch: Boolean = true) {

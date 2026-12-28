@@ -408,6 +408,13 @@ private fun MangaScreenSmallImpl(
                     }
 
                     item(
+                        key = MangaScreenItem.SIMILAR,
+                        contentType = MangaScreenItem.SIMILAR,
+                    ) {
+                        SimilarMangaRow(similar = similar, onClick = onSimilarClicked)
+                    }
+
+                    item(
                         key = MangaScreenItem.DESCRIPTION_WITH_TAG,
                         contentType = MangaScreenItem.DESCRIPTION_WITH_TAG,
                     ) {
@@ -420,13 +427,6 @@ private fun MangaScreenSmallImpl(
                             onCopyTagToClipboard = onCopyTagToClipboard,
                             onEditNotes = onEditNotesClicked,
                         )
-                    }
-
-                    item(
-                        key = MangaScreenItem.SIMILAR,
-                        contentType = MangaScreenItem.SIMILAR,
-                    ) {
-                        SimilarMangaRow(similar = similar, onClick = onSimilarClicked)
                     }
 
                     item(
@@ -632,6 +632,7 @@ fun MangaScreenLargeImpl(
                             onEditIntervalClicked = onEditIntervalClicked,
                             onEditCategory = onEditCategoryClicked,
                         )
+                        SimilarMangaRow(similar = similar, onClick = onSimilarClicked)
                         ExpandableMangaDescription(
                             defaultExpandState = true,
                             description = state.manga.description,
@@ -641,7 +642,6 @@ fun MangaScreenLargeImpl(
                             onCopyTagToClipboard = onCopyTagToClipboard,
                             onEditNotes = onEditNotesClicked,
                         )
-                        SimilarMangaRow(similar = similar, onClick = onSimilarClicked)
                     }
                 },
                 endContent = {

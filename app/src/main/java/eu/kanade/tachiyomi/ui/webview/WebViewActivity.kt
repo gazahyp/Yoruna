@@ -108,7 +108,7 @@ class WebViewActivity : BaseActivity() {
                 adBlocker = adBlocker,
             )
         }
-        addMusicOverlay(onlyWithTrack = true)
+        addMusicOverlay()
     }
 
     override fun onProvideAssistContent(outContent: AssistContent) {

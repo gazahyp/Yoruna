@@ -14,4 +14,7 @@ interface DatabaseRepository {
      * Opens the database, migrating it if needed, and throws what made the migration fail.
      */
     suspend fun awaitOpen()
+
+    /** Makes sure that everything written so far is still there after the phone suddenly turns off. */
+    suspend fun flush()
 }

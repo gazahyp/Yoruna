@@ -12,11 +12,11 @@ Paling mudah: buka **[gazahyp.github.io/Yoruna](https://gazahyp.github.io/Yoruna
 | Android (hampir semua) | [Yoruna-arm64-v8a.apk](https://github.com/gazahyp/Yoruna/releases/latest/download/Yoruna-arm64-v8a.apk) | Android 8.0 ke atas |
 | Android lama 32-bit | [Yoruna-armeabi-v7a.apk](https://github.com/gazahyp/Yoruna/releases/latest/download/Yoruna-armeabi-v7a.apk) | Android 8.0 ke atas |
 | Emulator dan Chromebook | [Yoruna-x86_64.apk](https://github.com/gazahyp/Yoruna/releases/latest/download/Yoruna-x86_64.apk) | Android 8.0 ke atas |
-| iPhone dan iPad | [Tambahkan ke AltStore](https://altstore.io/source/gazahyp.github.io/Yoruna/apps.json) | iOS 17 ke atas dan [AltStore](https://altstore.io) |
+| iPhone dan iPad | 1.4.0 sedang disiapkan, untuk sekarang [1.2.0](https://github.com/gazahyp/Yoruna-iOS/releases/latest) | iOS 17 ke atas dan [AltStore](https://altstore.io) |
 
 **Android:** buka berkasnya, lalu pasang. Aplikasi memberi tahu sendiri saat ada versi baru, dan bisa mengunduhnya sendiri lewat Wi-Fi.
 
-**iPhone:** Apple hanya mengizinkan aplikasi di luar App Store dipasang lewat alat seperti AltStore, dengan Apple ID milikmu sendiri. AltStore perlu dipasang sekali lewat komputer. Setelah itu Yoruna dan pembaruannya dipasang langsung dari iPhone. Dengan Apple ID gratis, izinnya diperpanjang tiap 7 hari di AltStore. Lebih suka berkasnya? Ambil `Yoruna.ipa` di [Releases](https://github.com/gazahyp/Yoruna/releases).
+**iPhone:** Apple hanya mengizinkan aplikasi di luar App Store dipasang lewat alat seperti AltStore, dengan Apple ID milikmu sendiri. AltStore perlu dipasang sekali lewat komputer. Setelah itu Yoruna dan pembaruannya dipasang langsung dari iPhone. Dengan Apple ID gratis, izinnya diperpanjang tiap 7 hari di AltStore. 
 
 ## Fitur
 

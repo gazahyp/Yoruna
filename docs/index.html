@@ -27,6 +27,7 @@ li + li { margin-top: 8px; }
 details { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
 summary { cursor: pointer; font-weight: 600; }
 footer { text-align: center; color: var(--soft); font-size: 15px; }
+[hidden] { display: none !important; }
 .iphone #iphone { order: 1; }
 .iphone #android { order: 2; }
 .iphone footer { order: 3; }
@@ -58,17 +59,19 @@ footer { text-align: center; color: var(--soft); font-size: 15px; }
   <section id="iphone">
     <h2>iPhone dan iPad</h2>
     <p>iOS 17 ke atas, dipasang lewat AltStore.</p>
-    <a class="button" href="https://altstore.io/source/gazahyp.github.io/Yoruna/apps.json">Tambahkan ke AltStore</a>
-    <a class="button second" id="ipa" href="https://github.com/gazahyp/Yoruna/releases">Unduh berkas IPA</a>
+    <p data-soon>Versi 1.4.0 untuk iPhone sedang disiapkan. Untuk sekarang yang tersedia 1.2.0.</p>
+    <a class="button" data-ready hidden href="https://altstore.io/source/gazahyp.github.io/Yoruna/apps.json">Tambahkan ke AltStore</a>
+    <a class="button second" id="ipa" href="https://github.com/gazahyp/Yoruna-iOS/releases/latest">Unduh berkas IPA</a>
     <ol>
       <li>Belum punya AltStore? Pasang dulu dari <a href="https://altstore.io">altstore.io</a>. Ini perlu komputer, cukup sekali.</li>
-      <li>Ketuk Tambahkan ke AltStore, lalu pasang Yoruna dari sana.</li>
+      <li data-ready hidden>Ketuk Tambahkan ke AltStore, lalu pasang Yoruna dari sana.</li>
+      <li data-soon>Unduh berkas IPA, lalu buka dengan AltStore.</li>
       <li>Dengan Apple ID gratis, perpanjang izinnya tiap 7 hari di AltStore. Datamu tetap ada.</li>
     </ol>
     <details>
       <summary>Pakai SideStore atau Sideloadly</summary>
-      <p>Di SideStore, tambahkan alamat ini di halaman Sources:</p>
-      <button class="button second" id="copy" type="button">Salin alamat sumber</button>
+      <p data-ready hidden>Di SideStore, tambahkan alamat ini di halaman Sources:</p>
+      <button class="button second" data-ready hidden id="copy" type="button">Salin alamat sumber</button>
       <p>Di <a href="https://sideloadly.io">Sideloadly</a>, unduh berkas IPA di komputer, lalu pasang lewat kabel.</p>
     </details>
   </section>
@@ -93,6 +96,8 @@ copy.addEventListener("click", async () => {
 // The newest iPhone file, also when the last release was only for Android.
 fetch("apps.json").then(answer => answer.json()).then(data => {
   document.getElementById("ipa").href = data.apps[0].versions[0].downloadURL
+  document.querySelectorAll("[data-ready]").forEach(part => { part.hidden = false })
+  document.querySelectorAll("[data-soon]").forEach(part => { part.hidden = true })
 }).catch(() => {})
 </script>
 </body>

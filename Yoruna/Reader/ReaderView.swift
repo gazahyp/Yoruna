@@ -15,12 +15,13 @@ struct ReaderView: View {
 
     @State private var pages: [URL] = []
     @State private var page = 0
-    @State private var errorText: String?
+    @State private var problem: Error?
     @State private var showsControls = true
     @State private var isAutoScrolling = false
     @State private var attempt = 0
     @State private var translator = PageTranslator()
     @State private var note: String?
+    @State private var eyeBreak = EyeBreak()
     /// Set when the slider or an opened chapter moves the reader, so that it does not follow its own scrolling.
     @State private var jump: Int?
 
@@ -28,23 +29,31 @@ struct ReaderView: View {
     private var previous: Chapter? { index.flatMap { $0 > 0 ? chapters[$0 - 1] : nil } }
     private var next: Chapter? { index.flatMap { $0 + 1 < chapters.count ? chapters[$0 + 1] : nil } }
 
-    private var canTranslate: Bool {
-        PageTranslator.isAvailable && !PageTranslator.isSame(chapter.language, settings.translateTo)
+    private var options: PageTranslator.Options {
+        PageTranslator.Options(
+            engine: PageTranslator.hasPhoneEngine ? settings.translateEngine : .online,
+            from: settings.translateFrom.isEmpty ? chapter.language : settings.translateFrom,
+            to: settings.translateTo,
+            textSize: settings.translateTextSize
+        )
     }
+
+    private var canTranslate: Bool { !PageTranslator.isSame(options.from, options.to) }
 
     private var decorator: PageDecorator? {
         guard canTranslate, settings.translatesPages else { return nil }
-        return { [translator, language = chapter.language, target = settings.translateTo] image, url in
-            await translator.translated(image, url: url, from: language, to: target)
+        return { [translator, options] image, url in
+            await translator.translated(image, url: url, options: options)
         }
     }
 
-    private var decoration: String { canTranslate && settings.translatesPages ? settings.translateTo : "" }
+    private var decoration: String { canTranslate && settings.translatesPages ? options.name : "" }
 
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
             content
+            nightLight
             if showsControls { controls.transition(.opacity) }
             if let note { NoteBanner(text: note).transition(.move(edge: .top).combined(with: .opacity)) }
         }
@@ -58,8 +67,14 @@ struct ReaderView: View {
         .onChange(of: translator.hasFailed) { _, hasFailed in
             guard hasFailed else { return }
             settings.translatesPages = false
-            withAnimation { note = "Terjemahan gagal. Unduh bahasanya, lalu nyalakan lagi." }
+            withAnimation {
+                note = options.engine == .online
+                    ? "Gagal menerjemahkan. Cek koneksimu."
+                    : "Terjemahan gagal. Unduh bahasanya, lalu nyalakan lagi."
+            }
         }
+        .task(id: "\(decoration)|\(page)|\(pages.first?.absoluteString ?? "")") { await prepareAhead() }
+        .onChange(of: decoration, initial: true) { tellAboutGoogle() }
         .statusBarHidden(!showsControls)
         .persistentSystemOverlays(showsControls ? .automatic : .hidden)
         .task(id: "\(chapter.id)\(attempt)") { await load() }
@@ -76,11 +91,30 @@ struct ReaderView: View {
         }
     }
 
+    /// Above the pages and below the buttons.
+    @ViewBuilder private var nightLight: some View {
+        if settings.nightFilter != .off {
+            TimelineView(.everyMinute) { timeline in
+                if let color = settings.nightFilter.color(at: timeline.date) {
+                    Rectangle().fill(color)
+                }
+            }
+            .blendMode(.multiply)
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
+    }
+
     @ViewBuilder private var content: some View {
-        if let errorText {
+        if let problem {
             VStack(spacing: 14) {
-                EmptyNote(icon: "wifi.exclamationmark", title: "Bab ini belum bisa dibuka", text: errorText)
-                Button("Coba lagi") { attempt += 1 }.buttonStyle(.borderedProminent)
+                EmptyNote(icon: "wifi.exclamationmark", title: "Bab ini belum bisa dibuka", text: problem.localizedDescription)
+                ErrorButtons(
+                    error: problem,
+                    page: { await WebSites.shared.page(of: manga, chapter: chapter) },
+                    onRetry: { attempt += 1 }
+                )
             }
         } else if pages.isEmpty {
             ProgressView()
@@ -225,7 +259,7 @@ struct ReaderView: View {
     }
 
     private func load() async {
-        errorText = nil
+        problem = nil
         pages = []
         do {
             let loaded = try await library.pages(of: chapter, in: manga, isSaving: settings.dataSaver.isOn)
@@ -237,15 +271,51 @@ struct ReaderView: View {
             remember()
         } catch {
             if Task.isCancelled { return }
-            errorText = error.localizedDescription
+            problem = error
         }
     }
 
     /// Counts towards the daily goal while a chapter is on the screen.
     private func countTime() async {
         while scenePhase == .active, (try? await Task.sleep(for: .seconds(10))) != nil {
-            guard !pages.isEmpty, goal.add(seconds: 10) else { continue }
-            withAnimation { note = "Target baca hari ini tercapai!" }
+            guard !pages.isEmpty else { continue }
+            if eyeBreak.tick(at: .now, everyMinutes: settings.eyeBreakMinutes) {
+                withAnimation { note = "Istirahat sebentar: lihat yang jauh selama 20 detik" }
+            }
+            if goal.add(seconds: 10) {
+                withAnimation { note = "Target baca hari ini tercapai!" }
+            }
+        }
+    }
+
+    /// Google gets the text of the pages, so the user hears that once.
+    private func tellAboutGoogle() {
+        guard !decoration.isEmpty, options.engine == .online, !settings.hasToldAboutGoogle else { return }
+        settings.hasToldAboutGoogle = true
+        withAnimation { note = "Halaman diterjemahkan Google, jadi teksnya dikirim ke sana. Bisa diganti di setelan." }
+    }
+
+    /// Translates the next pages, so that they are ready when the reader gets there.
+    private func prepareAhead() async {
+        guard let decorator = decoratorAhead, !pages.isEmpty else { return }
+        // Someone who scrolls fast does not need every page on the way
+        guard (try? await Task.sleep(for: .milliseconds(300))) != nil else { return }
+        let factor: CGFloat = settings.readingMode == .strip ? 1 : 1.5
+        let width = UIScreen.main.bounds.width * UIScreen.main.scale * factor
+        for url in pages.dropFirst(page + 1).prefix(settings.translateAhead) {
+            guard !Task.isCancelled else { return }
+            // Goes on when the reader moves to the next page, since that is the page it works on
+            await Task(priority: .utility) {
+                guard let image = try? await ImageStore.shared.image(for: url, width: width) else { return }
+                _ = await decorator(image, url)
+            }.value
+        }
+    }
+
+    private var decoratorAhead: PageDecorator? {
+        guard canTranslate, settings.translatesPages, settings.translateAhead > 0 else { return nil }
+        return { [translator, options] image, url in
+            await translator.translated(image, url: url, options: options, isAhead: true)
         }
     }
 
@@ -269,7 +339,7 @@ private struct NoteBanner: View {
             .multilineTextAlignment(.center)
             .padding(.horizontal, 18)
             .padding(.vertical, 12)
-            .background(.ultraThinMaterial, in: Capsule())
+            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
             .frame(maxHeight: .infinity, alignment: .top)
             .padding(.top, 72)
             .padding(.horizontal, 20)

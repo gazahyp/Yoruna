@@ -25,6 +25,7 @@ struct YorunaApp: App {
                 .environment(music)
                 .environment(update)
                 .task { await update.check() }
+                .task { await WebSites.shared.refresh() }
                 .tint(settings.theme.primary)
                 .preferredColorScheme(.dark)
         }

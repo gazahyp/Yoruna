@@ -71,6 +71,25 @@ final class ScreensTest: XCTestCase {
         shot("08-riwayat")
     }
 
+    func testPickASource() {
+        tab("Jelajah")
+        let source = app.buttons["sumber"]
+        XCTAssertTrue(source.waitForExistence(timeout: 10))
+        source.tap()
+        let field = app.searchFields["Cari sumber"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        shot("24-pilih-sumber")
+        field.tap()
+        field.typeText("Komiku")
+        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH[c] %@", "Komiku")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        row.tap()
+        // The site itself can refuse the computer that runs this, so the picture only has to be looked at
+        _ = app.buttons.matching(identifier: "komik").firstMatch.waitForExistence(timeout: 30)
+        sleep(3)
+        shot("25-sumber-baru")
+    }
+
     func testUpdateIcon() {
         app.terminate()
         app.launchArguments += ["-ujiVersi", "v9.9.9"]
@@ -136,7 +155,7 @@ final class ScreensTest: XCTestCase {
         let goal = app.descendants(matching: .any)["target-baca"].firstMatch
         XCTAssertTrue(goal.waitForExistence(timeout: 10))
         shot("22-target-baca")
-        for index in 1...3 {
+        for index in 1...6 {
             app.swipeUp()
             sleep(1)
             shot("23-pengaturan-\(index)")

@@ -23,8 +23,8 @@ struct MusicOverlay: View {
     private let cardWidth: CGFloat = 284
 
     private var cardHeight: CGFloat {
-        if showsTimer { return 104 + 66 }
-        return music.showsLyrics ? 104 + 92 : 104
+        if showsTimer { return 118 + 66 }
+        return music.showsLyrics ? 118 + 92 : 118
     }
 
     /// There is only one page. The reader borrows it while it is open, so that a song goes on when a comic opens.
@@ -210,12 +210,6 @@ struct MusicOverlay: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                control("quote.bubble", "Lirik", isOn: music.showsLyrics) {
-                    withAnimation(Self.grow) {
-                        showsTimer = false
-                        music.showsLyrics.toggle()
-                    }
-                }
                 control("moon", "Timer tidur", isOn: music.sleepTimer != nil) {
                     withAnimation(Self.grow) { showsTimer.toggle() }
                 }
@@ -230,22 +224,47 @@ struct MusicOverlay: View {
             .padding(.trailing, 6)
             .padding(.top, 9)
             ProgressView(value: track.progress).padding(.horizontal, 12).padding(.top, 6)
-            HStack(spacing: 16) {
-                control("backward.fill", "Lagu sebelumnya") { music.previous() }
-                control(track.isPlaying ? "pause.fill" : "play.fill", track.isPlaying ? "Jeda" : "Putar") { music.togglePlay() }
-                    .font(.title2)
-                control("forward.fill", "Lagu berikutnya") { music.next() }
+            // Five places of the same width, so that the play button is exactly in the middle
+            HStack(spacing: 0) {
                 control(music.isRepeating ? "repeat.1" : "repeat", "Ulangi lagu ini", isOn: music.isRepeating) {
                     music.isRepeating.toggle()
                 }
+                .frame(maxWidth: .infinity)
+                control("backward.fill", "Lagu sebelumnya") { music.previous() }.frame(maxWidth: .infinity)
+                playButton(track).frame(maxWidth: .infinity)
+                control("forward.fill", "Lagu berikutnya") { music.next() }.frame(maxWidth: .infinity)
+                control("quote.bubble", "Lirik", isOn: music.showsLyrics) {
+                    withAnimation(Self.grow) {
+                        showsTimer = false
+                        music.showsLyrics.toggle()
+                    }
+                }
+                .frame(maxWidth: .infinity)
             }
-            .frame(height: 45)
+            .padding(.horizontal, 6)
+            .frame(height: 58)
             if showsTimer {
                 SleepPanel { touches += 1 }.padding(.horizontal, 12)
             } else if music.showsLyrics {
                 LyricsPanel(track: track).padding(.horizontal, 14).padding(.bottom, 10)
             }
         }
+    }
+
+    private func playButton(_ track: MusicTrack) -> some View {
+        Button {
+            touches += 1
+            music.togglePlay()
+        } label: {
+            Image(systemName: track.isPlaying ? "pause.fill" : "play.fill")
+                .font(.title3)
+                .foregroundStyle(settings.theme.background)
+                .frame(width: 44, height: 44)
+                .background(settings.theme.primary, in: Circle())
+                .contentShape(Circle())
+        }
+        .buttonStyle(BouncyButtonStyle())
+        .accessibilityLabel(track.isPlaying ? "Jeda" : "Putar")
     }
 
     private func control(

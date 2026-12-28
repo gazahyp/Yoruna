@@ -10,8 +10,14 @@ struct SyncFile: Codable, Equatable, FileDocument {
     var app = "Yoruna iPhone"
     var version = 1
     var entries: [LibraryEntry]
+    /// Comics of the sites. Apart from the others, because phones with an older version do not know them.
+    var web: [LibraryEntry]?
 
-    init(entries: [LibraryEntry]) { self.entries = entries }
+    init(entries: [LibraryEntry]) {
+        self.entries = entries.filter { $0.manga.origin != .web }
+        let sites = entries.filter { $0.manga.origin == .web }
+        web = sites.isEmpty ? nil : sites
+    }
 
     init(data: Data) throws {
         self = try JSONDecoder().decode(SyncFile.self, from: data)
@@ -87,7 +93,7 @@ final class LibrarySync {
             let isScoped = url.startAccessingSecurityScopedResource()
             defer { if isScoped { url.stopAccessingSecurityScopedResource() } }
             let found = try await Task.detached { try Self.read(url) }.value
-            library.merge(found.entries)
+            library.merge(found.entries + (found.web ?? []))
             let merged = SyncFile(entries: library.shared)
             if merged != found { try await Task.detached { try Self.write(merged, to: url) }.value }
             if isStale, let fresh = try? url.bookmarkData() {

@@ -11,13 +11,7 @@ struct SettingsView: View {
         NavigationStack {
             List {
                 Group {
-                    if let release = update.available {
-                        Section {
-                            Link(destination: release.html_url) {
-                                Label("Versi \(release.version) tersedia", systemImage: "arrow.down.circle.fill")
-                            }
-                        }
-                    }
+                    if update.available != nil { UpdateSection() }
 
                     Section { ReadingGoalCard() }
 
@@ -39,17 +33,12 @@ struct SettingsView: View {
                             ForEach(DataSaver.allCases) { Text($0.name).tag($0) }
                         }
                         .id(settings.theme)
-                        if PageTranslator.isAvailable {
-                            Picker("Terjemahkan halaman ke", selection: $settings.translateTo) {
-                                ForEach(contentLanguages, id: \.0) { Text($0.1).tag($0.0) }
-                            }
-                            .id(settings.theme)
-                        }
                     } header: { Text("Membaca") } footer: {
-                        Text(PageTranslator.isAvailable
-                            ? "Hemat data memuat gambar lebih kecil. Tombol terjemahan ada di atas halaman bab berbahasa lain."
-                            : "Hemat data memuat gambar lebih kecil.")
+                        Text("Bahasa komik dan hemat data berlaku untuk MangaDex.")
                     }
+
+                    TranslationSection()
+                    EyeSection()
 
                     SyncSection()
 
@@ -67,13 +56,19 @@ struct SettingsView: View {
                         }
                         .id(settings.theme)
                     } header: { Text("Jaringan") } footer: {
-                        Text("Ganti kalau komik tidak mau dimuat. Tidak berlaku untuk musik.")
+                        Text("Ganti kalau komik tidak mau dimuat. Tidak berlaku untuk musik dan halaman situs yang dibuka.")
                     }
 
+                    if update.available == nil { UpdateSection() }
+
                     Section {
-                        LabeledContent("Versi", value: AppUpdate.installedVersion)
                         LabeledContent("Dibuat oleh", value: "Gaza")
                         Link("Komik dari MangaDex", destination: URL(string: "https://mangadex.org")!)
+                        Link(
+                            "Sumber dibuat ulang dari Keiyoushi (Apache 2.0)",
+                            destination: URL(string: "https://github.com/keiyoushi/extensions-source")!
+                        )
+                        Link("Pembaca halaman web: cheerio (MIT)", destination: URL(string: "https://github.com/cheeriojs/cheerio")!)
                         Link("Lirik dari LRCLIB", destination: URL(string: "https://lrclib.net")!)
                         Link("Pembuka ZIP: ZIPFoundation (MIT)", destination: URL(string: "https://github.com/weichsel/ZIPFoundation")!)
                     } header: { Text("Tentang") }
@@ -95,6 +90,60 @@ struct SettingsView: View {
                 }
             }
             .padding(.vertical, 6)
+        }
+    }
+}
+
+private struct TranslationSection: View {
+    @Environment(AppSettings.self) private var settings
+
+    var body: some View {
+        @Bindable var settings = settings
+        Section {
+            if PageTranslator.hasPhoneEngine {
+                Picker("Penerjemah", selection: $settings.translateEngine) {
+                    ForEach(TranslateEngine.allCases) { Text($0.name).tag($0) }
+                }
+                .id(settings.theme)
+            }
+            Picker("Terjemahkan halaman ke", selection: $settings.translateTo) {
+                ForEach(contentLanguages, id: \.0) { Text($0.1).tag($0.0) }
+            }
+            .id(settings.theme)
+            Picker("Bahasa asal komik", selection: $settings.translateFrom) {
+                Text("Otomatis").tag("")
+                ForEach(contentLanguages, id: \.0) { Text($0.1).tag($0.0) }
+            }
+            .id(settings.theme)
+            Picker("Ukuran tulisan", selection: $settings.translateTextSize) {
+                ForEach(TranslateTextSize.allCases) { Text($0.name).tag($0) }
+            }
+            .id(settings.theme)
+            Stepper("Siapkan \(settings.translateAhead) halaman berikutnya", value: $settings.translateAhead, in: 0...3)
+        } header: { Text("Terjemahan") } footer: {
+            Text(PageTranslator.hasPhoneEngine
+                ? "Google lebih cepat dan akurat, tapi menerima teks halaman. Di iPhone jalan tanpa internet dan tidak ada yang dikirim."
+                : "Teks halaman dikirim ke Google untuk diterjemahkan. Gambarnya tetap di iPhone.")
+        }
+    }
+}
+
+private struct EyeSection: View {
+    @Environment(AppSettings.self) private var settings
+
+    var body: some View {
+        @Bindable var settings = settings
+        Section {
+            Picker("Filter malam", selection: $settings.nightFilter) {
+                ForEach(NightFilter.allCases) { Text($0.name).tag($0) }
+            }
+            .id(settings.theme)
+            Picker("Istirahat mata", selection: $settings.eyeBreakMinutes) {
+                ForEach(EyeBreak.choices, id: \.self) { Text($0 == 0 ? "Mati" : "Tiap \($0) menit").tag($0) }
+            }
+            .id(settings.theme)
+        } header: { Text("Kenyamanan mata") } footer: {
+            Text("Filter malam membuat halaman lebih hangat dari jam 19.00 sampai 06.00.")
         }
     }
 }

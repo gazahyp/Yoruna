@@ -107,11 +107,11 @@ final class Library {
     }
 
     /// What other phones can use. Imported files are only on this one.
-    var shared: [LibraryEntry] { entries.values.filter { $0.manga.origin == .mangaDex }.sorted { $0.id < $1.id } }
+    var shared: [LibraryEntry] { entries.values.filter { $0.manga.origin != .local }.sorted { $0.id < $1.id } }
 
     /// Joins what another phone knows with what this one knows.
     func merge(_ others: [LibraryEntry]) {
-        for other in others where other.manga.origin == .mangaDex {
+        for other in others where other.manga.origin != .local {
             entries[other.id] = entries[other.id]?.merged(with: other) ?? other
         }
         save()
@@ -185,10 +185,13 @@ final class Library {
         if downloaded.contains(chapter.id) {
             return Files.images(in: Files.downloads.appendingPathComponent(chapter.id))
         }
-        return try await MangaDex.shared.pages(of: chapter.id, isSaving: isSaving)
+        return switch manga.origin {
+        case .web: try await WebSites.shared.pages(of: chapter, in: manga)
+        default: try await MangaDex.shared.pages(of: chapter.id, isSaving: isSaving)
+        }
     }
 
-    func download(_ chapter: Chapter) {
+    func download(_ chapter: Chapter, of manga: Manga) {
         guard downloading[chapter.id] == nil, !downloaded.contains(chapter.id) else { return }
         downloading[chapter.id] = 0
         Task {
@@ -198,10 +201,12 @@ final class Library {
             do {
                 try? manager.removeItem(at: part)
                 try manager.createDirectory(at: part, withIntermediateDirectories: true)
-                let pages = try await MangaDex.shared.pages(of: chapter.id)
+                let pages = try await pages(of: chapter, in: manga)
+                if pages.isEmpty { throw LibraryError.noImages(chapter.name) }
                 for (index, page) in pages.enumerated() {
                     let data = try await ImageStore.shared.data(for: page)
-                    let type = page.pathExtension.isEmpty ? "jpg" : page.pathExtension
+                    // Some sites end the address of a picture with something else
+                    let type = Files.isImage(page.lastPathComponent) ? page.pathExtension : "jpg"
                     try data.write(to: part.appendingPathComponent(String(format: "%05d.%@", index, type)))
                     downloading[chapter.id] = Double(index + 1) / Double(pages.count)
                 }

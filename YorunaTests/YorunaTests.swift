@@ -27,6 +27,16 @@ final class YorunaTests: XCTestCase {
         XCTAssertFalse(AppUpdate.isNewer("1.0.0", than: "1.1.0"))
     }
 
+    func testReleasesForAndroidOnlyAreSkipped() throws {
+        func release(_ version: String, _ file: String) -> String {
+            #"{"tag_name":"v\#(version)","html_url":"https://example.com","body":"- Baru","assets":[{"name":"\#(file)","browser_download_url":"https://example.com/\#(file)"}]}"#
+        }
+        let list = "[\(release("1.6.0", "Yoruna-arm64-v8a.apk")),\(release("1.4.0", "Yoruna.ipa")),\(release("1.5.0", "Yoruna.ipa"))]"
+        let releases = try JSONDecoder().decode([AppUpdate.Release].self, from: Data(list.utf8))
+        XCTAssertEqual(AppUpdate.newest(in: releases, after: "1.3.0")?.version, "1.5.0")
+        XCTAssertNil(AppUpdate.newest(in: releases, after: "1.5.0"))
+    }
+
     func testSummaryIsPlainText() {
         let text = "**Yoru** dan [malam](https://a.b/c).\r\n\r\n---\r\n\r\n- [Trailer](https://a.b)"
         XCTAssertEqual(MangaData.plain(text), "Yoru dan malam.")

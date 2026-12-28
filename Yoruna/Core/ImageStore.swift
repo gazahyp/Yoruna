@@ -29,7 +29,7 @@ final class ImageStore: @unchecked Sendable {
         for attempt in 0..<3 {
             if attempt > 0 { try await Task.sleep(for: .seconds(attempt)) }
             do {
-                let (data, response) = try await session.data(from: url)
+                let (data, response) = try await session.data(for: url.pictureRequest)
                 if (response as? HTTPURLResponse)?.statusCode == 200 { return data }
             } catch {
                 try Task.checkCancellation()

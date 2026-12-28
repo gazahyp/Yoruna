@@ -48,6 +48,21 @@ final class ReadingGoal {
         return count
     }
 
+    struct Day: Identifiable, Equatable {
+        let date: Date
+        let minutes: Int
+
+        var id: Date { date }
+    }
+
+    /// The last seven days, today last.
+    func week(now: Date = .now) -> [Day] {
+        (-6...0).map { offset in
+            let date = Self.day(offset, from: now)
+            return Day(date: date, minutes: (days[Self.key(date)] ?? 0) / 60)
+        }
+    }
+
     private static func day(_ offset: Int, from now: Date) -> Date {
         Calendar(identifier: .gregorian).date(byAdding: .day, value: offset, to: now) ?? now
     }

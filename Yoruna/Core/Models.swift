@@ -1,7 +1,8 @@
 import Foundation
 
 struct Manga: Codable, Identifiable, Hashable {
-    enum Origin: String, Codable { case mangaDex, local }
+    /// `web` is one of the sites in `WebSites`.
+    enum Origin: String, Codable { case mangaDex, local, web }
 
     var id: String
     var origin: Origin
@@ -17,6 +18,14 @@ struct Manga: Codable, Identifiable, Hashable {
         guard let cover else { return nil }
         return origin == .local ? Files.comics.appendingPathComponent(cover) : URL(string: cover)
     }
+
+    static func webID(site: String, address: String) -> String { "web:\(site):\(address)" }
+
+    private var webParts: [Substring] { origin == .web ? id.split(separator: ":", maxSplits: 2) : [] }
+    /// Which site a comic of `web` is from.
+    var siteID: String? { webParts.count == 3 ? String(webParts[1]) : nil }
+    /// Where a comic of `web` is on its site.
+    var address: String { webParts.count == 3 ? String(webParts[2]) : "" }
 }
 
 struct Chapter: Codable, Identifiable, Hashable {
@@ -26,8 +35,11 @@ struct Chapter: Codable, Identifiable, Hashable {
     var language = ""
     var group = ""
     var date: Date?
+    /// Where it is on its site, only for comics of `web`.
+    var address: String?
 
     var name: String {
+        if number.isEmpty, !title.isEmpty, address != nil { return title }
         let head = number.isEmpty ? "Bab tunggal" : "Bab \(number)"
         return title.isEmpty ? head : "\(head): \(title)"
     }

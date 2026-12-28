@@ -19,6 +19,12 @@ class WordingTest {
     }
 
     @Test
+    fun `A lost letter comes loose from the word`() {
+        Wording.polish("I got ranked C.", "Aku mendapat peringkatc.", "id") shouldBe "Aku mendapat peringkat C."
+        Wording.polish("I got an apple.", "Aku mendapat apel.", "id") shouldBe "Aku mendapat apel."
+    }
+
+    @Test
     fun `Nobody becomes a man because of a polite word`() {
         val source = "모리시타 씨 쉬는 날엔"
         Wording.polish(source, "Tuan Morishita, pada hari libur", "id") shouldBe "Morishita, pada hari libur"

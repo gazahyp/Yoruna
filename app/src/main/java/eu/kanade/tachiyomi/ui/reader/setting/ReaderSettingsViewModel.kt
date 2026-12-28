@@ -13,11 +13,18 @@ class ReaderSettingsViewModel(
     readerState: StateFlow<ReaderViewModel.State>,
     val onChangeReadingMode: (ReadingMode) -> Unit,
     val onChangeOrientation: (ReaderOrientation) -> Unit,
+    val onTranslateChapter: () -> Unit,
+    val onStopChapterTranslation: () -> Unit,
     val preferences: ReaderPreferences,
 ) : ViewModel() {
 
     val viewerFlow = readerState
         .map { it.viewer }
+        .distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.Lazily, null)
+
+    val chapterTranslationFlow = readerState
+        .map { it.chapterTranslation }
         .distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.Lazily, null)
 

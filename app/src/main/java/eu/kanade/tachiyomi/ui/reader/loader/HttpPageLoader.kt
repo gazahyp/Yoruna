@@ -91,6 +91,14 @@ internal class HttpPageLoader(
         }
     }
 
+    override suspend fun loadOnly(page: ReaderPage) {
+        val imageUrl = page.imageUrl
+        if (page.status == Page.State.Ready && imageUrl != null && !chapterCache.isImageInCache(imageUrl)) {
+            page.status = Page.State.Queue
+        }
+        launchLoadOnce(page)?.join()
+    }
+
     /**
      * Retries a page. This method is only called from user interaction on the viewer.
      */

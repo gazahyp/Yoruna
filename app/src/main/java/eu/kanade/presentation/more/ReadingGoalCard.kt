@@ -98,6 +98,16 @@ internal fun ReadingGoalCard(progress: ReadingGoal.Progress, onGoalChange: (Int)
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                if (progress.goalMinutes > 0 && progress.record > 0) {
+                    Text(
+                        text = stringResource(
+                            MR.strings.reading_goal_record,
+                            pluralStringResource(MR.plurals.day, progress.record, progress.record),
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
             if (progress.streak > 0) {
                 Row(verticalAlignment = Alignment.CenterVertically) {

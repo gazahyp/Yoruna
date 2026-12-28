@@ -43,6 +43,19 @@ class ReadingGoalTest {
     }
 
     @Test
+    fun `The record is the longest streak and stays when a later one is shorter`() {
+        val days = (4L..8L).associate { today.minusDays(it) to minutes(20) } + (today.minusDays(1) to minutes(20))
+        ReadingGoal.progress(days, 15, today).run { streak to record } shouldBe (1 to 5)
+        ReadingGoal.progress(days, 15, today, record = 9).record shouldBe 9
+
+        preferences.readingGoalMinutes.set(10)
+        (0L..2L).forEach { goal.add(minutes(10), today.plusDays(it)) }
+        preferences.readingRecord.get() shouldBe 3
+        goal.add(minutes(10), today.plusDays(1000))
+        preferences.readingRecord.get() shouldBe 3
+    }
+
+    @Test
     fun `The week ends today and shows days without reading`() {
         val days = mapOf(
             today to minutes(12),

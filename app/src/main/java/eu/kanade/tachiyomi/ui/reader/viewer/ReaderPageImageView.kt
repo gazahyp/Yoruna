@@ -37,6 +37,7 @@ import com.github.chrisbanes.photoview.PhotoView
 import eu.kanade.tachiyomi.data.coil.ImageDecoder
 import eu.kanade.tachiyomi.data.coil.cropBorders
 import eu.kanade.tachiyomi.data.coil.webtoonStrips
+import eu.kanade.tachiyomi.ui.reader.translate.PagePoint
 import eu.kanade.tachiyomi.ui.reader.viewer.webtoon.WebtoonStripImageView
 import eu.kanade.tachiyomi.util.system.animatorDurationScale
 import eu.kanade.tachiyomi.util.view.isVisibleOnScreen
@@ -179,6 +180,23 @@ open class ReaderPageImageView @JvmOverloads constructor(
                 is WebtoonStripImageView -> it.recycle()
             }
             it.isVisible = false
+        }
+    }
+
+    /** The point of the image under a touch on this view, or null when there is no image yet. */
+    fun pointAt(x: Float, y: Float): PagePoint? {
+        val view = pageView ?: return null
+        val left = x - view.left
+        val top = y - view.top
+        return when (view) {
+            is SubsamplingScaleImageView -> view.takeIf { it.isReady }?.viewToSourceCoord(left, top)
+                ?.let { PagePoint(it.x, it.y, view.sWidth, view.sHeight) }
+            is WebtoonStripImageView -> {
+                if (view.width == 0 || view.imageWidth == 0) return null
+                val scale = view.imageWidth.toFloat() / view.width
+                PagePoint(left * scale, top * scale, view.imageWidth, view.imageHeight)
+            }
+            else -> null
         }
     }
 

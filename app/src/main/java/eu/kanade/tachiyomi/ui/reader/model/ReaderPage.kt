@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.ui.reader.model
 
 import eu.kanade.tachiyomi.source.model.Page
+import eu.kanade.tachiyomi.ui.reader.translate.PageTexts
 import java.io.InputStream
 
 open class ReaderPage(
@@ -11,4 +12,8 @@ open class ReaderPage(
 ) : Page(index, url, imageUrl, null) {
 
     open lateinit var chapter: ReaderChapter
+
+    /** The texts of the translation that is shown, or null when the page is shown as it is. */
+    @Volatile
+    var translation: PageTexts? = null
 }

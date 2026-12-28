@@ -119,11 +119,13 @@ abstract class PagerViewer(val activity: ReaderActivity) : Viewer {
                 NavigationRegion.LEFT -> moveLeft()
             }
         }
-        pager.longTapListener = f@{
+        pager.longTapListener = f@{ event ->
             if (activity.viewModel.state.value.menuVisible || config.longTapEnabled) {
                 val item = adapter.items.getOrNull(pager.currentItem)
                 if (item is ReaderPage) {
-                    activity.onPageLongTap(item)
+                    val holder = pager.children.filterIsInstance<PagerPageHolder>().find { it.item == item }
+                    val point = holder?.pointAt(event.x + pager.scrollX - holder.left, event.y - holder.top)
+                    activity.onPageLongTap(item, point, config.imageCropBorders)
                     return@f true
                 }
             }

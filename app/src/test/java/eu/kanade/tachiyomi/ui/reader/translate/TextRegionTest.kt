@@ -99,6 +99,9 @@ class TextRegionTest {
         TextRegion.lowerCapitals("WHERE ARE YOU? I AM HERE.") shouldBe "Where are you? I am here."
         TextRegion.lowerCapitals("Where is Tom?") shouldBe "Where is Tom?"
         TextRegion.lowerCapitals("OK") shouldBe "OK"
+        TextRegion.lowerCapitals("I GOT RANKED C.", isEnglish = true) shouldBe "I got ranked C."
+        TextRegion.lowerCapitals("B'S ARE FOR AN S-RANK", isEnglish = true) shouldBe "B's are for an S-rank"
+        TextRegion.lowerCapitals("THIS IS A TEST", isEnglish = true) shouldBe "This is a test"
     }
 
     @Test
@@ -215,6 +218,8 @@ class TextRegionTest {
     @Test
     fun `Letters that look like numbers are put right`() {
         TextRegion.clean("ALREAD4. 4OU G0T IT|", hasSpaces = true) shouldBe "ALREADY. YOU GOT IT"
+        TextRegion.clean("YEAH, I GOT RANKEDC.", hasSpaces = true) shouldBe "YEAH, I GOT RANKED C."
+        TextRegion.clean("RANKS, CLASSES, CLASSE, RANKED", hasSpaces = true) shouldBe "RANKS, CLASSES, CLASSE, RANKED"
         TextRegion.clean("THE 4TH, 100 AND 40", hasSpaces = true) shouldBe "THE 4TH, 100 AND 40"
         TextRegion.clean("MIRAND0, AGENT007", hasSpaces = true) shouldBe "MIRANDO, AGENT007"
         TextRegion.lowerCapitals("WHERE IS KUROSE-SAN?") shouldBe "Where is Kurose-san?"

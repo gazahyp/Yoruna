@@ -28,21 +28,30 @@ class OnlineTranslator(network: NetworkHelper) {
             .build()
     }
 
-    /** All bubbles of a page go in one request, which is much faster than one by one. */
-    suspend fun translate(texts: List<String>, from: String, to: String): List<String> = coroutineScope {
-        val answers = split(texts).map { part -> async { send(part, from, to) } }.awaitAll().flatten()
+    /**
+     * All bubbles of a page go in one request, which is much faster than one by one.
+     *
+     * @param isHtml see [Glossary.mark].
+     */
+    suspend fun translate(
+        texts: List<String>,
+        from: String,
+        to: String,
+        isHtml: Boolean = false,
+    ): List<String> = coroutineScope {
+        val answers = split(texts).map { part -> async { send(part, from, to, isHtml) } }.awaitAll().flatten()
         // A busy server gives some of the texts back as they were. Those work the next time.
         val same = texts.indices.filter { isUntouched(texts[it], answers[it]) }
         if (same.isEmpty()) return@coroutineScope answers
         logcat { "${same.size} of ${texts.size} texts came back untranslated" }
-        val again = same.zip(send(same.map { texts[it] }, from, to)).toMap()
+        val again = same.zip(send(same.map { texts[it] }, from, to, isHtml)).toMap()
         answers.mapIndexed { index, answer -> again[index] ?: answer }
     }
 
-    private suspend fun send(texts: List<String>, from: String, to: String): List<String> {
+    private suspend fun send(texts: List<String>, from: String, to: String, isHtml: Boolean): List<String> {
         val url = ADDRESS.newBuilder()
             .addQueryParameter("client", "gtx")
-            .addQueryParameter("format", "text")
+            .addQueryParameter("format", if (isHtml) "html" else "text")
             .addQueryParameter("sl", code(from))
             .addQueryParameter("tl", code(to))
             .build()
@@ -57,8 +66,8 @@ class OnlineTranslator(network: NetworkHelper) {
         private const val MAX_LETTERS = 3000
 
         /** Names and short cries can be the same in both languages, a sentence is not. */
-        fun isUntouched(text: String, answer: String) =
-            text.count { it.isLetter() } > 3 && text.trim().equals(answer.trim(), ignoreCase = true)
+        fun isUntouched(text: String, answer: String) = (answer.isBlank() && text.any { it.isLetter() }) ||
+            (text.count { it.isLetter() } > 3 && text.trim().equals(answer.trim(), ignoreCase = true))
 
         fun code(language: String): String = when (language.lowercase()) {
             "zh", "zh-hans", "zh-cn" -> "zh-CN"

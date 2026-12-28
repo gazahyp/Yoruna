@@ -21,9 +21,10 @@ Butuh Android 8.0 ke atas. Aplikasi memberi tahu sendiri saat ada versi baru, da
 - Jumlah gambar per baris (juga dengan cubit dua jari), bentuk sampul, sudut, dan jarak bisa diatur
 - Daftar ekstensi langsung tersedia, bisa ditambah repo lain
 - Terjemahan halaman komik di dalam gelembungnya, lewat Google atau sepenuhnya di HP
-- Filter malam, pengingat istirahat mata, dan grafik waktu baca 7 hari
+- Kamus terjemahan untuk nama dan istilah, terjemahkan satu bab sekaligus, dan teks asli saat gelembung ditahan
+- Filter malam dengan jam sendiri, pengingat istirahat mata, dan grafik waktu baca 7 hari
 - Komik serupa di atas sinopsis, urut dari suara pembaca di AniList
-- Target baca harian
+- Target baca harian dengan rekor hari berturut-turut
 - Hemat data: halaman lebih kecil, selalu atau hanya saat memakai data seluler
 - Sinkron antar HP lewat satu berkas, misalnya di Google Drive
 - Anti iklan di halaman web dan YouTube Music

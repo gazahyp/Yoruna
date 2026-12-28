@@ -15,6 +15,7 @@ import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import eu.kanade.tachiyomi.ui.reader.model.ChapterTransition
 import eu.kanade.tachiyomi.ui.reader.model.ReaderPage
 import eu.kanade.tachiyomi.ui.reader.model.ViewerChapters
+import eu.kanade.tachiyomi.ui.reader.viewer.ReaderPageImageView
 import eu.kanade.tachiyomi.ui.reader.viewer.Viewer
 import eu.kanade.tachiyomi.ui.reader.viewer.ViewerNavigation.NavigationRegion
 import kotlinx.coroutines.MainScope
@@ -128,7 +129,12 @@ class WebtoonViewer(val activity: ReaderActivity, val isContinuous: Boolean = tr
                     val position = recycler.getChildAdapterPosition(child)
                     val item = adapter.items.getOrNull(position)
                     if (item is ReaderPage) {
-                        activity.onPageLongTap(item)
+                        val point = (child as? ReaderPageImageView)
+                            ?.pointAt(
+                                event.x - child.left - child.translationX,
+                                event.y - child.top - child.translationY,
+                            )
+                        activity.onPageLongTap(item, point, config.imageCropBorders)
                         return@f true
                     }
                 }

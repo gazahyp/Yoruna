@@ -43,6 +43,9 @@ class ReaderPreferences(
         TranslateTextSize.NORMAL,
     )
 
+    /** Names and terms with their own translation, one on each line. */
+    val translateGlossary: Preference<String> = preferenceStore.getString("reader_translate_glossary", "")
+
     /** How many pages after the current one are translated already. */
     val translateAhead: Preference<Int> = preferenceStore.getInt("reader_translate_ahead", 2)
 
@@ -187,6 +190,11 @@ class ReaderPreferences(
     val invertedColors: Preference<Boolean> = preferenceStore.getBoolean("pref_inverted_colors", false)
 
     val nightFilter: Preference<NightFilter> = preferenceStore.getEnum("reader_night_filter", NightFilter.OFF)
+
+    /** In minutes of the day. */
+    val nightStart: Preference<Int> = preferenceStore.getInt("reader_night_start", NightFilter.DEFAULT_START)
+
+    val nightEnd: Preference<Int> = preferenceStore.getInt("reader_night_end", NightFilter.DEFAULT_END)
 
     /** 0 is off. */
     val eyeBreakMinutes: Preference<Int> = preferenceStore.getInt("reader_eye_break_minutes", 0)

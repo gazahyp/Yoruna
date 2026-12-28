@@ -90,6 +90,7 @@ import eu.kanade.tachiyomi.ui.reader.setting.ReaderOrientation
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderSettingsViewModel
 import eu.kanade.tachiyomi.ui.reader.setting.ReadingMode
+import eu.kanade.tachiyomi.ui.reader.translate.PagePoint
 import eu.kanade.tachiyomi.ui.reader.viewer.ReaderProgressIndicator
 import eu.kanade.tachiyomi.ui.reader.viewer.pager.R2LPagerViewer
 import eu.kanade.tachiyomi.ui.webview.WebViewActivity
@@ -278,6 +279,8 @@ class ReaderActivity : BaseActivity() {
                 readerState = viewModel.state,
                 onChangeReadingMode = viewModel::setMangaReadingMode,
                 onChangeOrientation = viewModel::setMangaOrientationType,
+                onTranslateChapter = viewModel::translateChapter,
+                onStopChapterTranslation = viewModel::stopChapterTranslation,
                 preferences = readerPreferences,
             )
         }
@@ -354,8 +357,10 @@ class ReaderActivity : BaseActivity() {
                 )
             }
             is ReaderViewModel.Dialog.PageActions -> {
-                val page = (state.dialog as ReaderViewModel.Dialog.PageActions).page
+                val (page, text) = state.dialog as ReaderViewModel.Dialog.PageActions
                 ReaderPageActionsDialog(
+                    text = text,
+                    isTranslated = page.translation != null,
                     bookmarked = isPageBookmarked(page),
                     onToggleBookmark = { togglePageBookmark(page) },
                     onDismissRequest = onDismissRequest,
@@ -528,9 +533,16 @@ class ReaderActivity : BaseActivity() {
         )
 
         val nightFilter by readerPreferences.nightFilter.collectAsState()
-        val nightColor by produceState(nightFilter.colorAt(LocalTime.now()), nightFilter) {
+        val nightStart by readerPreferences.nightStart.collectAsState()
+        val nightEnd by readerPreferences.nightEnd.collectAsState()
+        val nightColor by produceState(
+            initialValue = nightFilter.colorAt(LocalTime.now(), nightStart, nightEnd),
+            nightFilter,
+            nightStart,
+            nightEnd,
+        ) {
             while (true) {
-                value = nightFilter.colorAt(LocalTime.now())
+                value = nightFilter.colorAt(LocalTime.now(), nightStart, nightEnd)
                 delay(1.minutes)
             }
         }
@@ -808,9 +820,12 @@ class ReaderActivity : BaseActivity() {
     /**
      * Called from the viewer whenever a [page] is long clicked. A bottom sheet with a list of
      * actions to perform is shown.
+     *
+     * @param point the place on the image that was touched.
+     * @param isCropped the image is shown without its empty borders.
      */
-    fun onPageLongTap(page: ReaderPage) {
-        viewModel.openPageDialog(page)
+    fun onPageLongTap(page: ReaderPage, point: PagePoint?, isCropped: Boolean) {
+        viewModel.openPageDialog(page, point?.let { page.translation?.at(it, isCropped) })
     }
 
     /**

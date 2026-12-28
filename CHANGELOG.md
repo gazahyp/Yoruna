@@ -2,6 +2,20 @@
 
 Riwayat sebelum Yoruna ada di [catatan perubahan Mihon](https://github.com/mihonapp/mihon/blob/main/CHANGELOG.md).
 
+## 1.5.0
+
+- Kamus terjemahan: atur sendiri terjemahan nama dan istilah, misalnya nama tokoh tidak ikut diterjemahkan
+- Tahan gelembung untuk melihat teks aslinya
+- Terjemahkan satu bab sekaligus lewat Pengaturan di layar baca, supaya bisa dibaca tanpa menunggu
+- Simpan atau bagikan halaman yang sudah diterjemahkan
+- Jam mulai dan selesai filter malam bisa diatur sendiri
+- Rekor membaca: berapa hari berturut-turut target harian tercapai
+- Huruf yang kurang jelas dibaca ulang, supaya lebih jarang salah
+- Terjemahan "Di HP" lebih luwes untuk komik berbahasa Inggris
+- Tulisan tombol di menu halaman tidak lagi terpotong di tengah kata
+- Kata terjemahan tidak lagi menempel, misalnya "peringkatc"
+- Sisa fitur sinkron dengan iPhone dihapus
+
 ## 1.4.0
 
 - Terjemahan lebih akurat dan lebih cepat lewat Google, dan tulisannya pas di dalam gelembung

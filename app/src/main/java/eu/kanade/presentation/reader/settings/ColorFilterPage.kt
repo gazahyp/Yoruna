@@ -5,6 +5,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.core.graphics.alpha
 import androidx.core.graphics.blue
 import androidx.core.graphics.green
@@ -20,6 +22,9 @@ import tachiyomi.presentation.core.components.SliderItem
 import tachiyomi.presentation.core.components.material.FilterChip
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.collectAsState
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 
 @Composable
 internal fun ColumnScope.ColorFilterPage(viewModel: ReaderSettingsViewModel) {
@@ -126,6 +131,25 @@ internal fun ColumnScope.ColorFilterPage(viewModel: ReaderSettingsViewModel) {
         }
     }
 
+    if (nightFilter != NightFilter.OFF) {
+        val times = rememberTimesOfDay()
+        listOf(
+            MR.strings.pref_night_start to viewModel.preferences.nightStart,
+            MR.strings.pref_night_end to viewModel.preferences.nightEnd,
+        ).forEach { (label, preference) ->
+            val minutes by preference.collectAsState()
+            SliderItem(
+                value = minutes / TIME_STEP,
+                valueRange = 0..<times.size,
+                steps = 0,
+                label = stringResource(label),
+                valueString = times.values.elementAt(minutes / TIME_STEP),
+                onChange = { preference.set(it * TIME_STEP) },
+                pillColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+            )
+        }
+    }
+
     CheckboxItem(
         label = stringResource(MR.strings.pref_grayscale),
         pref = viewModel.preferences.grayscale,
@@ -135,6 +159,18 @@ internal fun ColumnScope.ColorFilterPage(viewModel: ReaderSettingsViewModel) {
         pref = viewModel.preferences.invertedColors,
     )
 }
+
+/** Every half hour of a day, in minutes since midnight, and how the phone writes it. */
+@Composable
+fun rememberTimesOfDay(): Map<Int, String> {
+    val locale = LocalConfiguration.current.locales[0]
+    return remember(locale) {
+        val format = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale)
+        (0..<24 * 60 step TIME_STEP).associateWith { LocalTime.of(it / 60, it % 60).format(format) }
+    }
+}
+
+private const val TIME_STEP = 30
 
 private fun getColorValue(currentColor: Int, color: Int, mask: Long, bitShift: Int): Int {
     return (color shl bitShift) or (currentColor and mask.inv().toInt())

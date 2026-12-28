@@ -1250,7 +1250,6 @@
     <string name="sync_stop_summary">Your library stays on this phone</string>
     <string name="sync_done">Phones are in sync</string>
     <string name="sync_failed">Sync failed. Check your connection or choose the file again.</string>
-    <string name="sync_needs_mangadex">Install the MangaDex extension first to sync this file.</string>
     <string name="sync_file_unsupported">This file cannot be used for syncing. Choose another place.</string>
     <string name="sync_info">Library, history and categories are merged. A title you remove can come back from the other phone.</string>
     <string name="app_update_ready">Yoruna %s is available</string>
@@ -1266,7 +1265,7 @@
     <string name="pref_auto_download_app_update_summary">Only over Wi-Fi. You only have to install.</string>
     <string name="pref_category_eye_comfort">Eye comfort</string>
     <string name="pref_night_filter">Night filter</string>
-    <string name="pref_night_filter_summary">Pages get warmer from 19:00 to 06:00</string>
+    <string name="pref_night_filter_summary">Pages get warmer at night</string>
     <string name="night_filter_light">Light</string>
     <string name="night_filter_medium">Medium</string>
     <string name="night_filter_strong">Strong</string>
@@ -1286,4 +1285,21 @@
     <string name="update_check_failed_summary">Check your connection, then try again.</string>
     <string name="update_see_page">See the full page</string>
     <string name="whats_new_this_version">Your version</string>
+    <string name="reading_goal_record">Record: %s</string>
+    <string name="pref_night_start">Night filter starts at</string>
+    <string name="pref_night_end">Night filter ends at</string>
+    <string name="pref_translate_glossary">Translation dictionary</string>
+    <string name="pref_translate_glossary_summary">Decide yourself how names and terms are translated</string>
+    <string name="translate_glossary_info">Leave the translation empty for a name that has to stay as it is.</string>
+    <string name="translate_glossary_word">Name or term in the comic</string>
+    <string name="translate_glossary_translation">Translation</string>
+    <string name="translate_glossary_kept">Stays as it is</string>
+    <string name="translate_chapter">Translate this chapter</string>
+    <string name="translate_chapter_stop">Stop (%1$d of %2$d pages)</string>
+    <string name="translate_chapter_done">This chapter is translated</string>
+    <string name="translate_chapter_partly">This chapter is translated, but a few pages did not work</string>
+    <string name="translate_chapter_failed">The chapter could not be translated. Try again later.</string>
+    <string name="page_translated">Translated</string>
+    <string name="page_original">Original</string>
+    <string name="page_original_text">Original text</string>
 </resources>

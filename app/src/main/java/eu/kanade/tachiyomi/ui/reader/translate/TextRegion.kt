@@ -214,6 +214,7 @@ data class TextRegion(
                     .replace("|", "")
                     .replace(WRONG_Y, "Y")
                     .replace(WRONG_O, "O")
+                    .replace(GRADE, "$1 $2")
                     .replace(DOTS, "...")
                     .replace(SPACES, " ")
                     .trim()
@@ -222,8 +223,12 @@ data class TextRegion(
             }
         }
 
-        /** Comics are often written in capitals only, which translators take for names and leave as they are. */
-        fun lowerCapitals(text: String): String {
+        /**
+         * Comics are often written in capitals only, which translators take for names and leave as they are.
+         *
+         * @param isEnglish single letters are grades or names there, as in "I GOT A C" and "PLAN B".
+         */
+        fun lowerCapitals(text: String, isEnglish: Boolean = false): String {
             val letters = text.filter { it.isLetter() }
             if (letters.length < 4 || letters.count { it.isUpperCase() } < letters.length * 0.8) return text
             var isStart = true
@@ -234,6 +239,7 @@ data class TextRegion(
                 result
             }.joinToString("").replace(ENGLISH_I, "I")
                 .replace(NAME) { match -> match.value.replaceFirstChar { it.uppercase() } }
+                .let { if (isEnglish) it.replace(ENGLISH_LETTER) { match -> match.value.uppercase() } else it }
         }
 
         /** Spanish sentences start with marks that are read as letters, as in "iHOLA!" and "żQUÉ?". */
@@ -246,11 +252,19 @@ data class TextRegion(
         private const val STACKED = 0.5f
 
         private val CUT_WORD = Regex("""(\p{L})-\s*\n\s*""")
+
+        /** The space before a grade is small, so "RANKED C" is read as "RANKEDC". No word ends like this. */
+        private val GRADE = Regex("""\b(RANKED(?=[A-FS]\b)|RANK(?=[A-DF]\b)|CLASS(?=[A-DF]\b))([A-FS])\b""")
         private val SPACES = Regex("""\s+""")
 
         // Three dots are read as a colon, which stands at the end of a sentence in no Asian comic
         private val DOTS = Regex("""[.:]*(\.:|:\.)[.:]*|(?<=[^\x00-\u024F]):(?=\s*$)""")
         private val ENGLISH_I = Regex("""\bi\b""")
+
+        // Not the stutter in "w-what", and not the "s" of "it's"
+        private val ENGLISH_LETTER = Regex(
+            """(?<![\p{L}\p{N}'’-])(([b-hj-z])(?!\p{L}|['’](?!s\b)|-\2)|a(?=-(rank|class|grade|level|team)\b))""",
+        )
         private val NAME = Regex("""\b\p{L}+(?=-(san|kun|chan|sama|senpai|sensei|ssi)\b)""")
 
         private val ADDRESS = Regex("""^\W*(\w{1,2}\s+)?\S*\w\.(com|net|org|online|io|xyz|gg|site)\b\S*$""")

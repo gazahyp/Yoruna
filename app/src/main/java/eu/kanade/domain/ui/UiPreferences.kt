@@ -60,6 +60,9 @@ class UiPreferences(
     /** See [ReadingGoal]. */
     val readingDays: Preference<String> = preferenceStore.getString("reading_days", "")
 
+    /** The most days in a row that reached the goal. */
+    val readingRecord: Preference<Int> = preferenceStore.getInt("reading_record", 0)
+
     companion object {
         fun dateFormat(format: String, locale: Locale): DateTimeFormatter = when (format) {
             "" -> DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT).withLocale(locale)

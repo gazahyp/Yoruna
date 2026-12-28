@@ -73,6 +73,9 @@ abstract class ViewerConfig(readerPreferences: ReaderPreferences, private val sc
         readerPreferences.translateTextSize
             .register({}, { imagePropertyChangedListener?.invoke() })
 
+        readerPreferences.translateGlossary
+            .register({}, { imagePropertyChangedListener?.invoke() })
+
         readerPreferences.alwaysShowChapterTransition
             .register({ alwaysShowChapterTransition = it })
 

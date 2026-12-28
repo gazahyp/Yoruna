@@ -22,6 +22,22 @@ class EyeComfortTest {
     }
 
     @Test
+    fun `The night can have other hours`() {
+        fun at(hour: Int, minute: Int, start: Int, end: Int) =
+            NightFilter.partOfNight(LocalTime.of(hour, minute), start * 60, end * 60)
+        // By day, for someone who works at night
+        at(12, 0, start = 8, end = 16) shouldBe 1f
+        at(20, 0, start = 8, end = 16) shouldBe 0f
+        // Two hours, with half an hour to come and go
+        at(23, 15, start = 23, end = 1) shouldBe 0.5f
+        at(0, 0, start = 23, end = 1) shouldBe 1f
+        at(1, 0, start = 23, end = 1) shouldBe 0f
+        // Always
+        at(3, 0, start = 7, end = 7) shouldBe 1f
+        at(7, 0, start = 7, end = 7) shouldBe 1f
+    }
+
+    @Test
     fun `Nothing is drawn by day or when it is off`() {
         NightFilter.STRONG.colorAt(LocalTime.NOON) shouldBe null
         NightFilter.OFF.colorAt(LocalTime.MIDNIGHT) shouldBe null

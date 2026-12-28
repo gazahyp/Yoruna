@@ -62,8 +62,6 @@ class SyncWorker(private val context: Context, workerParams: WorkerParameters) :
 
     @Inject private lateinit var creatorFactory: BackupCreator.Factory
 
-    @Inject private lateinit var iphoneSync: IphoneSync
-
     @Inject private lateinit var notifier: BackupNotifier
 
     @Inject private lateinit var preferences: BackupPreferences
@@ -86,8 +84,7 @@ class SyncWorker(private val context: Context, workerParams: WorkerParameters) :
         } catch (e: Exception) {
             logcat(LogPriority.ERROR, e)
             preferences.lastSyncFailed.set(true)
-            val message = if (e is NoMangaDexException) MR.strings.sync_needs_mangadex else MR.strings.sync_failed
-            if (isManual) withContext(Dispatchers.Main) { context.toast(message) }
+            if (isManual) withContext(Dispatchers.Main) { context.toast(MR.strings.sync_failed) }
             Result.failure()
         } finally {
             context.cancelNotification(Notifications.ID_RESTORE_PROGRESS)
@@ -102,22 +99,6 @@ class SyncWorker(private val context: Context, workerParams: WorkerParameters) :
             if (!preferences.syncWriting.get()) {
                 val input = context.contentResolver.openInputStream(shared) ?: throw IOException("No sync file")
                 input.use { from -> received.outputStream().use { from.copyTo(it) } }
-            }
-            val isFromIphone = when {
-                received.length() > 0 -> received.inputStream().use { it.read() } == '{'.code
-                // Empty or half written: this phone remembers what it held
-                else -> iphoneSync.isInUse
-            }
-            if (isFromIphone) {
-                iphoneSync.sync(received.takeIf { it.length() > 0 }?.readText()) { text ->
-                    merged.writeText(text)
-                    write(merged, shared)
-                }
-                return
-            }
-            IphoneSync.forget(context)
-
-            if (!preferences.syncWriting.get()) {
                 // A new file is still empty
                 if (received.length() > 0 && received.hash() != preferences.lastSyncWritten.get()) {
                     restorerFactory.create(notifier, isSync = true).restore(received.toUri(), RESTORED)
@@ -135,15 +116,14 @@ class SyncWorker(private val context: Context, workerParams: WorkerParameters) :
         }
     }
 
-    private fun write(merged: File, shared: Uri): Boolean {
+    private fun write(merged: File, shared: Uri) {
         // Someone chose another file or stopped in the meantime
-        if (preferences.syncFile.get() != shared.toString()) return false
+        if (preferences.syncFile.get() != shared.toString()) return
         preferences.syncWriting.set(true)
         val output = context.contentResolver.openOutputStream(shared, "wt") ?: throw IOException("No sync file")
         output.use { to -> merged.inputStream().use { it.copyTo(to) } }
         preferences.lastSyncWritten.set(merged.hash())
         preferences.syncWriting.set(false)
-        return true
     }
 
     private fun File.hash(): String = HashingSource.sha256(source()).use { hashing ->
@@ -186,7 +166,6 @@ class SyncWorker(private val context: Context, workerParams: WorkerParameters) :
             preferences.syncFile.set(file?.toString().orEmpty())
             preferences.lastSyncWritten.delete()
             preferences.syncWriting.delete()
-            IphoneSync.forget(context)
             preferences.lastSyncTimestamp.delete()
             preferences.lastSyncFailed.delete()
             setupTask(context)
@@ -209,6 +188,8 @@ class SyncWorker(private val context: Context, workerParams: WorkerParameters) :
 
         /** Gets the progress of the other phones when the app opens. */
         fun onAppOpened(context: Context) {
+            // Left over from syncing with an iPhone
+            File(context.filesDir, "sync_iphone.json").delete()
             val preferences = context.appGraph.backupPreferences
             val isDue = System.currentTimeMillis() - preferences.lastSyncTimestamp.get() > OPEN_PAUSE
             if (preferences.syncFile.get().isNotEmpty() && preferences.syncAutomatically.get() && isDue) {

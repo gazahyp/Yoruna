@@ -37,6 +37,7 @@ import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import eu.kanade.tachiyomi.BuildConfig
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -58,13 +59,13 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import logcat.LogPriority
 import okio.Buffer
-import okio.BufferedSource
 import okio.ByteString
 import tachiyomi.core.common.util.system.ImageUtil
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.decoder.ImageDecoder
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlin.math.abs
@@ -84,7 +85,11 @@ data class PageOrigin(val chapter: Long, val group: String?, val language: Strin
  */
 @Inject
 @SingleIn(AppScope::class)
-class PageTranslator(private val preferences: ReaderPreferences, private val online: OnlineTranslator) {
+class PageTranslator(
+    private val preferences: ReaderPreferences,
+    private val online: OnlineTranslator,
+    private val saved: TranslationCache,
+) {
 
     private val pages = Semaphore(2)
 
@@ -95,8 +100,8 @@ class PageTranslator(private val preferences: ReaderPreferences, private val onl
     private val ahead = Mutex()
     private val waiting = MutableStateFlow(0)
     private val working = ConcurrentHashMap<String, Mutex>()
-    private val done = object : LruCache<String, ByteString>(CACHE_BYTES) {
-        override fun sizeOf(key: String, value: ByteString) = value.size.coerceAtLeast(1)
+    private val done = object : LruCache<String, TranslatedPage>(CACHE_BYTES) {
+        override fun sizeOf(key: String, value: TranslatedPage) = value.image.size.coerceAtLeast(1)
     }
     private val recognizers = ConcurrentHashMap<Script, TextRecognizer>()
 
@@ -112,16 +117,22 @@ class PageTranslator(private val preferences: ReaderPreferences, private val onl
     @Volatile
     private var onlineAgainAt = 0L
 
+    /** Counts how often the phone stood in for the online translator. Those pages can still get better. */
+    private val standIns = AtomicInteger()
+
     /** Changes with everything that makes a page look different. */
     fun settings(): String = listOf(
         preferences.translateEngine.get(),
         preferences.translateTextSize.get(),
         preferences.translateFrom.get(),
         targetLanguage(),
+        preferences.translateGlossary.get().hashCode(),
+        // A new version may translate better
+        BuildConfig.VERSION_CODE,
     ).joinToString(" ")
 
     /** Whether [translate] has the answer for this page already. */
-    fun isKnown(page: ByteString): Boolean = done[key(page)] != null
+    fun isKnown(page: ByteString): Boolean = key(page).let { done[it] != null || saved.has(it) }
 
     private fun key(page: ByteString) = "${settings()} ${page.md5().hex()}"
 
@@ -130,7 +141,7 @@ class PageTranslator(private val preferences: ReaderPreferences, private val onl
      *
      * @throws UnreadableLanguageException when the comic has letters that the phone cannot read.
      */
-    suspend fun translate(page: ByteString, origin: PageOrigin): BufferedSource? {
+    suspend fun translate(page: ByteString, origin: PageOrigin): TranslatedPage? {
         waiting.update { it + 1 }
         try {
             return find(page, origin)
@@ -139,23 +150,27 @@ class PageTranslator(private val preferences: ReaderPreferences, private val onl
         }
     }
 
-    private suspend fun find(page: ByteString, origin: PageOrigin): BufferedSource? {
+    private suspend fun find(page: ByteString, origin: PageOrigin): TranslatedPage? {
         if (ImageUtil.isAnimatedAndSupported(Buffer().write(page))) return null
         val key = key(page)
         // Someone may be busy with this page already
         val result = done[key] ?: working.computeIfAbsent(key) { Mutex() }.withLock {
             try {
-                done[key] ?: pages.withPermit {
-                    withContext(Dispatchers.Default) {
-                        (render(page, origin) ?: ByteString.EMPTY).also { done.put(key, it) }
-                    }
-                }
+                done[key] ?: withContext(Dispatchers.IO) { saved.get(key) }?.also { done.put(key, it) }
+                    ?: pages.withPermit { withContext(Dispatchers.Default) { render(page, origin, key) } }
             } finally {
                 working.remove(key)
             }
         }
-        // An empty result stands for a page without anything to translate
-        return if (result.size == 0) null else Buffer().write(result)
+        return result.takeIf { it.image.size > 0 }
+    }
+
+    private suspend fun render(page: ByteString, origin: PageOrigin, key: String): TranslatedPage {
+        val before = standIns.get()
+        val result = render(page, origin) ?: TranslatedPage.NOTHING
+        done.put(key, result)
+        if (standIns.get() == before) withContext(Dispatchers.IO) { saved.put(key, result) }
+        return result
     }
 
     /** Has the translation of [page] ready for when it is shown. */
@@ -174,7 +189,7 @@ class PageTranslator(private val preferences: ReaderPreferences, private val onl
             ?: TranslateLanguage.ENGLISH
     }
 
-    private suspend fun render(page: ByteString, origin: PageOrigin): ByteString? {
+    private suspend fun render(page: ByteString, origin: PageOrigin): TranslatedPage? {
         val target = targetLanguage()
         val language = ComicLanguage.find(preferences.translateFrom.get(), origin.group, origin.language)
             ?: guessed[origin.chapter]
@@ -197,7 +212,7 @@ class PageTranslator(private val preferences: ReaderPreferences, private val onl
         language: String?,
         knownScript: Script?,
         target: String,
-    ): ByteString? {
+    ): TranslatedPage? {
         val bitmap = decode(page) ?: return null
         try {
             val (script, lines) = read(bitmap, knownScript)
@@ -211,17 +226,20 @@ class PageTranslator(private val preferences: ReaderPreferences, private val onl
             val translations = translateAll(sentences, script, from, target) ?: return null
             currentCoroutineContext().ensureActive()
 
-            val notes = regions.zip(translations)
+            val changed = regions.zip(translations)
                 .filter { (region, text) -> text.isNotBlank() && !text.trim().equals(region.text, ignoreCase = true) }
-                .map { (region, text) -> place(bitmap, region, regions, text.trim()) }
-            if (notes.isEmpty()) return null
+            if (changed.isEmpty()) return null
+            val notes = changed.map { (region, text) -> place(bitmap, region, regions, text.trim()) }
+            val texts = changed.map { (region, text) ->
+                BubbleText(region.left, region.top, region.right, region.bottom, region.text, text.trim())
+            }
             // All old text goes first, so that nothing covers a translation
             val canvas = Canvas(bitmap)
             notes.forEach { it.cover(canvas) }
             notes.forEach { it.write(canvas) }
             val output = Buffer()
             bitmap.compress(Bitmap.CompressFormat.JPEG, 88, output.outputStream())
-            return output.readByteString()
+            return TranslatedPage(output.readByteString(), PageTexts(bitmap.width, bitmap.height, texts))
         } finally {
             bitmap.recycle()
         }
@@ -266,9 +284,13 @@ class PageTranslator(private val preferences: ReaderPreferences, private val onl
         to: String,
     ): List<String>? {
         val isSpanish = from?.substringBefore('-') == "es"
+        val isEnglish = from?.substringBefore('-') == "en"
         fun textOf(region: TextRegion): String {
             if (script != Script.LATIN) return region.text
-            return TextRegion.lowerCapitals(if (isSpanish) TextRegion.openMarks(region.text) else region.text)
+            return TextRegion.lowerCapitals(
+                if (isSpanish) TextRegion.openMarks(region.text) else region.text,
+                isEnglish,
+            )
         }
 
         // A sentence that goes on in the next bubble is translated with it, one line for each
@@ -304,11 +326,33 @@ class PageTranslator(private val preferences: ReaderPreferences, private val onl
             return TextRegion.merge(sentences, isRightToLeft = script.hasColumns)
         }
 
+        fun TextRegion.sureness() = lines.ifEmpty { listOf(this) }.minOf { it.confidence }
+
         fun letters(regions: List<TextRegion>) = regions.sumOf { region -> region.text.count { it.isLetter() } }
 
+        var unsure = MAX_SECOND_READINGS
         var looks = MAX_LOOKS
         val sentences = merge(lines)
-            .flatMap { region ->
+            .map { region ->
+                // Capital letters like R and B get mixed up when they are small
+                val sureness = region.sureness()
+                if (script != Script.LATIN || region.bubble == null || sureness >= SURE || unsure-- <= 0) {
+                    return@map region
+                }
+                val size = (CLEAR_LETTERS * 1.5f / region.lineHeight).coerceAtLeast(1.5f)
+                suspend fun read(size: Float) =
+                    merge(lookAgain(bitmap, script, region.box.grown(region.lineHeight / 2), size))
+                        .singleOrNull { it.bubble === region.bubble }
+                val again = read(size) ?: return@map region
+                val third = if (SecondReading.isInDoubt(region.text, again.text)) read(size * THIRD_SIZE) else null
+                val text = SecondReading.merge(region.text, again.text, third?.text)
+                if (text != region.text) logcat { "Read again: ${region.text} -> $text" }
+                when (text) {
+                    region.text -> region
+                    again.text -> again
+                    else -> region.copy(text = text)
+                }
+            }.flatMap { region ->
                 val missing = region.bubble?.missing(region).orEmpty()
                 if (missing.isEmpty() || looks-- <= 0) return@flatMap listOf(region)
                 val area = missing.fold(region.box, Box::plus).grown(region.lineHeight)
@@ -552,7 +596,7 @@ class PageTranslator(private val preferences: ReaderPreferences, private val onl
         var error: Exception? = null
         if (SystemClock.elapsedRealtime() >= onlineAgainAt) {
             try {
-                return online.translate(texts, from ?: "auto", to)
+                return translateOnline(texts, from ?: "auto", to)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -563,9 +607,26 @@ class PageTranslator(private val preferences: ReaderPreferences, private val onl
             }
         }
         // Without a connection the languages that are on the phone still work
-        if (from != null && isOnPhone(from) && isOnPhone(to)) return translateOnPhone(texts, from, to)
+        if (from != null && isOnPhone(from) && isOnPhone(to)) {
+            standIns.incrementAndGet()
+            return translateOnPhone(texts, from, to)
+        }
         throw error ?: IllegalStateException("The online translator does not answer")
     }
+
+    private suspend fun translateOnline(texts: List<String>, from: String, to: String): List<String> = coroutineScope {
+        val glossary = glossary()
+        // Only texts with such a word are sent as HTML, where the words can be marked
+        val (marked, plain) = texts.partition(glossary::isIn)
+        if (marked.isEmpty()) return@coroutineScope online.translate(texts, from, to)
+        val others = async { if (plain.isEmpty()) emptyList() else online.translate(plain, from, to) }
+        val answers = marked.zip(
+            online.translate(marked.map(glossary::mark), from, to, isHtml = true).map(Glossary::unmark),
+        ).toMap() + plain.zip(others.await())
+        texts.map(answers::getValue)
+    }
+
+    private fun glossary() = Glossary(Glossary.parse(preferences.translateGlossary.get()))
 
     private suspend fun isOnPhone(language: String): Boolean {
         val tag = TranslateLanguage.fromLanguageTag(language.substringBefore('-')) ?: return false
@@ -576,9 +637,16 @@ class PageTranslator(private val preferences: ReaderPreferences, private val onl
     private suspend fun translateOnPhone(texts: List<String>, from: String, to: String): List<String> {
         val source = TranslateLanguage.fromLanguageTag(from.substringBefore('-'))
             ?: throw UnreadableLanguageException(from)
+        val glossary = glossary()
+        val isEnglish = source == TranslateLanguage.ENGLISH
         return phone.withLock {
             val translator = translator(source, to)
-            texts.map { translator.translate(it) }.map { it.await() }
+            texts.map { text ->
+                // The lines belong to different bubbles
+                glossary.replace(if (isEnglish) Slang.expand(text) else text).lines().map { line ->
+                    (if (isEnglish) Slang.sentences(line) else listOf(line)).map { translator.translate(it) }
+                }
+            }.map { lines -> lines.map { line -> line.map { it.await() }.joinToString(" ") }.joinToString("\n") }
         }
     }
 
@@ -723,8 +791,15 @@ class PageTranslator(private val preferences: ReaderPreferences, private val onl
         const val MIN_CONFIDENCE = 0.4f
         const val MIN_BUBBLE_CONFIDENCE = 0.3f
 
-        /** So many bubbles of a page are read twice at most. */
+        /** Below this some letters are likely wrong. */
+        const val SURE = 0.9f
+
+        /** So many bubbles of a page are read twice at most, to find other letters or overlooked words. */
+        const val MAX_SECOND_READINGS = 14
         const val MAX_LOOKS = 8
+
+        /** The third reading has to be in another size, or it makes the same mistakes. */
+        const val THIRD_SIZE = 0.75f
 
         /** Pages of this width have the fewest overlooked bubbles, and the second look is this much smaller. */
         const val CLEAR_WIDTH = 1350f

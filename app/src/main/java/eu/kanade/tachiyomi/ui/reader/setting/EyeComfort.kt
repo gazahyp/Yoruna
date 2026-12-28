@@ -14,27 +14,29 @@ enum class NightFilter(val titleRes: StringResource, private val color: Color) {
     STRONG(MR.strings.night_filter_strong, Color(0xFFFFB870)),
     ;
 
-    /** Null when there is nothing to draw at [time]. */
-    fun colorAt(time: LocalTime): Color? {
-        val part = partOfNight(time)
+    /** Null when there is nothing to draw at [time]. The night goes from [start] to [end], in minutes of the day. */
+    fun colorAt(time: LocalTime, start: Int = DEFAULT_START, end: Int = DEFAULT_END): Color? {
+        val part = partOfNight(time, start, end)
         return if (this == OFF || part == 0f) null else lerp(Color.White, color, part)
     }
 
     companion object {
+        const val DEFAULT_START = 19 * 60
+        const val DEFAULT_END = 6 * 60
+        private const val DAY = 24 * 60
         private const val HOUR = 60f
-        private const val START = 19 * HOUR
-        private const val END = 6 * HOUR
 
-        /** Comes up from 19:00 to 20:00 and goes from 05:00 to 06:00, so that nobody sees it switch. */
-        internal fun partOfNight(time: LocalTime): Float {
-            val minute = time.toSecondOfDay() / 60f
-            return if (minute >= END && minute < START) {
-                0f
-            } else if (minute >= START) {
-                ((minute - START) / HOUR).coerceAtMost(1f)
-            } else {
-                ((END - minute) / HOUR).coerceAtMost(1f)
-            }
+        /**
+         * Comes up in the first hour and goes in the last one, so that nobody sees it switch. A short night does that
+         * faster. It lasts all day when it ends at the time it starts.
+         */
+        internal fun partOfNight(time: LocalTime, start: Int = DEFAULT_START, end: Int = DEFAULT_END): Float {
+            val length = (end - start).mod(DAY)
+            if (length == 0) return 1f
+            val since = (time.toSecondOfDay() / 60f - start).mod(DAY.toFloat())
+            if (since >= length) return 0f
+            val change = minOf(HOUR, length / 4f)
+            return (minOf(since, length - since) / change).coerceAtMost(1f)
         }
     }
 }

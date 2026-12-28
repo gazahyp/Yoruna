@@ -3,11 +3,16 @@ package eu.kanade.presentation.more.settings.screen
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import com.google.mlkit.nl.translate.TranslateLanguage
 import eu.kanade.presentation.more.settings.Preference
+import eu.kanade.presentation.reader.settings.GlossaryDialog
+import eu.kanade.presentation.reader.settings.rememberTimesOfDay
 import eu.kanade.tachiyomi.ui.reader.setting.NightFilter
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderOrientation
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
@@ -88,6 +93,8 @@ object SettingsReaderScreen : SearchableSettings {
 
     @Composable
     private fun getTranslationGroup(readerPreferences: ReaderPreferences): Preference.PreferenceGroup {
+        var showGlossary by rememberSaveable { mutableStateOf(false) }
+        if (showGlossary) GlossaryDialog(readerPreferences, onDismissRequest = { showGlossary = false })
         return Preference.PreferenceGroup(
             title = stringResource(MR.strings.pref_category_translation),
             preferenceItems = listOf(
@@ -111,6 +118,11 @@ object SettingsReaderScreen : SearchableSettings {
                     preference = readerPreferences.translateTo,
                     entries = translationLanguages(stringResource(MR.strings.translate_to_app_language)),
                     title = stringResource(MR.strings.pref_translate_to),
+                ),
+                Preference.PreferenceItem.TextPreference(
+                    title = stringResource(MR.strings.pref_translate_glossary),
+                    subtitle = stringResource(MR.strings.pref_translate_glossary_summary),
+                    onClick = { showGlossary = true },
                 ),
                 Preference.PreferenceItem.ListPreference(
                     preference = readerPreferences.translateTextSize,
@@ -190,6 +202,8 @@ object SettingsReaderScreen : SearchableSettings {
 
     @Composable
     private fun getEyeComfortGroup(readerPreferences: ReaderPreferences): Preference.PreferenceGroup {
+        val nightFilter by readerPreferences.nightFilter.collectAsState()
+        val times = rememberTimesOfDay()
         return Preference.PreferenceGroup(
             title = stringResource(MR.strings.pref_category_eye_comfort),
             preferenceItems = listOf(
@@ -198,6 +212,18 @@ object SettingsReaderScreen : SearchableSettings {
                     entries = NightFilter.entries.associateWith { stringResource(it.titleRes) },
                     title = stringResource(MR.strings.pref_night_filter),
                     subtitle = "%s\n${stringResource(MR.strings.pref_night_filter_summary)}",
+                ),
+                Preference.PreferenceItem.ListPreference(
+                    preference = readerPreferences.nightStart,
+                    entries = times,
+                    title = stringResource(MR.strings.pref_night_start),
+                    visible = nightFilter != NightFilter.OFF,
+                ),
+                Preference.PreferenceItem.ListPreference(
+                    preference = readerPreferences.nightEnd,
+                    entries = times,
+                    title = stringResource(MR.strings.pref_night_end),
+                    visible = nightFilter != NightFilter.OFF,
                 ),
                 Preference.PreferenceItem.ListPreference(
                     preference = readerPreferences.eyeBreakMinutes,

@@ -1,11 +1,20 @@
 package eu.kanade.presentation.reader.settings
 
 import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderSettingsViewModel
 import eu.kanade.tachiyomi.ui.reader.setting.ReadingMode
@@ -13,8 +22,10 @@ import eu.kanade.tachiyomi.util.system.hasDisplayCutout
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.CheckboxItem
 import tachiyomi.presentation.core.components.SettingsChipRow
+import tachiyomi.presentation.core.components.SettingsItemsPaddings
 import tachiyomi.presentation.core.components.SliderItem
 import tachiyomi.presentation.core.components.material.FilterChip
+import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.collectAsState
@@ -52,7 +63,7 @@ internal fun ColumnScope.GeneralPage(viewModel: ReaderSettingsViewModel) {
     val flashColor by flashColorPref.collectAsState()
 
     val isTranslating by viewModel.preferences.translatePages.collectAsState()
-    if (isTranslating) TranslationSettings(viewModel.preferences)
+    if (isTranslating) TranslationSettings(viewModel)
 
     SettingsChipRow(MR.strings.pref_reader_theme) {
         themes.map { (labelRes, value) ->
@@ -175,7 +186,27 @@ internal fun ColumnScope.GeneralPage(viewModel: ReaderSettingsViewModel) {
 }
 
 @Composable
-private fun TranslationSettings(preferences: ReaderPreferences) {
+private fun TranslationSettings(viewModel: ReaderSettingsViewModel) {
+    val preferences = viewModel.preferences
+    var showGlossary by rememberSaveable { mutableStateOf(false) }
+    if (showGlossary) GlossaryDialog(preferences, onDismissRequest = { showGlossary = false })
+    val progress by viewModel.chapterTranslationFlow.collectAsState()
+    FlowRow(
+        modifier = Modifier.padding(horizontal = SettingsItemsPaddings.Horizontal),
+        horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),
+    ) {
+        OutlinedButton(
+            onClick = if (progress == null) viewModel.onTranslateChapter else viewModel.onStopChapterTranslation,
+        ) {
+            Text(
+                progress?.let { stringResource(MR.strings.translate_chapter_stop, it.done, it.total) }
+                    ?: stringResource(MR.strings.translate_chapter),
+            )
+        }
+        OutlinedButton(onClick = { showGlossary = true }) {
+            Text(stringResource(MR.strings.pref_translate_glossary))
+        }
+    }
     val language by preferences.translateFrom.collectAsState()
     SettingsChipRow(MR.strings.pref_translate_from) {
         // One that was chosen in the settings of the app belongs here too

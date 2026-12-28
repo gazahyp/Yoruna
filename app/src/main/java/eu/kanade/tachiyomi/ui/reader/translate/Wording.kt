@@ -23,10 +23,19 @@ object Wording {
                 .replace(YOU_INSIDE_ID, "kamu")
                 .replace(YOU_ID) { it.value.replaceCaseOf("kamu") }
                 .replace(I_ID) { it.value.replaceCaseOf("aku") }
-            // A surprised "eh?" is taken for a greeting
+                .replace(STIFF_ID) { match -> match.value.replaceCaseOf(SPOKEN_ID.getValue(match.value.lowercase())) }
+            text = looseLetter(source, text) // A surprised "eh?" is taken for a greeting
             if (EH.containsMatchIn(source)) text = text.replace(HI_ID) { it.value.replaceCaseOf("hah") }
         }
         return text
+    }
+
+    /** The translator writes "peringkatc" for "RANKED C" at times. */
+    private fun looseLetter(source: String, translation: String): String {
+        val letter = SINGLE_LETTER.findAll(source).map { it.value.uppercase() }.distinct().singleOrNull()
+            ?: return translation
+        if (Regex("""\b$letter\b""", RegexOption.IGNORE_CASE).containsMatchIn(translation)) return translation
+        return translation.replace(Regex("""(?<=\p{L}{4})$letter\b""", RegexOption.IGNORE_CASE), " $letter")
     }
 
     /** Capital letters stay where they were at the start of a sentence or in a loud word. */
@@ -44,11 +53,16 @@ object Wording {
     private val OWNER_ID = Regex(
         """\b(kaki|tangan|mata|kepala|wajah|rambut|tubuh|hati|hidup|nama|rumah|kamar|teman|sahabat|pacar|kekasih|""" +
             """ibu|ayah|kakak|adik|anak|putra|putri|suami|istri|keluarga|senior|guru|murid|mobil|perasaan|pikiran|""" +
-            """pekerjaan|impian|masalah) (saya|Anda)\b(?! (dan|atau)\b)""",
+            """pekerjaan|impian|masalah|rekomendasi) (saya|Anda)\b(?! (dan|atau)\b)""",
         RegexOption.IGNORE_CASE,
     )
     private val YOU_INSIDE_ID = Regex("""(?<=[\p{L}\d,] )Anda\b""")
     private val YOU_ID = Regex("""\b(Anda|ANDA)\b""")
+    private val SPOKEN_ID = mapOf("apakah" to "apa", "mengapa" to "kenapa", "tetapi" to "tapi", "akan tetapi" to "tapi")
+    private val STIFF_ID = Regex("""\b(akan tetapi|apakah|mengapa|tetapi)\b""", RegexOption.IGNORE_CASE)
+
+    /** Hardly any Indonesian word ends with these. */
+    private val SINGLE_LETTER = Regex("""(?<![\p{L}\p{N}'’-])[CFJQVWXZ](?![\p{L}\p{N}'’-])""", RegexOption.IGNORE_CASE)
     private val LOOSE_MARK = Regex("""\s+(?=(\.\.|[!?,.](\W|$)))""")
     private val BREATH = Regex("""\W*h+a+[hn]+\W*""", RegexOption.IGNORE_CASE)
     private val EH = Regex("""^\W*eh\b""", RegexOption.IGNORE_CASE)

@@ -1,26 +1,19 @@
 # Yoruna
 
-Aplikasi baca manga untuk Android dan iPhone dengan tampilan kaca malam dan tema bergerak.
-*A manga reader for Android and iPhone with a glass night look and animated themes.*
+Aplikasi baca manga untuk Android dengan tampilan kaca malam, tema bergerak, dan mesin gambar Rust.
+*A manga reader for Android with a glass night look, animated themes and a Rust image engine.*
 
 ## Unduh
 
-Paling mudah: buka **[gazahyp.github.io/Yoruna](https://gazahyp.github.io/Yoruna/)** dari HP-mu.
+| HP | Unduh |
+| --- | --- |
+| Hampir semua HP sekarang | [Yoruna-arm64-v8a.apk](https://github.com/gazahyp/Yoruna/releases/latest/download/Yoruna-arm64-v8a.apk) |
+| HP lama 32-bit | [Yoruna-armeabi-v7a.apk](https://github.com/gazahyp/Yoruna/releases/latest/download/Yoruna-armeabi-v7a.apk) |
+| Emulator dan Chromebook | [Yoruna-x86_64.apk](https://github.com/gazahyp/Yoruna/releases/latest/download/Yoruna-x86_64.apk) |
 
-| HP | Unduh | Butuh |
-| --- | --- | --- |
-| Android (hampir semua) | [Yoruna-arm64-v8a.apk](https://github.com/gazahyp/Yoruna/releases/latest/download/Yoruna-arm64-v8a.apk) | Android 8.0 ke atas |
-| Android lama 32-bit | [Yoruna-armeabi-v7a.apk](https://github.com/gazahyp/Yoruna/releases/latest/download/Yoruna-armeabi-v7a.apk) | Android 8.0 ke atas |
-| Emulator dan Chromebook | [Yoruna-x86_64.apk](https://github.com/gazahyp/Yoruna/releases/latest/download/Yoruna-x86_64.apk) | Android 8.0 ke atas |
-| iPhone dan iPad | 1.4.0 sedang disiapkan, untuk sekarang [1.2.0](https://github.com/gazahyp/Yoruna-iOS/releases/latest) | iOS 17 ke atas dan [AltStore](https://altstore.io) |
-
-**Android:** buka berkasnya, lalu pasang. Aplikasi memberi tahu sendiri saat ada versi baru, dan bisa mengunduhnya sendiri lewat Wi-Fi.
-
-**iPhone:** Apple hanya mengizinkan aplikasi di luar App Store dipasang lewat alat seperti AltStore, dengan Apple ID milikmu sendiri. AltStore perlu dipasang sekali lewat komputer. Setelah itu Yoruna dan pembaruannya dipasang langsung dari iPhone. Dengan Apple ID gratis, izinnya diperpanjang tiap 7 hari di AltStore. 
+Butuh Android 8.0 ke atas. Aplikasi memberi tahu sendiri saat ada versi baru, dan bisa mengunduhnya sendiri lewat Wi-Fi.
 
 ## Fitur
-
-Daftar ini untuk Android. Yang ada di iPhone dijelaskan di [ios/README.md](ios/README.md).
 
 - 12 tema dengan latar bergerak: Kaca malam, Halloween, Salju, Lautan, Sakura, Aurora, Senja, Galaksi, Hutan, Natal, Lava, Kopi
 - Gulir otomatis saat membaca, dengan kecepatan yang bisa diatur
@@ -32,7 +25,7 @@ Daftar ini untuk Android. Yang ada di iPhone dijelaskan di [ios/README.md](ios/R
 - Komik serupa di atas sinopsis, urut dari suara pembaca di AniList
 - Target baca harian
 - Hemat data: halaman lebih kecil, selalu atau hanya saat memakai data seluler
-- Sinkron antar HP lewat satu berkas, misalnya di Google Drive, juga dengan Yoruna di iPhone
+- Sinkron antar HP lewat satu berkas, misalnya di Google Drive
 - Anti iklan di halaman web dan YouTube Music
 - YouTube Music di dalam aplikasi: lirik, ulang lagu, volume, dan timer tidur di satu ikon yang bisa digeser
 - Tambah alamat situs web sendiri
@@ -52,7 +45,6 @@ Aplikasi ini tidak menyimpan komik. Daftar ekstensinya dibuat pihak lain dan bis
 - **Pembaruan banyak sekaligus:** memperbarui atau mengunduh sangat banyak judul bisa membebani sumber dan membuat akses Anda dibatasi.
 - **Pindah HP:** buat cadangan di Pengaturan > Data dan penyimpanan, lalu pulihkan di HP baru.
 - **Sinkron antar HP:** di HP pertama buat berkas sinkron di Pengaturan > Data dan penyimpanan, simpan di Google Drive, lalu buka berkas yang sama di HP kedua. Pengaturan dan judul yang dihapus tidak ikut disinkronkan.
-- **Sinkron dengan iPhone:** buat berkasnya di Yoruna iPhone 1.3.0 ke atas, simpan di Google Drive, lalu buka berkas itu di HP Android. Hanya komik dari MangaDex, jadi ekstensi MangaDex harus terpasang.
 - **Situs rusak karena anti iklan:** matikan lewat tombol perisai di halaman itu.
 
 Masih bermasalah? Tulis di [Issues](https://github.com/gazahyp/Yoruna/issues).
@@ -66,8 +58,6 @@ Butuh JDK 21, Android SDK, dan NDK.
 ```
 
 Pustaka Rust yang sudah jadi ada di `jniLibs`. Sumbernya di folder `rust`.
-
-Versi iPhone ada di folder `ios`. GitHub Actions membangunnya setiap kali folder itu berubah.
 
 ## Berdasarkan Mihon
 

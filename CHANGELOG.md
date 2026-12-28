@@ -13,7 +13,6 @@ Riwayat sebelum Yoruna ada di [catatan perubahan Mihon](https://github.com/mihon
 - Istirahat mata: pengingat singkat saat membaca terlalu lama
 - Grafik waktu baca 7 hari terakhir di kartu target harian
 - Popup musik besar ditata ulang supaya simetris
-- Yoruna Android dan iPhone sekarang di satu halaman unduhan
 
 ## 1.3.0
 

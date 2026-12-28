@@ -1241,7 +1241,7 @@
     <string name="sync_create">Create a sync file</string>
     <string name="sync_create_summary">On the first phone. Save it in Google Drive.</string>
     <string name="sync_open">Open the sync file</string>
-    <string name="sync_open_summary">On the other phone, or for a file from an iPhone. Choose the same file.</string>
+    <string name="sync_open_summary">On the other phone. Choose the same file.</string>
     <string name="sync_now">Sync now</string>
     <string name="sync_last">Last: %s</string>
     <string name="sync_automatically">Sync automatically</string>
@@ -1250,9 +1250,9 @@
     <string name="sync_stop_summary">Your library stays on this phone</string>
     <string name="sync_done">Phones are in sync</string>
     <string name="sync_failed">Sync failed. Check your connection or choose the file again.</string>
-    <string name="sync_needs_mangadex">Install the MangaDex extension first to sync with an iPhone.</string>
+    <string name="sync_needs_mangadex">Install the MangaDex extension first to sync this file.</string>
     <string name="sync_file_unsupported">This file cannot be used for syncing. Choose another place.</string>
-    <string name="sync_info">Library, history and categories are merged. A title you remove can come back from the other phone. With an iPhone: create the file there first. Only titles from MangaDex are shared, and this phone needs the MangaDex extension.</string>
+    <string name="sync_info">Library, history and categories are merged. A title you remove can come back from the other phone.</string>
     <string name="app_update_ready">Yoruna %s is available</string>
     <string name="app_update_ready_summary">Tap to see what is new</string>
     <string name="app_update_downloading">Downloading Yoruna %s</string>

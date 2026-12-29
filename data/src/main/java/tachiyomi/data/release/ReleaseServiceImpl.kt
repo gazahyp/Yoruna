@@ -9,12 +9,17 @@ import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.network.awaitSuccess
 import eu.kanade.tachiyomi.network.parseAs
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import logcat.LogPriority
+import okhttp3.Request
+import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.release.interactor.GetApplicationRelease
 import tachiyomi.domain.release.model.Release
 import tachiyomi.domain.release.service.ReleaseService
+import java.io.IOException
 
 @Inject
 @SingleIn(AppScope::class)
@@ -26,11 +31,13 @@ class ReleaseServiceImpl(
 
     override suspend fun latest(arguments: GetApplicationRelease.Arguments): Release? {
         val release = withContext(Dispatchers.IO) {
-            with(json) {
-                networkService.client
-                    .newCall(GET("https://api.github.com/repos/${arguments.repository}/releases/latest"))
-                    .awaitSuccess()
-                    .parseAs<GithubRelease>()
+            try {
+                fromApi(arguments.repository)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logcat(LogPriority.WARN, e) { "GitHub API did not answer, reading the release page" }
+                fromPage(arguments.repository)
             }
         }
 
@@ -46,6 +53,35 @@ class ReleaseServiceImpl(
         )
     }
 
+    private suspend fun fromApi(repository: String): GithubRelease = with(json) {
+        networkService.client
+            .newCall(GET("https://api.github.com/repos/$repository/releases/latest"))
+            .awaitSuccess()
+            .parseAs<GithubRelease>()
+    }
+
+    private suspend fun fromPage(repository: String): GithubRelease {
+        val releases = "https://github.com/$repository/releases"
+        // The address of the newest release is enough, so the page itself is not downloaded
+        val newest = networkService.client
+            .newCall(Request.Builder().url("$releases/latest").head().build())
+            .awaitSuccess()
+            .use { it.request.url.toString() }
+        val tag = GithubReleasePage.tag(newest) ?: throw IOException("No release found at $newest")
+        val assets = GithubReleasePage.assets(read("$releases/expanded_assets/$tag"), repository)
+        val notes = try {
+            GithubReleasePage.notes(read("$releases.atom"), tag)
+        } catch (e: IOException) {
+            // An update without its notes is better than no update
+            logcat(LogPriority.WARN, e)
+            ""
+        }
+        return GithubRelease(version = tag, info = notes, releaseLink = "$releases/tag/$tag", assets = assets)
+    }
+
+    private suspend fun read(url: String): String =
+        networkService.client.newCall(GET(url)).awaitSuccess().use { it.body.string() }
+
     private fun getDownloadLink(release: GithubRelease, isFoss: Boolean): String? {
         // A release can hold other files too.
         val map = release.assets.filter { it.name.endsWith(".apk") }.associate { asset ->
@@ -53,7 +89,7 @@ class ReleaseServiceImpl(
         }
 
         return if (!isFoss) {
-            map[Build.SUPPORTED_ABIS[0]] ?: map[null]
+            Build.SUPPORTED_ABIS.firstNotNullOfOrNull { map[it] } ?: map[null]
         } else {
             map[FOSS]
         }

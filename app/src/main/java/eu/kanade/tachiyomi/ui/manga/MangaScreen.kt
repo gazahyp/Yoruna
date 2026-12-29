@@ -117,6 +117,9 @@ class MangaScreen(
             state = successState,
             similar = similar,
             onSimilarClicked = { navigator.push(MangaScreen(it.id, true)) },
+            onMoreSimilarClicked = {
+                navigator.push(SimilarMangaScreen(successState.manga.title, similar.orEmpty().map { it.id }))
+            },
             onReviewsClicked = { navigator.push(ReviewsScreen(successState.manga.title)) }.takeIf { !isHidden },
             snackbarHostState = viewModel.snackbarHostState,
             nextUpdate = successState.manga.expectedNextUpdate,

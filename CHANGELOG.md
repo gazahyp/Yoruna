@@ -2,6 +2,33 @@
 
 Riwayat sebelum Yoruna ada di [catatan perubahan Mihon](https://github.com/mihonapp/mihon/blob/main/CHANGELOG.md).
 
+## 1.7.0
+
+### ✨ NEW
+
+- Rating dan ulasan: beri bintang dan tulis ulasan tanpa login, tersimpan di HP dan bisa dibagikan
+- Ulasan pembaca dari MangaUpdates, lengkap dengan nilai rata-rata dan tombol terjemahkan
+- Halaman Komik serupa: ketuk Lainnya untuk melihat semuanya
+- Layar penuh di halaman web
+
+### ⚡ IMPROVED
+
+- Ikon baru: bulan 3D dengan buku di belakangnya
+- Bar baca sekarang melayang, dengan jam dan baterai yang berubah saat dicas
+- Panel gulir otomatis baru
+- Latar 12 tema lebih detail dan tetap ringan
+- Terjemahan Indonesia lebih luwes, dengan pilihan bahasa sehari-hari
+- Komik serupa pas di layar, tidak terpotong lagi
+- Pilihan kategori dan filter sekarang di tengah
+
+### 🔧 FIXED
+
+- Pembaruan aplikasi yang gagal diunduh atau berhenti di tengah jalan
+
+### 📌 CATATAN
+
+- Rating dan ulasan yang kamu tulis tersimpan di HP sendiri, belum terlihat oleh pengguna lain
+
 ## 1.6.0
 
 ### ✨ NEW

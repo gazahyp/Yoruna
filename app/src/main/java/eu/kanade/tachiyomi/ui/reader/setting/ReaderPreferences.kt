@@ -49,6 +49,9 @@ class ReaderPreferences(
     /** How many pages after the current one are translated already. */
     val translateAhead: Preference<Int> = preferenceStore.getInt("reader_translate_ahead", 2)
 
+    /** Whether people in an Indonesian translation talk like friends do. */
+    val translateCasual: Preference<Boolean> = preferenceStore.getBoolean("reader_translate_casual", true)
+
     val dataSaver: Preference<DataSaverMode> = preferenceStore.getEnum("reader_data_saver", DataSaverMode.OFF)
 
     val loadAheadOnlyOverWifi: Preference<Boolean> = preferenceStore.getBoolean(

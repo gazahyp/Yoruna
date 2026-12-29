@@ -84,6 +84,7 @@ fun MangaScreen(
     state: MangaViewModel.State.Success,
     similar: List<Manga>?,
     onSimilarClicked: (Manga) -> Unit,
+    onMoreSimilarClicked: () -> Unit,
     onReviewsClicked: (() -> Unit)?,
     snackbarHostState: SnackbarHostState,
     nextUpdate: Instant?,
@@ -144,6 +145,7 @@ fun MangaScreen(
             state = state,
             similar = similar,
             onSimilarClicked = onSimilarClicked,
+            onMoreSimilarClicked = onMoreSimilarClicked,
             onReviewsClicked = onReviewsClicked,
             snackbarHostState = snackbarHostState,
             nextUpdate = nextUpdate,
@@ -184,6 +186,7 @@ fun MangaScreen(
             state = state,
             similar = similar,
             onSimilarClicked = onSimilarClicked,
+            onMoreSimilarClicked = onMoreSimilarClicked,
             onReviewsClicked = onReviewsClicked,
             snackbarHostState = snackbarHostState,
             chapterSwipeStartAction = chapterSwipeStartAction,
@@ -227,6 +230,7 @@ private fun MangaScreenSmallImpl(
     state: MangaViewModel.State.Success,
     similar: List<Manga>?,
     onSimilarClicked: (Manga) -> Unit,
+    onMoreSimilarClicked: () -> Unit,
     onReviewsClicked: (() -> Unit)?,
     snackbarHostState: SnackbarHostState,
     nextUpdate: Instant?,
@@ -416,7 +420,11 @@ private fun MangaScreenSmallImpl(
                         key = MangaScreenItem.SIMILAR,
                         contentType = MangaScreenItem.SIMILAR,
                     ) {
-                        SimilarMangaRow(similar = similar, onClick = onSimilarClicked)
+                        SimilarMangaRow(
+                            similar = similar,
+                            onClick = onSimilarClicked,
+                            onMoreClick = onMoreSimilarClicked,
+                        )
                     }
 
                     if (onReviewsClicked != null) {
@@ -424,7 +432,7 @@ private fun MangaScreenSmallImpl(
                             key = MangaScreenItem.REVIEWS,
                             contentType = MangaScreenItem.REVIEWS,
                         ) {
-                            ReviewsRow(onClick = onReviewsClicked)
+                            ReviewsRow(title = state.manga.title, onClick = onReviewsClicked)
                         }
                     }
 
@@ -478,6 +486,7 @@ fun MangaScreenLargeImpl(
     state: MangaViewModel.State.Success,
     similar: List<Manga>?,
     onSimilarClicked: (Manga) -> Unit,
+    onMoreSimilarClicked: () -> Unit,
     onReviewsClicked: (() -> Unit)?,
     snackbarHostState: SnackbarHostState,
     nextUpdate: Instant?,
@@ -647,8 +656,12 @@ fun MangaScreenLargeImpl(
                             onEditIntervalClicked = onEditIntervalClicked,
                             onEditCategory = onEditCategoryClicked,
                         )
-                        SimilarMangaRow(similar = similar, onClick = onSimilarClicked)
-                        if (onReviewsClicked != null) ReviewsRow(onClick = onReviewsClicked)
+                        SimilarMangaRow(
+                            similar = similar,
+                            onClick = onSimilarClicked,
+                            onMoreClick = onMoreSimilarClicked,
+                        )
+                        if (onReviewsClicked != null) ReviewsRow(title = state.manga.title, onClick = onReviewsClicked)
                         ExpandableMangaDescription(
                             defaultExpandState = true,
                             description = state.manga.description,

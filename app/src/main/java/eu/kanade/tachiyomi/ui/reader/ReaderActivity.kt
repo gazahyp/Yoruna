@@ -34,8 +34,10 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.BlendMode
@@ -514,22 +516,27 @@ class ReaderActivity : BaseActivity() {
     private fun AutoScrollOverlay(state: ReaderViewModel.State, modifier: Modifier) {
         val speed by readerPreferences.autoScrollSpeed.collectAsState()
         val viewer = state.viewer
+        // Every new start begins without a pause
+        var paused by remember(state.autoScroll) { mutableStateOf(false) }
         if (state.autoScroll && viewer != null) {
             AutoScrollEffect(
                 viewer = viewer,
                 speed = speed,
-                paused = state.menuVisible || state.dialog != null,
+                paused = paused || state.menuVisible || state.dialog != null,
                 touchState = touchState,
                 onStop = { viewModel.setAutoScroll(false) },
             )
-            DisposableEffect(Unit) {
-                binding.root.keepScreenOn = true
+            DisposableEffect(paused) {
+                binding.root.keepScreenOn = !paused
                 onDispose { binding.root.keepScreenOn = false }
             }
         }
         AutoScrollControls(
             active = state.autoScroll && !state.menuVisible,
+            paused = paused,
+            isStrip = viewer?.isStrip == true,
             speed = speed,
+            onTogglePause = { paused = !paused },
             onSpeedChange = { readerPreferences.autoScrollSpeed.set(AutoScroll.coerceSpeed(it)) },
             onStop = { viewModel.setAutoScroll(false) },
             touchState = touchState,
@@ -692,6 +699,10 @@ class ReaderActivity : BaseActivity() {
         viewModel.showMenus(visible)
         if (visible) {
             windowInsetsController.show(WindowInsetsCompat.Type.systemBars())
+            // The menu has a clock and a battery of its own
+            if (readerPreferences.fullscreen.get()) {
+                windowInsetsController.hide(WindowInsetsCompat.Type.statusBars())
+            }
         } else if (readerPreferences.fullscreen.get()) {
             windowInsetsController.hide(WindowInsetsCompat.Type.systemBars())
         }
@@ -1069,6 +1080,7 @@ class ReaderActivity : BaseActivity() {
             ) { fullscreen, drawUnderCutout -> fullscreen to drawUnderCutout }
                 .onEach { (fullscreen, drawUnderCutout) ->
                     updateViewerInset(fullscreen, drawUnderCutout)
+                    if (viewModel.state.value.menuVisible) setMenuVisibility(true)
                 }
                 .launchIn(lifecycleScope)
         }

@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.ui.reader.autoscroll
 
 import kotlin.math.pow
+import kotlin.math.roundToInt
 
 /** Speed maths for hands-free reading. Speeds go from [MIN_SPEED] to [MAX_SPEED]. */
 object AutoScroll {
@@ -30,6 +31,19 @@ object AutoScroll {
         val seconds = SLOWEST_PAGE_SECONDS * (FASTEST_PAGE_SECONDS / SLOWEST_PAGE_SECONDS).pow(fraction)
         return (seconds * NANOS_PER_SECOND).toLong()
     }
+
+    /** [pageDurationNanos] in whole seconds, to show to the user. */
+    fun pageSeconds(speed: Int): Int = (pageDurationNanos(speed).toDouble() / NANOS_PER_SECOND).roundToInt()
+
+    fun paceOf(speed: Int): Pace = when (coerceSpeed(speed)) {
+        in MIN_SPEED..3 -> Pace.RELAXED
+        in 4..6 -> Pace.NORMAL
+        in 7..8 -> Pace.FAST
+        else -> Pace.VERY_FAST
+    }
+
+    /** Name for a group of speeds. */
+    enum class Pace { RELAXED, NORMAL, FAST, VERY_FAST }
 
     fun frameNanos(previous: Long, now: Long): Long = (now - previous).coerceIn(0, MAX_FRAME_NANOS)
 

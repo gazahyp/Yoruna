@@ -11,15 +11,17 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.systemBarsIgnoringVisibility
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
@@ -68,6 +70,7 @@ import tachiyomi.presentation.core.components.glass.glassEdge
 import tachiyomi.presentation.core.i18n.stringResource
 
 /** Close button and an address pill with the page title, the site and reload. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun WebTopBar(
     title: String?,
@@ -90,7 +93,7 @@ internal fun WebTopBar(
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.background)
             .windowInsetsPadding(
-                WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
+                WindowInsets.systemBarsIgnoringVisibility.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
             )
             .padding(horizontal = 8.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -218,6 +221,7 @@ private fun AdShield(host: String, count: Int, isBlocking: Boolean, onBlock: (Bo
 }
 
 /** Pill with the page actions, in reach of the thumb. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun WebBottomBar(
     canGoBack: Boolean,
@@ -227,6 +231,7 @@ internal fun WebBottomBar(
     onShare: () -> Unit,
     onOpenInBrowser: () -> Unit,
     onClearCookies: () -> Unit,
+    onFullScreen: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var showMenu by remember { mutableStateOf(false) }
@@ -236,7 +241,7 @@ internal fun WebBottomBar(
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.background)
             .windowInsetsPadding(
-                WindowInsets.systemBars.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal),
+                WindowInsets.systemBarsIgnoringVisibility.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal),
             )
             .padding(horizontal = 16.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
@@ -277,6 +282,13 @@ internal fun WebBottomBar(
                 )
                 DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
                     DropdownMenuItem(
+                        text = { Text(text = stringResource(MR.strings.action_webview_fullscreen)) },
+                        onClick = {
+                            showMenu = false
+                            onFullScreen()
+                        },
+                    )
+                    DropdownMenuItem(
                         text = { Text(text = stringResource(MR.strings.pref_clear_cookies)) },
                         onClick = {
                             showMenu = false
@@ -286,6 +298,27 @@ internal fun WebBottomBar(
                 }
             }
         }
+    }
+}
+
+/** Small button on top of a page that fills the screen. */
+@Composable
+internal fun LeaveFullScreen(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .windowInsetsPadding(WindowInsets.displayCutout)
+            .padding(16.dp)
+            .size(40.dp)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.8f))
+            .clickable(onClick = onClick),
+    ) {
+        Icon(
+            imageVector = MaterialSymbols.Rounded.Close,
+            contentDescription = stringResource(MR.strings.action_webview_leave_fullscreen),
+            modifier = Modifier.size(20.dp),
+        )
     }
 }
 

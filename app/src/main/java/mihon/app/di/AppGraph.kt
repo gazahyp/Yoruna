@@ -42,8 +42,11 @@ import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.music.MusicPlayer
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
+import eu.kanade.tachiyomi.ui.reader.translate.OnlineTranslator
 import eu.kanade.tachiyomi.ui.setting.track.BaseOAuthLoginActivity
 import eu.kanade.tachiyomi.ui.social.AnilistSocial
+import eu.kanade.tachiyomi.ui.social.MyReviews
+import eu.kanade.tachiyomi.ui.social.ReaderReviews
 import eu.kanade.tachiyomi.ui.social.ReadingProfile
 import eu.kanade.tachiyomi.ui.social.ShareCards
 import eu.kanade.tachiyomi.ui.social.SharedLibrary
@@ -61,6 +64,7 @@ import tachiyomi.domain.category.interactor.ResetCategoryFlags
 import tachiyomi.domain.download.service.DownloadPreferences
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.manga.interactor.GetFavorites
+import tachiyomi.domain.manga.interactor.GetManga
 import tachiyomi.domain.manga.interactor.ResetViewerFlags
 import tachiyomi.domain.source.service.SourceManager
 import tachiyomi.domain.storage.service.StoragePreferences
@@ -133,9 +137,13 @@ interface AppGraph : ViewModelGraph {
     val readingProfile: ReadingProfile
     val sharedLibrary: SharedLibrary
     val anilistSocial: AnilistSocial
+    val readerReviews: ReaderReviews
+    val myReviews: MyReviews
+    val onlineTranslator: OnlineTranslator
     val secretManga: SecretManga
 
     val getFavorites: GetFavorites
+    val getManga: GetManga
     val getCategories: GetCategories
     val resetViewerFlags: ResetViewerFlags
     val resetCategoryFlags: ResetCategoryFlags

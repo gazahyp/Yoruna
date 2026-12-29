@@ -326,8 +326,13 @@ fun ExpandableMangaDescription(
                 }
                 if (expanded) {
                     FlowRow(
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.extraSmall),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(
+                            MaterialTheme.padding.extraSmall,
+                            Alignment.CenterHorizontally,
+                        ),
                     ) {
                         tags.forEach {
                             TagsChip(
@@ -342,8 +347,12 @@ fun ExpandableMangaDescription(
                     }
                 } else {
                     LazyRow(
+                        modifier = Modifier.fillMaxWidth(),
                         contentPadding = PaddingValues(horizontal = MaterialTheme.padding.medium),
-                        horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.extraSmall),
+                        horizontalArrangement = Arrangement.spacedBy(
+                            MaterialTheme.padding.extraSmall,
+                            Alignment.CenterHorizontally,
+                        ),
                     ) {
                         items(items = tags) {
                             TagsChip(

@@ -122,7 +122,7 @@ fun NewUpdateScreen(
     ) {
         if (download.stage == Stage.Failed) {
             Text(
-                text = stringResource(MR.strings.app_update_failed),
+                text = updateFailedText(download),
                 color = MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.bodyMedium,
             )
@@ -132,10 +132,15 @@ fun NewUpdateScreen(
                 .fillMaxWidth()
                 .padding(vertical = MaterialTheme.padding.large),
         ) {
-            MarkdownRender(
-                content = changelogInfo,
-                flavour = remember { GFMFlavourDescriptor() },
-            )
+            val sections = remember(changelogInfo) { ReleaseNotes.sections(changelogInfo) }
+            if (sections.isNotEmpty()) {
+                ReleaseNotesView(version = versionName.removePrefix("v"), sections = sections)
+            } else {
+                MarkdownRender(
+                    content = changelogInfo,
+                    flavour = remember { GFMFlavourDescriptor() },
+                )
+            }
 
             TextButton(
                 onClick = onOpenInBrowser,
@@ -148,6 +153,11 @@ fun NewUpdateScreen(
         }
     }
 }
+
+@Composable
+internal fun updateFailedText(download: AppUpdateDownloader.State): String = stringResource(
+    if (download.isStorageFull) MR.strings.app_update_failed_storage else MR.strings.app_update_failed,
+)
 
 /** Stands where the download button was, so that it is clear that nothing has to be pressed again. */
 @Composable

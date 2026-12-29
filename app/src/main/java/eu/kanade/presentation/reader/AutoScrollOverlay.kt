@@ -3,13 +3,18 @@ package eu.kanade.presentation.reader
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -27,9 +32,10 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.ui.reader.autoscroll.AutoScroll
@@ -40,14 +46,18 @@ import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Add
 import mihon.icons.materialsymbols.rounded.Close
 import mihon.icons.materialsymbols.rounded.Remove
+import mihon.icons.materialsymbols.roundedfilled.Pause
+import mihon.icons.materialsymbols.roundedfilled.PlayArrow
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.glass.glassEdge
+import tachiyomi.presentation.core.components.material.Slider
 import tachiyomi.presentation.core.i18n.stringResource
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 private const val RESUME_AFTER_TOUCH_NANOS = 600_000_000L
-private val ControlsVisibleTime = 2.5.seconds
+private val ControlsVisibleTime = 3.seconds
+private val PanelShape = RoundedCornerShape(28.dp)
 
 // Nobody is reading, or the next chapter never loads: let the screen turn off again
 private val MaxTimeOnOneItem = 10.minutes
@@ -133,50 +143,132 @@ private fun Any?.isLoading(): Boolean {
     return this is ReaderPage && status != Page.State.Ready && status !is Page.State.Error
 }
 
-/** Speed and stop buttons. They fade away while reading and come back with a touch. */
+/**
+ * Panel to pause, stop and set the speed. It fades away while reading, comes back with a touch and stays while paused.
+ *
+ * @param isStrip true when the pages are one long strip, false when they are turned one by one.
+ */
 @Composable
 fun AutoScrollControls(
     active: Boolean,
+    paused: Boolean,
+    isStrip: Boolean,
     speed: Int,
+    onTogglePause: () -> Unit,
     onSpeedChange: (Int) -> Unit,
     onStop: () -> Unit,
     touchState: ReaderTouchState,
     modifier: Modifier = Modifier,
 ) {
     var recentlyTouched by remember { mutableStateOf(false) }
-    LaunchedEffect(active, touchState.touches) {
+    LaunchedEffect(active, paused, touchState.touches) {
         recentlyTouched = true
-        delay(ControlsVisibleTime)
+        // A finger that still drags the slider keeps the panel open
+        do {
+            delay(ControlsVisibleTime)
+        } while (touchState.isHolding())
         recentlyTouched = false
     }
 
     AnimatedVisibility(
-        visible = active && recentlyTouched,
+        visible = active && (paused || recentlyTouched),
         modifier = modifier,
-        enter = fadeIn() + scaleIn(initialScale = 0.8f),
-        exit = fadeOut() + scaleOut(targetScale = 0.8f),
+        enter = fadeIn() + slideInVertically { it / 3 },
+        exit = fadeOut() + slideOutVertically { it / 3 },
     ) {
-        Row(
-            modifier = Modifier
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.8f))
-                .glassEdge(CircleShape)
-                .padding(horizontal = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+        AutoScrollPanel(
+            paused = paused,
+            isStrip = isStrip,
+            speed = speed,
+            onTogglePause = onTogglePause,
+            onSpeedChange = onSpeedChange,
+            onStop = onStop,
+        )
+    }
+}
+
+@Composable
+private fun AutoScrollPanel(
+    paused: Boolean,
+    isStrip: Boolean,
+    speed: Int,
+    onTogglePause: () -> Unit,
+    onSpeedChange: (Int) -> Unit,
+    onStop: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    Column(
+        modifier = Modifier
+            .padding(horizontal = 24.dp)
+            .widthIn(max = 340.dp)
+            .fillMaxWidth()
+            .clip(PanelShape)
+            .background(colors.surfaceContainerHigh.copy(alpha = 0.94f))
+            .glassEdge(PanelShape)
+            // Touches between the buttons must not turn the page below
+            .pointerInput(Unit) { detectTapGestures {} }
+            .padding(start = 12.dp, top = 12.dp, end = 8.dp, bottom = 6.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            FilledIconButton(onClick = onTogglePause, modifier = Modifier.size(48.dp)) {
+                Icon(
+                    imageVector = if (paused) {
+                        MaterialSymbols.RoundedFilled.PlayArrow
+                    } else {
+                        MaterialSymbols.RoundedFilled.Pause
+                    },
+                    contentDescription = stringResource(
+                        if (paused) MR.strings.auto_scroll_resume else MR.strings.auto_scroll_pause,
+                    ),
+                )
+            }
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 12.dp),
+            ) {
+                Text(
+                    text = stringResource(
+                        if (paused) MR.strings.auto_scroll_paused else MR.strings.action_auto_scroll,
+                    ),
+                    color = colors.onSurface,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = if (isStrip) {
+                        stringResource(paceName(AutoScroll.paceOf(speed)))
+                    } else {
+                        stringResource(MR.strings.auto_scroll_seconds_per_page, AutoScroll.pageSeconds(speed))
+                    },
+                    color = colors.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            IconButton(onClick = onStop) {
+                Icon(
+                    imageVector = MaterialSymbols.Rounded.Close,
+                    contentDescription = stringResource(MR.strings.auto_scroll_stop),
+                    tint = colors.onSurfaceVariant,
+                )
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(
                 onClick = { onSpeedChange(speed - 1) },
                 enabled = speed > AutoScroll.MIN_SPEED,
             ) {
                 Icon(MaterialSymbols.Rounded.Remove, stringResource(MR.strings.auto_scroll_slower))
             }
-            Text(
-                text = speed.toString(),
-                modifier = Modifier.widthIn(min = 28.dp),
-                color = MaterialTheme.colorScheme.onSurface,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center,
+            Slider(
+                value = speed,
+                onValueChange = onSpeedChange,
+                modifier = Modifier.weight(1f),
+                valueRange = AutoScroll.MIN_SPEED..AutoScroll.MAX_SPEED,
             )
             IconButton(
                 onClick = { onSpeedChange(speed + 1) },
@@ -184,13 +276,13 @@ fun AutoScrollControls(
             ) {
                 Icon(MaterialSymbols.Rounded.Add, stringResource(MR.strings.auto_scroll_faster))
             }
-            IconButton(onClick = onStop) {
-                Icon(
-                    MaterialSymbols.Rounded.Close,
-                    stringResource(MR.strings.auto_scroll_stop),
-                    tint = MaterialTheme.colorScheme.primary,
-                )
-            }
         }
     }
+}
+
+private fun paceName(pace: AutoScroll.Pace) = when (pace) {
+    AutoScroll.Pace.RELAXED -> MR.strings.auto_scroll_pace_relaxed
+    AutoScroll.Pace.NORMAL -> MR.strings.auto_scroll_pace_normal
+    AutoScroll.Pace.FAST -> MR.strings.auto_scroll_pace_fast
+    AutoScroll.Pace.VERY_FAST -> MR.strings.auto_scroll_pace_very_fast
 }

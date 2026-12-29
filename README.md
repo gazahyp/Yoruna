@@ -26,7 +26,9 @@ Butuh Android 8.0 ke atas. Aplikasi memberi tahu sendiri saat ada versi baru, da
 - Komik serupa di atas sinopsis, urut dari suara pembaca di AniList
 - Teman & berbagi: kartu komik dan profil baca, daftar komik lewat QR atau berkas, dan adu cocok selera
 - Potong panel dari halaman dan tutup spoilernya sebelum dibagikan
-- Ulasan pembaca dan bacaan teman dari AniList
+- Rating dan ulasan sendiri tanpa login, ulasan pembaca dari MangaUpdates dan AniList, dan bacaan teman dari AniList
+- Halaman web layar penuh
+- Bar baca melayang dengan jam dan baterai
 - Tiap komik bisa dirahasiakan
 - Target baca harian dengan rekor hari berturut-turut
 - Hemat data: halaman lebih kecil, selalu atau hanya saat memakai data seluler
@@ -72,6 +74,7 @@ Yoruna dibuat dari kode sumber [Mihon](https://github.com/mihonapp/mihon) v0.21.
 
 - Anti iklan: [adblock-rust](https://github.com/brave/adblock-rust) dari Brave (MPL-2.0), dengan daftar [EasyList dan EasyPrivacy](https://easylist.to) (GPL-3.0 atau CC BY-SA 3.0) serta [ABPindo](https://github.com/ABPindo/indonesianadblockrules) (GPL-3.0 atau CC BY-SA 3.0). Daftar [AdGuard Mobile Ads](https://github.com/AdguardTeam/AdguardFilters) (GPL-3.0) diunduh oleh aplikasi.
 - Komik serupa, ulasan, dan teman: [AniList](https://anilist.co). Judul komik (atau nomornya di AniList) dikirim ke sana saat halaman komik atau ulasannya dibuka. Daftar teman butuh akun AniList, dan nomor akun itu ikut dikirim. Komik yang dirahasiakan tidak dikirim.
+- Rating dan ulasan pembaca: [MangaUpdates](https://www.mangaupdates.com). Judul komik dikirim ke sana saat ulasannya dibuka, tanpa akun. Rating dan ulasanmu sendiri tetap di HP dan ikut dalam cadangan. Kalau ulasan diterjemahkan, teksnya dikirim ke layanan terjemahan.
 - QR: dibuat dan dibaca di HP dengan [ZXing](https://github.com/zxing/zxing) (Apache-2.0). Kamera hanya dipakai saat memindai.
 - Lirik: [LRCLIB](https://lrclib.net). Judul dan penyanyi lagu dikirim ke sana saat lirik dibuka.
 - Hemat data: [wsrv.nl](https://wsrv.nl), yang mengambil dan mengecilkan halaman. MangaDex memakai gambar kecil miliknya sendiri.

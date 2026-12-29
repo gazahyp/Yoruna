@@ -22,6 +22,14 @@ class AutoScrollTest {
     }
 
     @Test
+    fun `Labels follow the speed`() {
+        AutoScroll.pageSeconds(AutoScroll.MIN_SPEED) shouldBe 20
+        AutoScroll.pageSeconds(AutoScroll.MAX_SPEED) shouldBe 2
+        (AutoScroll.MIN_SPEED..AutoScroll.MAX_SPEED).map(AutoScroll::paceOf).distinct() shouldBe
+            AutoScroll.Pace.entries
+    }
+
+    @Test
     fun `A long frame doesn't jump`() {
         AutoScroll.frameNanos(0, 5_000_000_000L) shouldBe 100_000_000L
         AutoScroll.frameNanos(10, 5) shouldBe 0L

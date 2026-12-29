@@ -114,6 +114,7 @@ import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.util.collectAsState
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
@@ -376,7 +377,9 @@ class MainActivity : BaseActivity() {
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
-                        checker.lastCheck = SystemClock.elapsedRealtime()
+                        // Try again soon, instead of leaving the user without the update until the next check
+                        checker.lastCheck = SystemClock.elapsedRealtime() -
+                            (APP_UPDATE_CHECK_INTERVAL - APP_UPDATE_RETRY_INTERVAL).inWholeMilliseconds
                         logcat(LogPriority.ERROR, e)
                     }
                 }
@@ -548,6 +551,7 @@ private const val SPLASH_EXIT_ANIM_DURATION = 400L // ms
 
 private val MIGRATING_SCREEN_MIN_DURATION = 1.seconds
 private val APP_UPDATE_CHECK_INTERVAL = 6.hours
+private val APP_UPDATE_RETRY_INTERVAL = 10.minutes
 
 /** Kept outside the activity, which the system may recreate in the middle of a check. */
 private var areExtensionsChecked = false

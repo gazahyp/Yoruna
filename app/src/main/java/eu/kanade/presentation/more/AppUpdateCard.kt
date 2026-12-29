@@ -150,7 +150,7 @@ private fun NewVersion(
             stringResource(MR.strings.app_update_ready, version)
         },
         subtitle = if (download.stage == DownloadStage.Failed) {
-            stringResource(MR.strings.app_update_failed)
+            updateFailedText(download)
         } else {
             stringResource(MR.strings.whats_new)
         },

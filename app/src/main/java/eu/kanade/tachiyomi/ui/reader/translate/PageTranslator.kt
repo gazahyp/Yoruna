@@ -127,6 +127,7 @@ class PageTranslator(
         preferences.translateFrom.get(),
         targetLanguage(),
         preferences.translateGlossary.get().hashCode(),
+        preferences.translateCasual.get(),
         // A new version may translate better
         BuildConfig.VERSION_CODE,
     ).joinToString(" ")
@@ -306,7 +307,7 @@ class PageTranslator(
         return sentences.zip(answers).flatMap { (pieces, lines) ->
             pieces.mapIndexed { index, piece ->
                 val answer = apart[piece] ?: if (pieces.size == 1) lines.joinToString(" ") else lines[index]
-                Wording.polish(piece.text, answer, to)
+                Wording.polish(piece.text, answer, to, preferences.translateCasual.get())
             }
         }
     }

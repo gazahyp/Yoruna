@@ -114,10 +114,11 @@ fun InfoScreen(
 
         Column(
             modifier = Modifier
+                // The text ends at the buttons, else it shows through below them on glass
+                .padding(bottom = paddingValues.calculateBottomPadding())
                 .verticalScroll(rememberScrollState())
                 .fillMaxWidth()
-                .padding(paddingValues)
-                .padding(top = 48.dp)
+                .padding(top = paddingValues.calculateTopPadding() + 48.dp)
                 .padding(horizontal = MaterialTheme.padding.medium),
         ) {
             Icon(

@@ -10,33 +10,44 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.reader.components.ChapterNavigator
 import eu.kanade.presentation.reader.components.ChapterNavigatorType
-import tachiyomi.presentation.core.components.glass.LocalGlassTheme
+import tachiyomi.presentation.core.components.glass.glassEdge
 import tachiyomi.presentation.core.components.material.padding
+
+private val BarShape = RoundedCornerShape(26.dp)
+private val BarMargin = 10.dp
+private val BarMaxWidth = 560.dp
 
 private val readerBarsSlideAnimationSpec = tween<IntOffset>(200)
 private val readerBarsFadeAnimationSpec = tween<Float>(150)
@@ -74,14 +85,10 @@ fun ReaderAppBars(
     translating: Boolean,
     onToggleTranslation: () -> Unit,
 ) {
-    val barAlpha = when {
-        LocalGlassTheme.current -> 0.75f
-        isSystemInDarkTheme() -> 0.9f
-        else -> 0.95f
-    }
     val backgroundColor = MaterialTheme.colorScheme
         .surfaceColorAtElevation(3.dp)
-        .copy(alpha = barAlpha)
+        .copy(alpha = 0.92f)
+    val insets = WindowInsets.systemBars.union(WindowInsets.displayCutout)
 
     Column(modifier = Modifier.fillMaxHeight()) {
         AnimatedVisibility(
@@ -89,19 +96,32 @@ fun ReaderAppBars(
             enter = slideInVertically(readerBarsSlideAnimationSpec) { -it } + fadeIn(readerBarsFadeAnimationSpec),
             exit = slideOutVertically(readerBarsSlideAnimationSpec) { -it } + fadeOut(readerBarsFadeAnimationSpec),
         ) {
-            ReaderTopBar(
+            Column(
                 modifier = Modifier
-                    .background(backgroundColor)
-                    .clickable(onClick = onClickTopAppBar),
-                mangaTitle = mangaTitle,
-                chapterTitle = chapterTitle,
-                navigateUp = navigateUp,
-                bookmarked = bookmarked,
-                onToggleBookmarked = onToggleBookmarked,
-                onOpenInWebView = onOpenInWebView,
-                onOpenInBrowser = onOpenInBrowser,
-                onShare = onShare,
-            )
+                    .fillMaxWidth()
+                    .windowInsetsPadding(insets.only(WindowInsetsSides.Horizontal))
+                    .padding(horizontal = BarMargin),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                ReaderStatusRow(backgroundColor = backgroundColor)
+                ReaderTopBar(
+                    modifier = Modifier
+                        .widthIn(max = BarMaxWidth)
+                        .clip(BarShape)
+                        .background(backgroundColor)
+                        .glassEdge(BarShape)
+                        .clickable(onClick = onClickTopAppBar)
+                        .consumeWindowInsets(insets),
+                    mangaTitle = mangaTitle,
+                    chapterTitle = chapterTitle,
+                    navigateUp = navigateUp,
+                    bookmarked = bookmarked,
+                    onToggleBookmarked = onToggleBookmarked,
+                    onOpenInWebView = onOpenInWebView,
+                    onOpenInBrowser = onOpenInBrowser,
+                    onShare = onShare,
+                )
+            }
         }
 
         if (!chapterNavigatorType.isHorizontal()) {
@@ -150,7 +170,14 @@ fun ReaderAppBars(
             enter = slideInVertically(readerBarsSlideAnimationSpec) { it } + fadeIn(readerBarsFadeAnimationSpec),
             exit = slideOutVertically(readerBarsSlideAnimationSpec) { it } + fadeOut(readerBarsFadeAnimationSpec),
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .windowInsetsPadding(insets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
+                    .padding(bottom = BarMargin),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),
+            ) {
                 if (chapterNavigatorType.isHorizontal()) {
                     ChapterNavigator(
                         type = chapterNavigatorType,
@@ -166,10 +193,13 @@ fun ReaderAppBars(
                 }
                 ReaderBottomBar(
                     modifier = Modifier
+                        .padding(horizontal = BarMargin)
+                        .widthIn(max = BarMaxWidth)
                         .fillMaxWidth()
+                        .clip(BarShape)
                         .background(backgroundColor)
-                        .padding(horizontal = MaterialTheme.padding.small)
-                        .windowInsetsPadding(WindowInsets.navigationBars),
+                        .glassEdge(BarShape)
+                        .padding(horizontal = MaterialTheme.padding.small, vertical = 4.dp),
                     onClickSettings = onClickSettings,
                     autoScrolling = autoScrolling,
                     onToggleAutoScroll = onToggleAutoScroll,

@@ -32,4 +32,37 @@ class WordingTest {
         // A real mister stays one
         Wording.polish("MISTER SMITH", "Tuan Smith", "id") shouldBe "Tuan Smith"
     }
+
+    @Test
+    fun `Sayings do not go word by word`() {
+        Wording.polish("LET'S CALL IT A DAY.", "Anggap saja ini sehari.", "id") shouldBe "Cukup sampai di sini dulu."
+        Wording.polish("THAT WAS CLOSE!", "Itu sudah dekat!", "id") shouldBe "Nyaris saja!"
+        Wording.polish("SO WHAT?", "Jadi apa?", "id") shouldBe "Terus kenapa?"
+        Wording.polish("어쩔 수 없지…", "Saya tidak bisa menahannya...", "id") shouldBe "Mau bagaimana lagi..."
+        Wording.polish("SO WHAT? HE IS OLD.", "Jadi apa? Dia sudah tua.", "id") shouldBe "Terus kenapa? Dia sudah tua."
+        Wording.polish("SO WHAT IS IT?", "Jadi apa itu?", "id") shouldBe "Jadi apa itu?"
+        Wording.polish("SO WHAT?", "¿Y qué?", "es") shouldBe "¿Y qué?"
+    }
+
+    @Test
+    fun `Stiff words become natural ones`() {
+        Wording.polish("Are you sure?", "Apakah Anda yakin?", "id") shouldBe "Kamu yakin?"
+        Wording.polish("I wonder if he comes", "Aku tidak tahu apakah dia datang", "id") shouldBe
+            "Aku tidak tahu apa dia datang"
+        Wording.polish("What are you doing here?!", "Apa yang kamu lakukan di sini?!", "id") shouldBe
+            "Kamu sedang apa di sini?!"
+        Wording.polish("As expected of the hero", "Seperti yang diharapkan dari pahlawan", "id") shouldBe
+            "Memang pahlawan"
+        Wording.polish("I trust you.", "Aku mempercayai kamu.", "id") shouldBe "Aku mempercayaimu."
+        Wording.polish("They and you", "Mereka kamu.", "id") shouldBe "Mereka kamu."
+        Wording.polish("형, 가자", "Saudaraku, ayo pergi", "id") shouldBe "Kak, ayo pergi"
+    }
+
+    @Test
+    fun `Friends talk like friends when that is on`() {
+        Wording.polish("x", "Aku tidak tahu bagaimana.", "id", casual = true) shouldBe "Aku nggak tahu gimana."
+        Wording.polish("x", "Tidak!", "id", casual = true) shouldBe "Tidak!"
+        Wording.polish("x", "Yang Mulia, aku tidak tahu.", "id", casual = true) shouldBe "Yang Mulia, aku tidak tahu."
+        Wording.polish("x", "Aku tidak tahu.", "id") shouldBe "Aku tidak tahu."
+    }
 }

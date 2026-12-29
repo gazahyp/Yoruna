@@ -4,9 +4,12 @@ import android.content.pm.ApplicationInfo
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.net.http.SslError
+import android.os.Build
 import android.os.Message
 import android.os.SystemClock
 import android.view.ViewGroup
+import android.view.Window
+import android.view.WindowManager
 import android.webkit.JsPromptResult
 import android.webkit.JsResult
 import android.webkit.RenderProcessGoneDetail
@@ -16,7 +19,14 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -33,8 +43,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.core.net.toUri
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -345,6 +361,7 @@ fun WebViewScreenContent(
     }
 
     val background = MaterialTheme.colorScheme.background.toArgb()
+    val fullScreen = remember { WebFullScreen() }
 
     fun setUp(webView: WebView) {
         webView.setDefaultSettings()
@@ -359,6 +376,16 @@ fun WebViewScreenContent(
         }
 
         webView.setUserAgent(headers["user-agent"] ?: defaultUserAgentProvider())
+
+        val density = webView.resources.displayMetrics.density
+        webView.setOnScrollChangeListener { _, _, top, _, oldTop ->
+            if (windowStack.lastItemOrNull?.webView !== webView) return@setOnScrollChangeListener
+            fullScreen.onScroll(
+                top = top / density,
+                change = (top - oldTop) / density,
+                isLong = webView.contentHeight * density > webView.height * 1.5f,
+            )
+        }
 
         // Without this a file link leaves an empty tab
         webView.setDownloadListener { fileUrl, _, _, _, _ ->
@@ -458,6 +485,8 @@ fun WebViewScreenContent(
     }
 
     BackHandler(windowStack.size > 1, popState)
+    // Added only now, so that it comes before the one of the page
+    if (fullScreen.isPinned) BackHandler { fullScreen.isPinned = false }
 
     val retry = {
         currentWindow.startOver()
@@ -484,144 +513,221 @@ fun WebViewScreenContent(
     // Read again after the switch below was used
     var isBlockingAds by remember(currentUrl) { mutableStateOf(adBlocker.isActiveOn(currentUrl)) }
 
+    // A new page or a problem comes with its address and its buttons
+    LaunchedEffect(currentWindow, currentUrl, currentWindow.failure) { fullScreen.showBars() }
+    val isFull = fullScreen.isOn && currentWindow.failure == null
+    SystemBars(visible = !isFull)
+
     val loadingState = currentWindow.state.loadingState
     val isLoading = loadingState !is LoadingState.Finished && currentWindow.failure == null
 
     Scaffold(
         // The page draws itself. A copy of it in the glass layer makes it flicker.
         glassContent = false,
-        topBar = {
-            WebTopBar(
-                title = currentWindow.state.pageTitle ?: initialTitle,
-                url = currentUrl,
-                isLoading = isLoading,
-                onClose = onNavigateUp,
-                onCloseTab = popState.takeIf { windowStack.size > 1 },
-                onReload = {
-                    if (currentWindow.hasContent && currentWindow.failure == null) navigator.reload() else retry()
-                },
-                onStop = navigator::stopLoading,
-                adCount = currentWindow.adCount,
-                isBlockingAds = isBlockingAds,
-                onBlockAds = {
-                    scope.launch {
-                        adBlocker.setActiveOn(currentUrl, it)
-                        isBlockingAds = adBlocker.isActiveOn(currentUrl)
-                        navigator.reload()
-                    }
-                },
-            )
-        },
-        bottomBar = {
-            WebBottomBar(
-                canGoBack = navigator.canGoBack || currentWindow.isPageBehindFailure,
-                canGoForward = navigator.canGoForward,
-                onBack = {
-                    if (currentWindow.isPageBehindFailure) currentWindow.showPage() else navigator.navigateBack()
-                },
-                onForward = navigator::navigateForward,
-                onShare = { onShare(currentUrl) },
-                onOpenInBrowser = { onOpenInBrowser(currentUrl) },
-                onClearCookies = { onClearCookies(currentUrl) },
-            )
-        },
     ) { contentPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(contentPadding),
-        ) {
-            // We need to key the WebView composable to the window object since simply updating the WebView composable will
-            // not cause it to re-invoke the WebView factory and render the new current window's WebView. This lets us
-            // completely reset the WebView composable when the current window switches.
-            key(currentWindow) {
-                WebView(
-                    state = currentWindow.state,
-                    modifier = Modifier.fillMaxSize(),
-                    navigator = navigator,
-                    onCreated = ::setUp,
-
-                    onDispose = { webView ->
-                        val window = windowStack.items.find { it.webView == webView }
-                        if (window == null) {
-                            // If we couldn't find any window on the stack that owns this WebView, it means that we can
-                            // safely dispose of it because the window containing it has been closed.
-                            webView.destroy()
-                        } else {
-                            // The composable is being disposed but the WebView object is not.
-                            // When the WebView element is recomposed, we will want the WebView to resume from its state
-                            // before it was unmounted, we won't want it to reset back to its original target.
-                            window.state.content = WebContent.NavigatorOnly
-                        }
-                    },
-                    client = webClient,
-                    chromeClient = webChromeClient,
-                    factory = { context ->
-                        currentWindow.webView
-                            ?: WebView(context).also { webView ->
-                                currentWindow.webView = webView
-                                currentWindow.popupMessage?.let {
-                                    initializePopup(webView, it)
-                                }
-                            }
-                    },
+        var topHeight by remember { mutableIntStateOf(0) }
+        var bottomHeight by remember { mutableIntStateOf(0) }
+        val direction = LocalLayoutDirection.current
+        val pagePadding = if (isFull) {
+            PaddingValues()
+        } else {
+            with(LocalDensity.current) {
+                PaddingValues(
+                    start = contentPadding.calculateStartPadding(direction),
+                    top = topHeight.toDp(),
+                    end = contentPadding.calculateEndPadding(direction),
+                    bottom = bottomHeight.toDp(),
                 )
             }
-
-            key(currentWindow) {
-                WebStatusCover(
-                    hasContent = currentWindow.hasContent,
-                    failure = currentWindow.failure,
-                    host = currentUrl.toUri().host?.removePrefix("www.") ?: currentUrl,
-                    attempt = currentWindow.attempt,
-                    isSwitchingDns = isSwitchingDns,
-                    onRetry = retry,
-                    onSwitchDns = {
-                        scope.launch {
-                            isSwitchingDns = true
-                            val isSwitched = onSwitchDns()
-                            isSwitchingDns = false
-                            if (isSwitched) retry()
-                        }
-                        Unit
-                    }.takeIf { canSwitchDns() },
-                    onOpenInBrowser = { onOpenInBrowser(currentUrl) },
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
-
-            WebProgress(
-                loadingState = loadingState,
-                modifier = Modifier.align(Alignment.TopCenter),
-            )
-
-            CloudflareHelp(
-                visible = showCloudflareHelp && !hideCloudflareHelp,
-                onOpen = { uriHandler.openUri(Constants.URL_HELP) },
-                onClose = { hideCloudflareHelp = true },
-                modifier = Modifier.align(Alignment.BottomCenter),
-            )
-
-            BlockedPageMessage(
-                host = blockedPage?.url?.toUri()?.host?.removePrefix("www."),
-                isPopup = blockedPage?.isPopup == true,
-                onOpen = {
-                    blockedPage?.let { page ->
-                        page.url.toUri().host?.let(wantedPages::add)
-                        if (page.isPopup) {
-                            windowStack.push(
-                                WebViewWindow(WebContent.Url(page.url), page.url, WebViewNavigator(coroutineScope)),
-                            )
-                        } else {
-                            navigator.loadUrl(page.url)
-                        }
-                    }
-                    blockedPage = null
-                },
-                onClose = { blockedPage = null },
-                modifier = Modifier.align(Alignment.BottomCenter),
-            )
         }
+        Box(Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(pagePadding),
+            ) {
+                // We need to key the WebView composable to the window object since simply updating the WebView composable will
+                // not cause it to re-invoke the WebView factory and render the new current window's WebView. This lets us
+                // completely reset the WebView composable when the current window switches.
+                key(currentWindow) {
+                    WebView(
+                        state = currentWindow.state,
+                        modifier = Modifier.fillMaxSize(),
+                        navigator = navigator,
+                        onCreated = ::setUp,
+
+                        onDispose = { webView ->
+                            val window = windowStack.items.find { it.webView == webView }
+                            if (window == null) {
+                                // If we couldn't find any window on the stack that owns this WebView, it means that we can
+                                // safely dispose of it because the window containing it has been closed.
+                                webView.destroy()
+                            } else {
+                                // The composable is being disposed but the WebView object is not.
+                                // When the WebView element is recomposed, we will want the WebView to resume from its state
+                                // before it was unmounted, we won't want it to reset back to its original target.
+                                window.state.content = WebContent.NavigatorOnly
+                            }
+                        },
+                        client = webClient,
+                        chromeClient = webChromeClient,
+                        factory = { context ->
+                            currentWindow.webView
+                                ?: WebView(context).also { webView ->
+                                    currentWindow.webView = webView
+                                    currentWindow.popupMessage?.let {
+                                        initializePopup(webView, it)
+                                    }
+                                }
+                        },
+                    )
+                }
+
+                key(currentWindow) {
+                    WebStatusCover(
+                        hasContent = currentWindow.hasContent,
+                        failure = currentWindow.failure,
+                        host = currentUrl.toUri().host?.removePrefix("www.") ?: currentUrl,
+                        attempt = currentWindow.attempt,
+                        isSwitchingDns = isSwitchingDns,
+                        onRetry = retry,
+                        onSwitchDns = {
+                            scope.launch {
+                                isSwitchingDns = true
+                                val isSwitched = onSwitchDns()
+                                isSwitchingDns = false
+                                if (isSwitched) retry()
+                            }
+                            Unit
+                        }.takeIf { canSwitchDns() },
+                        onOpenInBrowser = { onOpenInBrowser(currentUrl) },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+
+                WebProgress(
+                    loadingState = loadingState,
+                    modifier = Modifier.align(Alignment.TopCenter),
+                )
+
+                CloudflareHelp(
+                    visible = showCloudflareHelp && !hideCloudflareHelp,
+                    onOpen = { uriHandler.openUri(Constants.URL_HELP) },
+                    onClose = { hideCloudflareHelp = true },
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                )
+
+                BlockedPageMessage(
+                    host = blockedPage?.url?.toUri()?.host?.removePrefix("www."),
+                    isPopup = blockedPage?.isPopup == true,
+                    onOpen = {
+                        blockedPage?.let { page ->
+                            page.url.toUri().host?.let(wantedPages::add)
+                            if (page.isPopup) {
+                                windowStack.push(
+                                    WebViewWindow(WebContent.Url(page.url), page.url, WebViewNavigator(coroutineScope)),
+                                )
+                            } else {
+                                navigator.loadUrl(page.url)
+                            }
+                        }
+                        blockedPage = null
+                    },
+                    onClose = { blockedPage = null },
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                )
+            }
+
+            AnimatedVisibility(
+                visible = !isFull,
+                enter = slideInVertically { -it },
+                exit = slideOutVertically { -it },
+                modifier = Modifier.align(Alignment.TopCenter),
+            ) {
+                WebTopBar(
+                    modifier = Modifier.onSizeChanged { topHeight = it.height },
+                    title = currentWindow.state.pageTitle ?: initialTitle,
+                    url = currentUrl,
+                    isLoading = isLoading,
+                    onClose = onNavigateUp,
+                    onCloseTab = popState.takeIf { windowStack.size > 1 },
+                    onReload = {
+                        if (currentWindow.hasContent && currentWindow.failure == null) navigator.reload() else retry()
+                    },
+                    onStop = navigator::stopLoading,
+                    adCount = currentWindow.adCount,
+                    isBlockingAds = isBlockingAds,
+                    onBlockAds = {
+                        scope.launch {
+                            adBlocker.setActiveOn(currentUrl, it)
+                            isBlockingAds = adBlocker.isActiveOn(currentUrl)
+                            navigator.reload()
+                        }
+                    },
+                )
+            }
+            AnimatedVisibility(
+                visible = !isFull,
+                enter = slideInVertically { it },
+                exit = slideOutVertically { it },
+                modifier = Modifier.align(Alignment.BottomCenter),
+            ) {
+                WebBottomBar(
+                    canGoBack = navigator.canGoBack || currentWindow.isPageBehindFailure,
+                    canGoForward = navigator.canGoForward,
+                    onBack = {
+                        if (currentWindow.isPageBehindFailure) currentWindow.showPage() else navigator.navigateBack()
+                    },
+                    onForward = navigator::navigateForward,
+                    onShare = { onShare(currentUrl) },
+                    onOpenInBrowser = { onOpenInBrowser(currentUrl) },
+                    onClearCookies = { onClearCookies(currentUrl) },
+                    onFullScreen = { fullScreen.isPinned = true },
+                    modifier = Modifier.onSizeChanged { bottomHeight = it.height },
+                )
+            }
+            if (isFull && fullScreen.isPinned) {
+                LeaveFullScreen(
+                    onClick = { fullScreen.isPinned = false },
+                    modifier = Modifier.align(Alignment.BottomEnd),
+                )
+            }
+        }
+    }
+}
+
+/** Hides the clock and the buttons of the phone too. They come back with a swipe from the edge. */
+@Composable
+private fun SystemBars(visible: Boolean) {
+    val window = LocalActivity.current?.window ?: return
+    LaunchedEffect(window, visible) {
+        window.useCutout(!visible)
+        val bars = WindowCompat.getInsetsController(window, window.decorView)
+        if (visible) {
+            bars.show(WindowInsetsCompat.Type.systemBars())
+        } else {
+            bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            bars.hide(WindowInsetsCompat.Type.systemBars())
+        }
+    }
+    DisposableEffect(window) {
+        onDispose {
+            window.useCutout(false)
+            WindowCompat.getInsetsController(window, window.decorView).show(WindowInsetsCompat.Type.systemBars())
+        }
+    }
+}
+
+/** Without this a black bar stays next to the camera when the bars are gone. */
+private fun Window.useCutout(use: Boolean) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return
+    val mode = if (use) {
+        WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+    } else {
+        WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT
+    }
+    if (attributes.layoutInDisplayCutoutMode != mode) {
+        attributes = attributes.apply { layoutInDisplayCutoutMode = mode }
     }
 }
 

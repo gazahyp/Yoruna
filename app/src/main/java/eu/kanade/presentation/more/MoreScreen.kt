@@ -1,5 +1,6 @@
 package eu.kanade.presentation.more
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -249,11 +250,10 @@ private fun YorunaHeader() {
                 .glassCard(RoundedCornerShape(26.dp)),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(
-                painter = painterResource(R.drawable.ic_yoruna),
+            Image(
+                painter = painterResource(R.drawable.ic_yoruna_3d),
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(56.dp),
+                modifier = Modifier.size(70.dp),
             )
         }
         Column(modifier = Modifier.padding(start = 18.dp)) {

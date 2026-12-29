@@ -53,14 +53,15 @@ fun GlobalSearchCardRow(
 }
 
 @Composable
-private fun MangaItem(
+internal fun MangaItem(
     title: String,
     cover: MangaCover,
     isFavorite: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
+    modifier: Modifier = Modifier.width(96.dp),
 ) {
-    Box(modifier = Modifier.width(96.dp)) {
+    Box(modifier = modifier) {
         MangaComfortableGridItem(
             title = title,
             titleMaxLines = 3,

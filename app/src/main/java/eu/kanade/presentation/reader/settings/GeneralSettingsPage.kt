@@ -246,4 +246,8 @@ private fun TranslationSettings(viewModel: ReaderSettingsViewModel) {
             )
         }
     }
+    CheckboxItem(
+        label = stringResource(MR.strings.pref_translate_casual),
+        pref = preferences.translateCasual,
+    )
 }

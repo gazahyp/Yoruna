@@ -28,6 +28,7 @@ import logcat.LogPriority
 import tachiyomi.core.common.util.system.logcat
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -56,11 +57,15 @@ class AppUpdateDownloader(
     /** The user stopped this one, so it does not start again by itself. */
     private var cancelledVersion: String? = null
 
+    /** Counts every start and stop, so that a download that ends late does not change what a newer one shows. */
+    private val attempt = AtomicInteger()
+
     fun start(version: String, link: String) = start(version, link, onlyUnmetered = false)
 
     private fun start(version: String, link: String, onlyUnmetered: Boolean) {
         val current = state.value
         if (current.version == version && current.stage == Stage.Downloading) return
+        attempt.incrementAndGet()
         state.value = State(version, Stage.Downloading)
         context.cancelNotification(Notifications.ID_APP_UPDATE_RESULT)
         AppUpdateWorker.start(context, version, link, onlyUnmetered)
@@ -76,6 +81,7 @@ class AppUpdateDownloader(
 
     fun cancel() {
         cancelledVersion = state.value.version
+        attempt.incrementAndGet()
         AppUpdateWorker.stop(context)
         state.value = State()
     }
@@ -121,6 +127,7 @@ class AppUpdateDownloader(
 
     /** Only for [AppUpdateWorker]. */
     suspend fun download(version: String, link: String) = lock.withLock {
+        val mine = attempt.get()
         state.value = State(version, Stage.Downloading)
         try {
             withContext(Dispatchers.IO) {
@@ -137,11 +144,12 @@ class AppUpdateDownloader(
             }
             state.value = State(version, Stage.Downloaded)
         } catch (e: CancellationException) {
-            state.value = State()
+            if (attempt.get() == mine) state.value = State()
             throw e
         } catch (e: Exception) {
             logcat(LogPriority.ERROR, e)
-            state.update { it.copy(stage = Stage.Failed) }
+            val isFull = folder.usableSpace < MIN_FREE_BYTES
+            state.update { it.copy(stage = Stage.Failed, isStorageFull = isFull) }
             throw e
         }
     }
@@ -188,6 +196,8 @@ class AppUpdateDownloader(
         val downloaded: Long = 0,
         /** 0 or less while it is not known. */
         val total: Long = 0,
+        /** Why it failed, when trying again would not help. */
+        val isStorageFull: Boolean = false,
     ) {
         val progress: Float
             get() = if (total > 0) (downloaded.toFloat() / total).coerceIn(0f, 1f) else 0f
@@ -205,5 +215,6 @@ class AppUpdateDownloader(
 
     private companion object {
         const val MAX_FAILURES = 4
+        const val MIN_FREE_BYTES = 20L * 1024 * 1024
     }
 }

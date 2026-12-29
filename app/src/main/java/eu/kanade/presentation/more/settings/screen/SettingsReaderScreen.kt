@@ -124,6 +124,11 @@ object SettingsReaderScreen : SearchableSettings {
                     subtitle = stringResource(MR.strings.pref_translate_glossary_summary),
                     onClick = { showGlossary = true },
                 ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = readerPreferences.translateCasual,
+                    title = stringResource(MR.strings.pref_translate_casual),
+                    subtitle = stringResource(MR.strings.pref_translate_casual_summary),
+                ),
                 Preference.PreferenceItem.ListPreference(
                     preference = readerPreferences.translateTextSize,
                     entries = ReaderPreferences.TranslateTextSize.entries.associateWith { stringResource(it.titleRes) },

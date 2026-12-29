@@ -50,7 +50,7 @@ internal fun LibraryTabs(
             .fillMaxWidth()
             .selectableGroup(),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
     ) {
         itemsIndexed(categories) { index, category ->
             CategoryPill(

@@ -44,6 +44,7 @@ import eu.kanade.tachiyomi.ui.browse.source.browse.BrowseSourceScreen
 import eu.kanade.tachiyomi.ui.browse.source.globalsearch.GlobalSearchScreen
 import eu.kanade.tachiyomi.ui.category.CategoryScreen
 import eu.kanade.tachiyomi.ui.home.HomeScreen
+import eu.kanade.tachiyomi.ui.journal.ComicJournal
 import eu.kanade.tachiyomi.ui.manga.notes.MangaNotesScreen
 import eu.kanade.tachiyomi.ui.manga.track.TrackInfoDialogHomeScreen
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
@@ -121,6 +122,15 @@ class MangaScreen(
                 navigator.push(SimilarMangaScreen(successState.manga.title, similar.orEmpty().map { it.id }))
             },
             onReviewsClicked = { navigator.push(ReviewsScreen(successState.manga.title)) }.takeIf { !isHidden },
+            journal = {
+                val next = viewModel.getNextUnreadChapter()
+                ComicJournal(
+                    manga = successState.manga,
+                    chapters = remember(successState.chapters) { successState.chapters.map { it.chapter } },
+                    next = next,
+                    onRead = { continueReading(context, next) },
+                )
+            },
             snackbarHostState = viewModel.snackbarHostState,
             nextUpdate = successState.manga.expectedNextUpdate,
             isTabletUi = isTabletUi(),

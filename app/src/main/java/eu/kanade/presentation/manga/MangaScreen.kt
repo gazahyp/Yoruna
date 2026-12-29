@@ -86,6 +86,7 @@ fun MangaScreen(
     onSimilarClicked: (Manga) -> Unit,
     onMoreSimilarClicked: () -> Unit,
     onReviewsClicked: (() -> Unit)?,
+    journal: @Composable () -> Unit,
     snackbarHostState: SnackbarHostState,
     nextUpdate: Instant?,
     isTabletUi: Boolean,
@@ -147,6 +148,7 @@ fun MangaScreen(
             onSimilarClicked = onSimilarClicked,
             onMoreSimilarClicked = onMoreSimilarClicked,
             onReviewsClicked = onReviewsClicked,
+            journal = journal,
             snackbarHostState = snackbarHostState,
             nextUpdate = nextUpdate,
             chapterSwipeStartAction = chapterSwipeStartAction,
@@ -188,6 +190,7 @@ fun MangaScreen(
             onSimilarClicked = onSimilarClicked,
             onMoreSimilarClicked = onMoreSimilarClicked,
             onReviewsClicked = onReviewsClicked,
+            journal = journal,
             snackbarHostState = snackbarHostState,
             chapterSwipeStartAction = chapterSwipeStartAction,
             chapterSwipeEndAction = chapterSwipeEndAction,
@@ -232,6 +235,7 @@ private fun MangaScreenSmallImpl(
     onSimilarClicked: (Manga) -> Unit,
     onMoreSimilarClicked: () -> Unit,
     onReviewsClicked: (() -> Unit)?,
+    journal: @Composable () -> Unit,
     snackbarHostState: SnackbarHostState,
     nextUpdate: Instant?,
     chapterSwipeStartAction: LibraryPreferences.ChapterSwipeAction,
@@ -341,7 +345,13 @@ private fun MangaScreenSmallImpl(
         },
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         floatingActionButton = {
-            val isFABVisible = state.hasUnreadChapters && !isAnySelected
+            // The page has the same button already, as long as the user sees it
+            val isJournalVisible by remember {
+                derivedStateOf {
+                    chapterListState.layoutInfo.visibleItemsInfo.any { it.key == MangaScreenItem.JOURNAL }
+                }
+            }
+            val isFABVisible = state.hasUnreadChapters && !isAnySelected && !isJournalVisible
             SmallExtendedFloatingActionButton(
                 text = {
                     Text(
@@ -417,6 +427,13 @@ private fun MangaScreenSmallImpl(
                     }
 
                     item(
+                        key = MangaScreenItem.JOURNAL,
+                        contentType = MangaScreenItem.JOURNAL,
+                    ) {
+                        journal()
+                    }
+
+                    item(
                         key = MangaScreenItem.SIMILAR,
                         contentType = MangaScreenItem.SIMILAR,
                     ) {
@@ -488,6 +505,7 @@ fun MangaScreenLargeImpl(
     onSimilarClicked: (Manga) -> Unit,
     onMoreSimilarClicked: () -> Unit,
     onReviewsClicked: (() -> Unit)?,
+    journal: @Composable () -> Unit,
     snackbarHostState: SnackbarHostState,
     nextUpdate: Instant?,
     chapterSwipeStartAction: LibraryPreferences.ChapterSwipeAction,
@@ -656,6 +674,7 @@ fun MangaScreenLargeImpl(
                             onEditIntervalClicked = onEditIntervalClicked,
                             onEditCategory = onEditCategoryClicked,
                         )
+                        journal()
                         SimilarMangaRow(
                             similar = similar,
                             onClick = onSimilarClicked,

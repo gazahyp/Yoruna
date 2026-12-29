@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.ui.library
 
+import android.content.Context
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.util.fastAny
 import androidx.compose.ui.util.fastFilter
@@ -17,6 +18,7 @@ import eu.kanade.core.util.fastFilterNot
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.chapter.interactor.SetReadStatus
 import eu.kanade.domain.manga.interactor.UpdateManga
+import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.library.components.LibraryToolbarTitle
 import eu.kanade.presentation.manga.DownloadAction
 import eu.kanade.tachiyomi.data.cache.CoverCache
@@ -25,6 +27,9 @@ import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.online.HttpSource
+import eu.kanade.tachiyomi.ui.journal.AutoShelf
+import eu.kanade.tachiyomi.ui.journal.ReadingStatus
+import eu.kanade.tachiyomi.ui.journal.ReadingStatuses
 import eu.kanade.tachiyomi.util.chapter.getNextUnread
 import eu.kanade.tachiyomi.util.removeCovers
 import kotlinx.coroutines.CoroutineScope
@@ -49,6 +54,7 @@ import mihon.core.common.utils.mutate
 import mihon.core.metro.AppCoroutineScope
 import mihon.domain.library.model.search.QueryNode
 import mihon.feature.library.matches
+import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.preference.CheckboxState
 import tachiyomi.core.common.preference.TriState
 import tachiyomi.core.common.util.lang.SubscriberGate
@@ -98,6 +104,9 @@ class LibraryViewModel(
     private val downloadManager: DownloadManager,
     private val downloadCache: DownloadCache,
     private val trackerManager: TrackerManager,
+    private val context: Context,
+    private val uiPreferences: UiPreferences,
+    private val readingStatuses: ReadingStatuses,
 ) : ViewModel() {
 
     private val subscriberGate = SubscriberGate()
@@ -143,15 +152,19 @@ class LibraryViewModel(
         .distinctUntilChanged()
         .flatMapLatest { needsTracks -> if (needsTracks) getTracksPerManga.subscribe() else flowOf(emptyMap()) }
 
+    // Null when the shelves that fill themselves are off
+    private val shelfStatuses = uiPreferences.autoShelves.changes()
+        .flatMapLatest { isOn -> if (isOn) readingStatuses.changes() else flowOf(null) }
+
     // Shared separately so search, selection and dialog changes still reach [state] before the
     // first query result
     private val library = combine(
         searchQuery.debounce(0.25.seconds),
-        getCategories.subscribe(),
+        combine(getCategories.subscribe(), shelfStatuses, ::Pair),
         getFavoritesFlow(),
         combine(tracks, getTrackingFiltersFlow(), ::Pair),
         getLibraryItemPreferencesFlow(),
-    ) { searchQuery, categories, favorites, (tracksMap, trackingFilters), itemPreferences ->
+    ) { searchQuery, (categories, shelfStatuses), favorites, (tracksMap, trackingFilters), itemPreferences ->
         val showSystemCategory = favorites.any { it.libraryManga.categories.contains(0) }
         val filteredFavorites = favorites
             .applyFilters(tracksMap, trackingFilters, itemPreferences)
@@ -171,6 +184,8 @@ class LibraryViewModel(
             favorites = filteredFavorites,
             tracksMap = tracksMap,
             loggedInTrackerIds = trackingFilters.keys,
+            // A search shows every match once
+            shelfStatuses = shelfStatuses.takeIf { searchQuery.isNullOrEmpty() },
         )
     }
         .distinctUntilChanged()
@@ -179,6 +194,7 @@ class LibraryViewModel(
                 data = data,
                 groupedFavorites = data.favorites
                     .applyGrouping(data.categories, data.showSystemCategory)
+                    .plus(data.shelfStatuses?.let { data.favorites.toShelves(it) }.orEmpty())
                     .applySort(data.favoritesById, data.tracksMap, data.loggedInTrackerIds),
             )
         }
@@ -299,6 +315,22 @@ class LibraryViewModel(
         }
         return categories.filter { showSystemCategory || !it.isSystemCategory }
             .associateWith { groupCache[it.id]?.toList().orEmpty() }
+    }
+
+    /** The shelves that have something on them, as if they were categories. */
+    private fun List<LibraryItem>.toShelves(
+        statuses: Map<String, ReadingStatus>,
+    ): Map<Category, List</* LibraryItem */ Long>> {
+        val now = System.currentTimeMillis()
+        val items = groupBy { item ->
+            val status = statuses[ReadingStatuses.keyOf(item.libraryManga.manga)]
+            AutoShelf.of(item.libraryManga, status, now)
+        }
+        val sort = LibrarySort(LibrarySort.Type.LastRead, LibrarySort.Direction.Descending)
+        return AutoShelf.entries.mapNotNull { shelf ->
+            val ids = items[shelf]?.map { it.id } ?: return@mapNotNull null
+            Category(shelf.id, context.stringResource(shelf.title), order = Long.MAX_VALUE, flags = sort.flag) to ids
+        }.toMap()
     }
 
     private fun Map<Category, List</* LibraryItem */ Long>>.applySort(
@@ -783,6 +815,7 @@ class LibraryViewModel(
         val favorites: List<LibraryItem> = emptyList(),
         val tracksMap: Map</* Manga */ Long, List<Track>> = emptyMap(),
         val loggedInTrackerIds: Set<Long> = emptySet(),
+        val shelfStatuses: Map<String, ReadingStatus>? = null,
     ) {
         val favoritesById by lazy { favorites.associateBy { it.id } }
     }
@@ -810,6 +843,10 @@ class LibraryViewModel(
         )
 
         val activeCategory: Category? = displayedCategories.getOrNull(coercedActiveCategoryIndex)
+
+        /** Null for a shelf that fills itself, which nothing outside the library knows. */
+        val activeRealCategory: Category?
+            get() = activeCategory?.takeIf { AutoShelf.of(it.id) == null }
 
         val isLibraryEmpty = libraryData.favorites.isEmpty()
 

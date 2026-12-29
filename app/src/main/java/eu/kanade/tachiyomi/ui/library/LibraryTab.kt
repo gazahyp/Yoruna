@@ -39,6 +39,7 @@ import eu.kanade.tachiyomi.data.library.LibraryUpdateWorker
 import eu.kanade.tachiyomi.ui.browse.source.globalsearch.GlobalSearchScreen
 import eu.kanade.tachiyomi.ui.category.CategoryScreen
 import eu.kanade.tachiyomi.ui.home.HomeScreen
+import eu.kanade.tachiyomi.ui.journal.PickScreen
 import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.manga.MangaScreen
 import eu.kanade.tachiyomi.ui.more.NewUpdateScreen
@@ -151,8 +152,9 @@ data object LibraryTab : Tab {
                     onClickAppUpdate = { appUpdate?.let { navigator.push(NewUpdateScreen(it)) } },
                     onClickFilter = { viewModel.showSettingsDialog() },
                     onClickDisplay = { viewModel.showSettingsDialog(showDisplay = true) },
-                    onClickRefresh = { scope.launch { onClickRefresh(state.activeCategory) } },
+                    onClickRefresh = { scope.launch { onClickRefresh(state.activeRealCategory) } },
                     onClickGlobalUpdate = { scope.launch { onClickRefresh(null) } },
+                    onClickPickForMe = { navigator.push(PickScreen()) },
                     onClickOpenRandomManga = {
                         scope.launch {
                             val randomItem = viewModel.getRandomLibraryItemForCurrentCategory()
@@ -236,7 +238,7 @@ data object LibraryTab : Tab {
                             viewModel.toggleRangeSelection(category, manga)
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         },
-                        onRefresh = { onClickRefresh(state.activeCategory) },
+                        onRefresh = { onClickRefresh(state.activeRealCategory) },
                         onGlobalSearchClicked = {
                             navigator.push(GlobalSearchScreen(viewModel.state.value.searchQuery ?: ""))
                         },

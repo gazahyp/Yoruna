@@ -47,6 +47,7 @@ class LibraryUpdateNotifier(
     private val context: Context,
     private val securityPreferences: SecurityPreferences,
     private val sourceManager: SourceManager,
+    private val chapterDigest: ChapterDigest,
 ) {
 
     private val percentFormatter = NumberFormat.getPercentInstance().apply {
@@ -181,6 +182,8 @@ class LibraryUpdateNotifier(
      * @param updates a list of manga with new updates.
      */
     suspend fun showUpdateNotifications(updates: List<Pair<Manga, Array<Chapter>>>) {
+        if (chapterDigest.collect(updates.associate { (manga, chapters) -> manga.id to chapters.size })) return
+
         // Parent group notification
         context.notify(
             Notifications.ID_NEW_CHAPTERS,
@@ -231,6 +234,33 @@ class LibraryUpdateNotifier(
                     )
                 },
             )
+        }
+    }
+
+    /** The one notification of the day, with the number of new chapters of every entry. */
+    fun showDigest(found: List<Pair<Manga, Int>>) {
+        val chapters = found.sumOf { it.second }
+        context.notify(
+            Notifications.ID_NEW_CHAPTERS,
+            Notifications.CHANNEL_NEW_CHAPTERS,
+        ) {
+            setContentTitle(context.pluralStringResource(MR.plurals.notification_chapters_generic, chapters, chapters))
+            setContentText(
+                context.pluralStringResource(MR.plurals.notification_new_chapters_summary, found.size, found.size),
+            )
+            if (!securityPreferences.hideNotificationContent.get()) {
+                setStyle(
+                    NotificationCompat.BigTextStyle().bigText(
+                        found.joinToString("\n") { (manga, count) ->
+                            "${manga.title.chop(NOTIF_TITLE_MAX_LEN)} (+$count)"
+                        },
+                    ),
+                )
+            }
+            setSmallIcon(R.drawable.ic_yoruna)
+            setLargeIcon(notificationBitmap)
+            setContentIntent(getNotificationIntent())
+            setAutoCancel(true)
         }
     }
 

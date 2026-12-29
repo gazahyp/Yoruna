@@ -114,6 +114,8 @@ object SettingsLibraryScreen : SearchableSettings {
     ): Preference.PreferenceGroup {
         val context = LocalContext.current
 
+        val uiPreferences = context.appGraph.uiPreferences
+        val isDigest by uiPreferences.chapterDigest.collectAsState()
         val autoUpdateIntervalPref = libraryPreferences.autoUpdateInterval
         val autoUpdateCategoriesPref = libraryPreferences.updateCategories
         val autoUpdateCategoriesExcludePref = libraryPreferences.updateCategoriesExclude
@@ -200,6 +202,25 @@ object SettingsLibraryScreen : SearchableSettings {
                         MANGA_OUTSIDE_RELEASE_PERIOD to stringResource(MR.strings.pref_update_only_in_release_period),
                     ),
                     title = stringResource(MR.strings.pref_library_update_smart_update),
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = uiPreferences.chapterDigest,
+                    title = stringResource(MR.strings.digest_title),
+                    subtitle = stringResource(MR.strings.digest_summary),
+                    onValueChanged = {
+                        context.appGraph.chapterDigest.onSettingsChanged(it, uiPreferences.chapterDigestHour.get())
+                        true
+                    },
+                ),
+                Preference.PreferenceItem.ListPreference(
+                    preference = uiPreferences.chapterDigestHour,
+                    entries = listOf(7, 9, 12, 15, 17, 19, 21).associateWith { "%02d:00".format(it) },
+                    title = stringResource(MR.strings.digest_hour),
+                    visible = isDigest,
+                    onValueChanged = {
+                        context.appGraph.chapterDigest.onSettingsChanged(true, it)
+                        true
+                    },
                 ),
                 Preference.PreferenceItem.SwitchPreference(
                     preference = libraryPreferences.newShowUpdatesCount,

@@ -15,8 +15,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.components.TabbedDialog
 import eu.kanade.presentation.components.TabbedDialogPaddings
+import eu.kanade.tachiyomi.ui.journal.AutoShelf
 import eu.kanade.tachiyomi.ui.library.LibrarySettingsViewModel
 import eu.kanade.tachiyomi.util.system.isReleaseBuildType
 import mihon.icons.materialsymbols.MaterialSymbols
@@ -162,6 +164,15 @@ private fun ColumnScope.SortPage(
     category: Category?,
     viewModel: LibrarySettingsViewModel,
 ) {
+    if (category != null && AutoShelf.of(category.id) != null) {
+        Text(
+            text = stringResource(MR.strings.shelf_sort_info),
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
+        )
+        return
+    }
+
     val trackers by viewModel.trackersFlow.collectAsState()
     val sortingMode = category.sort.type
     val sortDescending = !category.sort.isAscending
@@ -336,5 +347,9 @@ private fun ColumnScope.DisplayPage(
     CheckboxItem(
         label = stringResource(MR.strings.action_display_show_number_of_items),
         pref = viewModel.libraryPreferences.categoryNumberOfItems,
+    )
+    CheckboxItem(
+        label = stringResource(MR.strings.shelf_setting),
+        pref = viewModel.uiPreferences.autoShelves,
     )
 }

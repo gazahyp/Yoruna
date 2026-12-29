@@ -69,6 +69,16 @@ class UiPreferences(
     /** See [eu.kanade.domain.manga.SecretManga]. */
     val secretManga: Preference<Set<String>> = preferenceStore.getStringSet("secret_manga", emptySet())
 
+    /** See [eu.kanade.tachiyomi.ui.journal.StorySoFar]. */
+    val storySoFar: Preference<Boolean> = preferenceStore.getBoolean("story_so_far", true)
+
+    /** See [eu.kanade.tachiyomi.ui.journal.AutoShelf]. */
+    val autoShelves: Preference<Boolean> = preferenceStore.getBoolean("library_auto_shelves", true)
+
+    /** See [eu.kanade.tachiyomi.data.library.ChapterDigest]. */
+    val chapterDigest: Preference<Boolean> = preferenceStore.getBoolean("chapter_digest_daily", false)
+    val chapterDigestHour: Preference<Int> = preferenceStore.getInt("chapter_digest_hour", 19)
+
     companion object {
         fun dateFormat(format: String, locale: Locale): DateTimeFormatter = when (format) {
             "" -> DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT).withLocale(locale)

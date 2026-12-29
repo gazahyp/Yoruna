@@ -1,0 +1,17 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="432"
+    android:viewportHeight="432">
+    <group android:translateX="0" android:translateY="0">
+        <group>
+            <!-- Leaves the gap around the moon and the fold of the book see-through. -->
+            <clip-path android:pathData="M0,0V432H432V0ZM287.4,191.4A77,77 0 1,1 215.3,99.1A11,11 0 0,1 220.0,119.8A40,40 0 0,0 268.5,181.9A11,11 0 0,1 287.4,191.4Z" />
+            <clip-path android:pathData="M0,0H213.0V432H0ZM219.0,0H432V432H219.0Z" />
+            <path android:pathData="M216.0,214.0C236.0,196.0 266.0,190.0 300.0,190.0Q316.0,190.0 316.0,206.0V252.0Q316.0,268.0 300.0,268.0C266.0,268.0 236.0,274.0 216.0,292.0C196.0,274.0 166.0,268.0 132.0,268.0Q116.0,268.0 116.0,252.0V206.0Q116.0,190.0 132.0,190.0C166.0,190.0 196.0,196.0 216.0,214.0Z" android:fillColor="#FFFFFFFF" />
+        </group>
+        <path android:pathData="M124.0,278.0H140.0C170.0,278.0 197.6,284.0 216.0,302.0C234.4,284.0 262.0,278.0 292.0,278.0H308.0" android:strokeColor="#FFFFFFFF" android:strokeWidth="6" android:strokeLineCap="round" />
+        <path android:pathData="M124.0,291.0H140.0C170.0,291.0 197.6,297.0 216.0,315.0C234.4,297.0 262.0,291.0 292.0,291.0H308.0" android:strokeColor="#FFFFFFFF" android:strokeWidth="6" android:strokeLineCap="round" />
+        <path android:pathData="M276.7,189.2A66,66 0 1,1 214.8,110.1A51,51 0 0,0 276.7,189.2Z" android:fillColor="#FFFFFFFF" android:strokeColor="#FFFFFFFF" android:strokeWidth="8" android:strokeLineJoin="round" />
+    </group>
+</vector>

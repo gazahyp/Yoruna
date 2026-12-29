@@ -54,6 +54,7 @@ fun LibraryToolbar(
     onClickDisplay: () -> Unit,
     onClickRefresh: () -> Unit,
     onClickGlobalUpdate: () -> Unit,
+    onClickPickForMe: () -> Unit,
     onClickOpenRandomManga: () -> Unit,
     searchQuery: String?,
     onSearchQueryChange: (String?) -> Unit,
@@ -77,6 +78,7 @@ fun LibraryToolbar(
         onClickDisplay = onClickDisplay,
         onClickRefresh = onClickRefresh,
         onClickGlobalUpdate = onClickGlobalUpdate,
+        onClickPickForMe = onClickPickForMe,
         onClickOpenRandomManga = onClickOpenRandomManga,
         scrollBehavior = scrollBehavior,
     )
@@ -95,6 +97,7 @@ private fun LibraryRegularToolbar(
     onClickDisplay: () -> Unit,
     onClickRefresh: () -> Unit,
     onClickGlobalUpdate: () -> Unit,
+    onClickPickForMe: () -> Unit,
     onClickOpenRandomManga: () -> Unit,
     scrollBehavior: TopAppBarScrollBehavior?,
 ) {
@@ -158,6 +161,10 @@ private fun LibraryRegularToolbar(
                     } else {
                         AppBar.OverflowAction(title = displayTitle, onClick = onClickDisplay)
                     },
+                    AppBar.OverflowAction(
+                        title = stringResource(MR.strings.pick_title),
+                        onClick = onClickPickForMe,
+                    ),
                     AppBar.OverflowAction(
                         title = stringResource(MR.strings.action_update_library),
                         onClick = onClickGlobalUpdate,

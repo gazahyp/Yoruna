@@ -73,6 +73,7 @@ class DownloadManager(
      */
     suspend fun pauseDownloads() {
         downloader.pause()
+        DownloadWorker.cancel(context)
     }
 
     /**
@@ -81,6 +82,7 @@ class DownloadManager(
     suspend fun clearQueue() {
         downloader.clearQueue()
         downloader.stop()
+        DownloadWorker.cancel(context)
     }
 
     /**

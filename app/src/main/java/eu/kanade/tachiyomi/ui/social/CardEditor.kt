@@ -207,7 +207,7 @@ internal fun NameField(modifier: Modifier = Modifier) {
  * @param keys what the picture depends on, next to its shape.
  */
 @Composable
-private fun CardEditor(
+internal fun CardEditor(
     name: String,
     draw: (suspend (ShareCards.Shape) -> Bitmap)?,
     keys: Array<Any?>,

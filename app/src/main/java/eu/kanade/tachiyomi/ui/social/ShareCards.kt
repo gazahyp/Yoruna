@@ -33,6 +33,8 @@ import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.saver.Image
 import eu.kanade.tachiyomi.data.saver.ImageSaver
 import eu.kanade.tachiyomi.data.saver.Location
+import eu.kanade.tachiyomi.ui.journal.ReadingPace
+import eu.kanade.tachiyomi.ui.journal.ReadingRecap
 import eu.kanade.tachiyomi.util.system.toShareIntent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -121,6 +123,43 @@ class ShareCards(
                     }
                     val genres = profile.genres.take(3)
                     if (genres.isNotEmpty()) add(text(genres.joinToString(" \u2022 "), 38f, maxLines = 1))
+                }
+                stack(blocks)
+            }
+        }
+    }
+
+    /** @param period such as "December 2026". */
+    suspend fun recap(name: String, period: String, recap: ReadingRecap, covers: List<Bitmap?>, shape: Shape): Bitmap {
+        return withContext(Dispatchers.Default) {
+            draw(shape, covers.firstOrNull()) {
+                val none = context.stringResource(MR.strings.not_applicable)
+                val time = ReadingPace.toMinutes(recap.millis).minutes.toDurationString(context, none)
+                val run = context.pluralStringResource(MR.plurals.day, recap.longestRun, recap.longestRun)
+                val blocks = buildList {
+                    val heading = context.stringResource(MR.strings.recap_card)
+                    add(text(if (name.isBlank()) heading else "$heading \u2022 $name", 38f, color = SOFT))
+                    add(text(period, size = 76f, isBold = true, maxLines = 1))
+                    add(
+                        numbers(
+                            time to context.stringResource(MR.strings.social_card_time),
+                            recap.chapters.toString() to context.stringResource(MR.strings.social_card_chapters),
+                        ),
+                    )
+                    add(
+                        numbers(
+                            recap.comics.size.toString() to context.stringResource(MR.strings.social_card_comics),
+                            recap.days.toString() to context.stringResource(MR.strings.recap_card_days),
+                        ),
+                    )
+                    if (recap.longestRun > 1) {
+                        add(text(context.stringResource(MR.strings.recap_card_run, run), 42f, isBold = true))
+                    }
+                    if (covers.isNotEmpty()) {
+                        add(text(context.stringResource(MR.strings.recap_card_top), 38f, color = SOFT))
+                        add(covers(covers, if (shape == Shape.Story) 440 else 300))
+                        add(text(recap.comics.first().title, 38f, maxLines = if (shape == Shape.Story) 2 else 1))
+                    }
                 }
                 stack(blocks)
             }

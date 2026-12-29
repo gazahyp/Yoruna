@@ -107,12 +107,19 @@ class SyncWorker(private val context: Context, workerParams: WorkerParameters) :
         val received = File(folder, "received.tachibk")
         val merged = File(folder, "merged.tachibk")
         try {
-            if (!preferences.syncWriting.get()) {
-                val input = context.contentResolver.openInputStream(shared) ?: throw IOException("No sync file")
-                input.use { from -> received.outputStream().use { from.copyTo(it) } }
-                // A new file is still empty
-                if (received.length() > 0 && received.hash() != preferences.lastSyncWritten.get()) {
-                    removed += backupDecoder.decodeMetadata(received.toUri()).backup.backupRemovedTitles
+            val input = context.contentResolver.openInputStream(shared) ?: throw IOException("No sync file")
+            input.use { from -> received.outputStream().use { from.copyTo(it) } }
+            // A new file is still empty
+            if (received.length() > 0 && received.hash() != preferences.lastSyncWritten.get()) {
+                val metadata = try {
+                    backupDecoder.decodeMetadata(received.toUri())
+                } catch (e: IOException) {
+                    // Only half there, since this phone was stopped while it wrote. Otherwise it's from another phone.
+                    if (!preferences.syncWriting.get()) throw e
+                    null
+                }
+                if (metadata != null) {
+                    removed += metadata.backup.backupRemovedTitles
                     getFavorites.await().filter { removed.includes(it) }
                         .forEach { updateManga.awaitUpdateFavorite(it.id, false) }
                     restorerFactory.create(notifier, isSync = true)

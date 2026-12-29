@@ -116,10 +116,8 @@ class Downloader(
     @Volatile
     var isPaused: Boolean = false
 
-    init {
-        scope.launch(Dispatchers.Main, CoroutineStart.UNDISPATCHED) {
-            addAllToQueue(withContext(Dispatchers.IO) { store.restore() })
-        }
+    private val restoring = scope.launch(Dispatchers.Main, CoroutineStart.UNDISPATCHED) {
+        addAllToQueue(withContext(Dispatchers.IO) { store.restore() })
     }
 
     /**
@@ -128,7 +126,11 @@ class Downloader(
      *
      * @return true if the downloader is started, false otherwise.
      */
-    suspend fun start(): Boolean = lock.withLock { startLocked() }
+    suspend fun start(): Boolean {
+        // The system may start the app only for this, before the queue is back
+        restoring.join()
+        return lock.withLock { startLocked() }
+    }
 
     /**
      * Stops the downloader.
@@ -355,7 +357,8 @@ class Downloader(
         if (chapters.isEmpty()) return false
 
         val source = sourceManager.get(manga.source) as? HttpSource ?: return false
-        val wasEmpty = queueState.value.isEmpty()
+        // Failed chapters keep waiting in the queue, which must not hold up new ones
+        val wasIdle = queueState.value.all { it.status == Download.State.ERROR }
         val chaptersToQueue = withContext(Dispatchers.IO) {
             val downloadedChapterIds = provider.findDownloadedChapterIds(chapters, manga, source)
             val queuedChapterIds = queueState.value.mapTo(HashSet()) { it.chapter.id }
@@ -376,7 +379,7 @@ class Downloader(
             addAllToQueue(chaptersToQueue)
 
             // Start downloader if needed
-            if (autoStart && wasEmpty) {
+            if (autoStart && wasIdle) {
                 val queuedDownloads = queueState.value.count { it.source !is UnmeteredSource }
                 val maxDownloadsFromSource = queueState.value
                     .groupBy { it.source }

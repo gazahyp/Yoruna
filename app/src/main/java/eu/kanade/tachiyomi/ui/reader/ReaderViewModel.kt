@@ -43,6 +43,9 @@ import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.ui.bookmark.PageBookmark
 import eu.kanade.tachiyomi.ui.bookmark.PageBookmarkStore
+import eu.kanade.tachiyomi.ui.journal.PanelGallery
+import eu.kanade.tachiyomi.ui.journal.ReadingJournal
+import eu.kanade.tachiyomi.ui.journal.StorySoFar
 import eu.kanade.tachiyomi.ui.reader.loader.ChapterLoader
 import eu.kanade.tachiyomi.ui.reader.loader.DataSaver
 import eu.kanade.tachiyomi.ui.reader.loader.DownloadPageLoader
@@ -159,6 +162,9 @@ class ReaderViewModel(
     val pageBookmarks: PageBookmarkStore,
     private val dataSaver: DataSaver,
     private val readingGoal: ReadingGoal,
+    private val readingJournal: ReadingJournal,
+    private val storySoFar: StorySoFar,
+    private val panelGallery: PanelGallery,
     private val pageTranslator: PageTranslator,
     private val chapterTranslations: ChapterTranslations,
 ) : ViewModel() {
@@ -242,6 +248,9 @@ class ReaderViewModel(
     private var pendingProgressSave: Job? = null
 
     private var chapterToDownload: Download? = null
+
+    /** The pages that were looked at last, to tell the story after a long break. */
+    private val lastPages = ArrayDeque<ReaderPage>()
 
     private var unfilteredChapterList: List<Chapter>? = null
 
@@ -398,6 +407,10 @@ class ReaderViewModel(
                 incognitoMode = getIncognitoState.await(manga.source)
                 mutableState.update { it.copy(manga = manga, source = source) }
                 if (chapterId == -1L) chapterId = initialChapterId
+
+                storySoFar.load(manga)?.takeIf { storySoFar.takeTurn(manga) }?.let { story ->
+                    mutableState.update { it.copy(dialog = Dialog.Story(story)) }
+                }
 
                 loader = ChapterLoader(
                     context,
@@ -594,6 +607,12 @@ class ReaderViewModel(
         val selectedChapter = page.chapter
         val pages = selectedChapter.pages ?: return
 
+        if (lastPages.lastOrNull() !== page) {
+            lastPages.remove(page)
+            lastPages.addLast(page)
+            if (lastPages.size > StorySoFar.PAGES) lastPages.removeFirst()
+        }
+
         // Save last page read and mark as read if needed
         updateChapterProgress(selectedChapter, page)
 
@@ -755,6 +774,7 @@ class ReaderViewModel(
     }
 
     private suspend fun updateChapterProgressOnComplete(readerChapter: ReaderChapter) {
+        manga?.let { readingJournal.add(it, chapters = 1) }
         updateTrackChapterRead(readerChapter)
         deleteChapterIfNeeded(readerChapter)
 
@@ -804,7 +824,18 @@ class ReaderViewModel(
 
             upsertHistory.await(HistoryUpdate(chapterId, endTime, sessionReadDuration))
             if (readingGoal.add(sessionReadDuration)) context.toast(MR.strings.reading_goal_reached)
+            manga?.let { readingJournal.add(it, millis = sessionReadDuration) }
         }
+    }
+
+    /** Keeps the last pages for [StorySoFar], unless the reading is private. */
+    fun saveStory() {
+        val manga = manga ?: return
+        if (incognitoMode) return
+        val pages = lastPages.filter { it.status == Page.State.Ready }
+        val chapterName = pages.lastOrNull()?.chapter?.chapter?.name ?: return
+        val streams = pages.mapNotNull { it.stream }
+        appScope.launch(Dispatchers.IO) { storySoFar.save(manga, chapterName, streams) }
     }
 
     /**
@@ -1249,6 +1280,29 @@ class ReaderViewModel(
         }
     }
 
+    /** Puts the part of [page] that the user cut out in the gallery. */
+    fun likePanel(panel: Bitmap, page: ReaderPage) {
+        addToGallery(page) { panelGallery.add(panel, it) }
+    }
+
+    fun likePage(page: ReaderPage, isTranslated: Boolean) {
+        addToGallery(page) { panelGallery.add(streamOf(page, isTranslated), it) }
+    }
+
+    private fun addToGallery(page: ReaderPage, add: suspend (PageBookmark) -> Unit) {
+        val place = bookmarkOf(page) ?: return
+        viewModelScope.launch {
+            try {
+                add(place)
+                context.toast(MR.strings.gallery_added)
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                logcat(LogPriority.WARN, e) { "Could not add to the gallery" }
+                context.toast(MR.strings.gallery_add_failed)
+            }
+        }
+    }
+
     fun closeDialog() {
         mutableState.update { it.copy(dialog = null) }
     }
@@ -1458,6 +1512,7 @@ class ReaderViewModel(
         data class Share(val page: ReaderPage?) : Dialog
         data object Card : Dialog
         data class Panel(val page: ReaderPage, val isTranslated: Boolean) : Dialog
+        data class Story(val story: StorySoFar.Story) : Dialog
     }
 
     sealed interface Event {

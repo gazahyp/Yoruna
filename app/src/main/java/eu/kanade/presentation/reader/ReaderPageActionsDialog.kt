@@ -30,6 +30,7 @@ import mihon.icons.materialsymbols.rounded.BookmarkAdd
 import mihon.icons.materialsymbols.rounded.BookmarkRemove
 import mihon.icons.materialsymbols.rounded.ContentCopy
 import mihon.icons.materialsymbols.rounded.Crop
+import mihon.icons.materialsymbols.rounded.Favorite
 import mihon.icons.materialsymbols.rounded.Photo
 import mihon.icons.materialsymbols.rounded.Save
 import mihon.icons.materialsymbols.rounded.Share
@@ -51,6 +52,7 @@ fun ReaderPageActionsDialog(
     onShare: (copyToClipboard: Boolean, isTranslated: Boolean) -> Unit,
     onSave: (isTranslated: Boolean) -> Unit,
     onPanel: (isTranslated: Boolean) -> Unit,
+    onLike: (isTranslated: Boolean) -> Unit,
 ) {
     var showSetCoverDialog by remember { mutableStateOf(false) }
     var withTranslation by remember { mutableStateOf(isTranslated) }
@@ -80,6 +82,15 @@ fun ReaderPageActionsDialog(
                 subtitle = stringResource(MR.strings.share_panel_summary),
                 icon = MaterialSymbols.Rounded.Crop,
                 onPreferenceClick = { onPanel(withTranslation) },
+            )
+            TextPreferenceWidget(
+                title = stringResource(MR.strings.gallery_add),
+                subtitle = stringResource(MR.strings.gallery_add_summary),
+                icon = MaterialSymbols.Rounded.Favorite,
+                onPreferenceClick = {
+                    onLike(withTranslation)
+                    onDismissRequest()
+                },
             )
             Row(
                 modifier = Modifier.padding(bottom = 16.dp),

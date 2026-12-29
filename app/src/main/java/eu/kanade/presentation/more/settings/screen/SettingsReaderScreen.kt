@@ -310,6 +310,11 @@ object SettingsReaderScreen : SearchableSettings {
                     preference = readerPreferences.alwaysShowChapterTransition,
                     title = stringResource(MR.strings.pref_always_show_chapter_transition),
                 ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = LocalContext.current.appGraph.uiPreferences.storySoFar,
+                    title = stringResource(MR.strings.story_title),
+                    subtitle = stringResource(MR.strings.story_summary),
+                ),
             ),
         )
     }

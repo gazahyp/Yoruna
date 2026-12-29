@@ -27,7 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -58,10 +58,10 @@ import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.screens.EmptyScreen
 import tachiyomi.presentation.core.screens.LoadingScreen
 
-private val CardShape = RoundedCornerShape(22.dp)
+internal val CardShape = RoundedCornerShape(22.dp)
 
-/** Everything that was bookmarked: single pages and whole chapters. */
-class BookmarksScreen : Screen() {
+/** Everything that the user kept: single pages, whole chapters, and the pictures they like. */
+class BookmarksScreen(private val start: Int = PAGES) : Screen() {
 
     @Composable
     override fun Content() {
@@ -72,7 +72,20 @@ class BookmarksScreen : Screen() {
         val viewModel = metroViewModel<BookmarksViewModel>()
         val pages by viewModel.pages.collectAsState()
         val chapters by viewModel.chapters.collectAsState()
-        var showChapters by rememberSaveable { mutableStateOf(false) }
+        val gallery by viewModel.gallery.collectAsState()
+        var tab by rememberSaveable { mutableIntStateOf(start) }
+        val openPage = { place: PageBookmark ->
+            scope.launch {
+                val chapter = viewModel.findChapter(place)
+                if (chapter == null) {
+                    context.toast(MR.strings.page_bookmark_not_found)
+                } else {
+                    context.startActivity(
+                        ReaderActivity.newIntent(context, chapter.mangaId, chapter.id, place.page),
+                    )
+                }
+            }
+        }
 
         Scaffold(
             topBar = { scrollBehavior ->
@@ -87,12 +100,12 @@ class BookmarksScreen : Screen() {
                 SingleChoiceSegmentedButtonRow(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                 ) {
-                    listOf(MR.strings.bookmarked_pages, MR.strings.bookmarked_chapters)
+                    listOf(MR.strings.bookmarked_pages, MR.strings.bookmarked_chapters, MR.strings.gallery_short)
                         .forEachIndexed { index, title ->
                             SegmentedButton(
-                                selected = showChapters == (index == 1),
-                                onClick = { showChapters = index == 1 },
-                                shape = SegmentedButtonDefaults.itemShape(index = index, count = 2),
+                                selected = tab == index,
+                                onClick = { tab = index },
+                                shape = SegmentedButtonDefaults.itemShape(index = index, count = 3),
                             ) {
                                 Text(stringResource(title))
                             }
@@ -104,8 +117,8 @@ class BookmarksScreen : Screen() {
                     end = 16.dp,
                     bottom = contentPadding.calculateBottomPadding() + 16.dp,
                 )
-                if (showChapters) {
-                    ChapterList(
+                when (tab) {
+                    CHAPTERS -> ChapterList(
                         items = chapters,
                         contentPadding = listPadding,
                         onClick = {
@@ -114,32 +127,28 @@ class BookmarksScreen : Screen() {
                             )
                         },
                     )
-                } else {
-                    PageGrid(
+                    GALLERY -> GalleryGrid(
+                        items = gallery,
+                        contentPadding = listPadding,
+                        fileOf = viewModel::fileOf,
+                        onOpen = { openPage(it.place) },
+                        onRemove = viewModel::remove,
+                    )
+                    else -> PageGrid(
                         items = pages,
                         contentPadding = listPadding,
-                        onClick = { item ->
-                            scope.launch {
-                                val chapter = viewModel.findChapter(item.bookmark)
-                                if (chapter == null) {
-                                    context.toast(MR.strings.page_bookmark_not_found)
-                                } else {
-                                    context.startActivity(
-                                        ReaderActivity.newIntent(
-                                            context,
-                                            chapter.mangaId,
-                                            chapter.id,
-                                            item.bookmark.page,
-                                        ),
-                                    )
-                                }
-                            }
-                        },
+                        onClick = { openPage(it.bookmark) },
                         onRemove = { viewModel.remove(it.bookmark) },
                     )
                 }
             }
         }
+    }
+
+    companion object {
+        const val PAGES = 0
+        const val CHAPTERS = 1
+        const val GALLERY = 2
     }
 }
 
@@ -236,7 +245,7 @@ private fun ChapterList(
 }
 
 @Composable
-private fun ItemTitle(text: String) {
+internal fun ItemTitle(text: String) {
     Text(
         text = text,
         color = MaterialTheme.colorScheme.onSurface,
@@ -248,7 +257,7 @@ private fun ItemTitle(text: String) {
 }
 
 @Composable
-private fun ItemDetail(text: String) {
+internal fun ItemDetail(text: String) {
     Text(
         text = text,
         color = MaterialTheme.colorScheme.onSurfaceVariant,

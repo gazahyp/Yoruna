@@ -18,6 +18,7 @@ enum class EditCoverAction {
 enum class MangaScreenItem {
     INFO_BOX,
     ACTION_ROW,
+    JOURNAL,
     DESCRIPTION_WITH_TAG,
     SIMILAR,
     REVIEWS,

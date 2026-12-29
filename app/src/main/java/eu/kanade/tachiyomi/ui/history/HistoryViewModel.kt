@@ -13,6 +13,8 @@ import eu.kanade.core.util.insertSeparators
 import eu.kanade.domain.manga.interactor.UpdateManga
 import eu.kanade.domain.track.interactor.AddTracks
 import eu.kanade.presentation.history.HistoryUiModel
+import eu.kanade.tachiyomi.ui.journal.ReadingJournal
+import eu.kanade.tachiyomi.ui.journal.StorySoFar
 import eu.kanade.tachiyomi.util.lang.toLocalDate
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -32,6 +34,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
+import kotlinx.coroutines.withContext
 import logcat.LogPriority
 import mihon.core.metro.AppCoroutineScope
 import tachiyomi.core.common.preference.CheckboxState
@@ -66,10 +69,12 @@ class HistoryViewModel(
     private val getManga: GetManga,
     private val getNextChapters: GetNextChapters,
     private val libraryPreferences: LibraryPreferences,
+    private val readingJournal: ReadingJournal,
     private val removeHistory: RemoveHistory,
     private val setMangaCategories: SetMangaCategories,
     private val updateManga: UpdateManga,
     private val sourceManager: SourceManager,
+    private val storySoFar: StorySoFar,
 ) : ViewModel() {
 
     private val subscriberGate = SubscriberGate()
@@ -142,6 +147,11 @@ class HistoryViewModel(
     fun removeAllFromHistory(mangaId: Long) {
         viewModelScope.launch {
             removeHistory.await(mangaId)
+            val manga = getManga.await(mangaId) ?: return@launch
+            withContext(Dispatchers.IO) {
+                readingJournal.remove(manga)
+                storySoFar.remove(manga)
+            }
         }
     }
 
@@ -149,6 +159,10 @@ class HistoryViewModel(
         viewModelScope.launch {
             val result = removeHistory.awaitAll()
             if (!result) return@launch
+            withContext(Dispatchers.IO) {
+                readingJournal.clear()
+                storySoFar.clear()
+            }
             _events.send(Event.HistoryCleared)
         }
     }

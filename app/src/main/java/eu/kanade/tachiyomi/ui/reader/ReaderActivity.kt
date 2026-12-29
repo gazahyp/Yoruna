@@ -80,6 +80,7 @@ import eu.kanade.tachiyomi.databinding.ReaderActivityBinding
 import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.ui.base.activity.BaseActivity
 import eu.kanade.tachiyomi.ui.bookmark.isBookmarked
+import eu.kanade.tachiyomi.ui.journal.StoryDialog
 import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.reader.ReaderViewModel.SetAsCoverResult.AddToLibraryFirst
 import eu.kanade.tachiyomi.ui.reader.ReaderViewModel.SetAsCoverResult.Error
@@ -374,6 +375,7 @@ class ReaderActivity : BaseActivity() {
                     onShare = viewModel::shareImage,
                     onSave = viewModel::saveImage,
                     onPanel = { isTranslated -> viewModel.openPanelDialog(page, isTranslated) },
+                    onLike = { isTranslated -> viewModel.likePage(page, isTranslated) },
                 )
             }
             is ReaderViewModel.Dialog.Share -> {
@@ -409,7 +411,11 @@ class ReaderActivity : BaseActivity() {
                     onDismissRequest = onDismissRequest,
                     onShare = { viewModel.exportPanel(it, page, isShared = true) },
                     onSave = { viewModel.exportPanel(it, page, isShared = false) },
+                    onLike = { viewModel.likePanel(it, page) },
                 )
+            }
+            is ReaderViewModel.Dialog.Story -> {
+                StoryDialog((state.dialog as ReaderViewModel.Dialog.Story).story, onDismissRequest)
             }
             null -> {}
         }
@@ -428,6 +434,7 @@ class ReaderActivity : BaseActivity() {
 
     override fun onPause() {
         viewModel.saveHistory()
+        viewModel.saveStory()
         super.onPause()
     }
 
@@ -833,7 +840,7 @@ class ReaderActivity : BaseActivity() {
     private fun setProgressDialog(show: Boolean) {
         if (show) {
             viewModel.showLoadingDialog()
-        } else {
+        } else if (viewModel.state.value.dialog == ReaderViewModel.Dialog.Loading) {
             viewModel.closeDialog()
         }
     }

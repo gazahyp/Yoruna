@@ -1,6 +1,5 @@
 package eu.kanade.presentation.more
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -26,7 +25,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -34,7 +32,6 @@ import androidx.compose.ui.unit.dp
 import eu.kanade.domain.ui.ReadingGoal
 import eu.kanade.presentation.more.settings.widget.SwitchPreferenceWidget
 import eu.kanade.presentation.more.settings.widget.TextPreferenceWidget
-import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.updater.AppUpdateDownloader
 import eu.kanade.tachiyomi.ui.more.DownloadQueueState
 import mihon.icons.materialsymbols.MaterialSymbols
@@ -46,6 +43,7 @@ import mihon.icons.materialsymbols.rounded.Download
 import mihon.icons.materialsymbols.rounded.Eyeglasses2
 import mihon.icons.materialsymbols.rounded.Group
 import mihon.icons.materialsymbols.rounded.Info
+import mihon.icons.materialsymbols.rounded.LocalLibrary
 import mihon.icons.materialsymbols.rounded.MusicNote
 import mihon.icons.materialsymbols.rounded.QueryStats
 import mihon.icons.materialsymbols.rounded.Settings
@@ -82,6 +80,7 @@ fun MoreScreen(
     musicAdBlock: Boolean,
     onMusicAdBlockChange: (Boolean) -> Unit,
     onClickSocial: () -> Unit,
+    onClickJournal: () -> Unit,
     onClickMusic: () -> Unit,
     onClickBookmarks: () -> Unit,
     onClickDownloadQueue: () -> Unit,
@@ -146,6 +145,12 @@ fun MoreScreen(
             }
             item {
                 MenuGroup {
+                    TextPreferenceWidget(
+                        title = stringResource(MR.strings.journal_title),
+                        subtitle = stringResource(MR.strings.journal_summary),
+                        icon = MaterialSymbols.Rounded.LocalLibrary,
+                        onPreferenceClick = onClickJournal,
+                    )
                     TextPreferenceWidget(
                         title = stringResource(MR.strings.social_title),
                         subtitle = stringResource(MR.strings.social_summary),
@@ -244,18 +249,7 @@ private fun YorunaHeader() {
         modifier = Modifier.padding(start = 24.dp, top = 28.dp, end = 24.dp, bottom = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            modifier = Modifier
-                .size(76.dp)
-                .glassCard(RoundedCornerShape(26.dp)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Image(
-                painter = painterResource(R.drawable.ic_yoruna_3d),
-                contentDescription = null,
-                modifier = Modifier.size(70.dp),
-            )
-        }
+        YorunaLogo(size = 76.dp)
         Column(modifier = Modifier.padding(start = 18.dp)) {
             Text(
                 text = stringResource(MR.strings.app_name),

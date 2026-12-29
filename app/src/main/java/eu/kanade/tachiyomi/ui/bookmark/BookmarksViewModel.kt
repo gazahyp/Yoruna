@@ -7,6 +7,8 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
+import eu.kanade.tachiyomi.ui.journal.GalleryItem
+import eu.kanade.tachiyomi.ui.journal.PanelGallery
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -32,6 +34,7 @@ class BookmarksViewModel(
     private val store: PageBookmarkStore,
     private val getManga: GetMangaByUrlAndSourceId,
     private val getChapter: GetChapter,
+    private val panelGallery: PanelGallery,
     getLibraryManga: GetLibraryManga,
     getBookmarkedChapters: GetBookmarkedChaptersByMangaId,
 ) : ViewModel() {
@@ -63,6 +66,16 @@ class BookmarksViewModel(
         }
         .flowOn(Dispatchers.IO)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds.inWholeMilliseconds), null)
+
+    /** Null while loading. */
+    val gallery: StateFlow<List<GalleryItem>?> = panelGallery.items()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds.inWholeMilliseconds), null)
+
+    fun fileOf(item: GalleryItem): File = panelGallery.fileOf(item)
+
+    fun remove(item: GalleryItem) {
+        viewModelScope.launch(Dispatchers.IO) { panelGallery.remove(item) }
+    }
 
     /** The chapter of [bookmark], or null when it's no longer known. */
     suspend fun findChapter(bookmark: PageBookmark): Chapter? = withContext(Dispatchers.IO) {

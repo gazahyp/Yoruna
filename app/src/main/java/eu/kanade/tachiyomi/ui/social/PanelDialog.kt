@@ -52,6 +52,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Close
+import mihon.icons.materialsymbols.rounded.Favorite
 import mihon.icons.materialsymbols.rounded.Save
 import mihon.icons.materialsymbols.rounded.Share
 import tachiyomi.i18n.MR
@@ -70,6 +71,7 @@ fun PanelDialog(
     onDismissRequest: () -> Unit,
     onShare: (Bitmap) -> Unit,
     onSave: (Bitmap) -> Unit,
+    onLike: (Bitmap) -> Unit,
 ) {
     Dialog(
         onDismissRequest = onDismissRequest,
@@ -90,7 +92,7 @@ fun PanelDialog(
                 when (val state = loaded) {
                     Loaded.Loading -> LoadingScreen()
                     Loaded.Failed -> EmptyScreen(MR.strings.decode_image_error)
-                    is Loaded.Ready -> PanelEditor(state.value, onShare, onSave)
+                    is Loaded.Ready -> PanelEditor(state.value, onShare, onSave, onLike)
                 }
             }
         }
@@ -115,7 +117,12 @@ private data class Area(val left: Float, val top: Float, val right: Float, val b
 }
 
 @Composable
-private fun PanelEditor(page: PagePanel, onShare: (Bitmap) -> Unit, onSave: (Bitmap) -> Unit) {
+private fun PanelEditor(
+    page: PagePanel,
+    onShare: (Bitmap) -> Unit,
+    onSave: (Bitmap) -> Unit,
+    onLike: (Bitmap) -> Unit,
+) {
     val scope = rememberCoroutineScope()
     val images = remember(page) { page.tiles.map { it.top to it.bitmap.asImageBitmap() } }
     var view by remember { mutableStateOf(IntSize.Zero) }
@@ -266,6 +273,12 @@ private fun PanelEditor(page: PagePanel, onShare: (Bitmap) -> Unit, onSave: (Bit
             }
         }
         Row {
+            ActionButton(
+                title = stringResource(MR.strings.gallery_add),
+                icon = MaterialSymbols.Rounded.Favorite,
+                onClick = { cut(onLike) },
+                modifier = Modifier.weight(1f),
+            )
             ActionButton(
                 title = stringResource(MR.strings.action_save),
                 icon = MaterialSymbols.Rounded.Save,

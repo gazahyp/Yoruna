@@ -2,6 +2,39 @@
 
 Riwayat sebelum Yoruna ada di [catatan perubahan Mihon](https://github.com/mihonapp/mihon/blob/main/CHANGELOG.md).
 
+## 1.8.0
+
+### ✨ NEW
+
+- Bacaan saya: satu tempat untuk kalender baca, rangkuman, dan saran, buka dari menu Lainnya
+- Cerita sebelumnya: panel terakhir muncul saat komik lama tidak dibuka
+- Galeri panel favorit: simpan halaman yang kamu suka dan lihat semuanya di satu tempat
+- Baca apa hari ini?: pilih suasana dan waktu luang, dapat 3 saran dari pustakamu
+- Paket perjalanan: pilih lama perjalanan, bab yang cukup diunduh sekaligus
+- Status sendiri: Dibaca, Ditunda, Berhenti, atau Tamat, tanpa akun
+- Kalender baca dan rangkuman bulanan atau tahunan yang siap dibagikan
+- Rak otomatis: Hampir tamat, Lama ditinggal, dan Baru mulai
+- Penyimpanan: lihat komik yang paling makan tempat dan hapus unduhannya sekali ketuk
+
+### ⚡ IMPROVED
+
+- Halaman komik: tombol lanjut baca lebih jelas, lengkap dengan perkiraan waktu sampai tamat
+- Bab baru bisa diringkas jadi satu notifikasi per hari, pada jam yang kamu pilih
+- Ikon baru: bulan putih 2D dengan buku, di latar hitam
+- Logo di dalam aplikasi tanpa latar, dengan efek cahaya
+
+### 🔧 FIXED
+
+- Unduhan yang berhenti karena koneksi putus sekarang lanjut sendiri saat tersambung lagi
+- Bab baru tetap terunduh walau ada bab lama yang gagal di antrean
+- Sinkron yang gagal menulis tidak lagi menimpa kemajuan dari HP lain
+- Timer tidur musik yang dibatalkan di detik terakhir tidak lagi menghentikan lagu
+
+### 📌 CATATAN
+
+- Kalender dan perkiraan waktu makin lengkap setelah kamu membaca dengan versi ini
+- Semua data ini tersimpan di HP sendiri
+
 ## 1.7.0
 
 ### ✨ NEW

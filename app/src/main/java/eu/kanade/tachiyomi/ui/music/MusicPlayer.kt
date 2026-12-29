@@ -304,8 +304,11 @@ class MusicPlayer(
                     view.evaluateJavascript(READ_TRACK) { if (continuation.isActive) continuation.resume(it) }
                 }
                 track = MusicTrack.parse(json)
-                sleepTimer?.stopsIn(track, SystemClock.elapsedRealtime())?.let {
+                val timer = sleepTimer
+                timer?.stopsIn(track, SystemClock.elapsedRealtime())?.let {
                     delay(it.seconds)
+                    // Changed at the last moment
+                    if (sleepTimer !== timer) return@let
                     sleepTimer = null
                     pause()
                     // The page may have started the next song just then

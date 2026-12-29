@@ -24,7 +24,10 @@ import eu.kanade.tachiyomi.data.cache.ChapterCache
 import eu.kanade.tachiyomi.data.cache.CoverCache
 import eu.kanade.tachiyomi.data.download.DownloadCache
 import eu.kanade.tachiyomi.data.download.DownloadManager
+import eu.kanade.tachiyomi.data.download.DownloadProvider
 import eu.kanade.tachiyomi.data.download.DownloadWorker
+import eu.kanade.tachiyomi.data.library.ChapterDigest
+import eu.kanade.tachiyomi.data.library.ChapterDigestWorker
 import eu.kanade.tachiyomi.data.library.LibraryUpdateWorker
 import eu.kanade.tachiyomi.data.library.MetadataUpdateWorker
 import eu.kanade.tachiyomi.data.notification.NotificationReceiver
@@ -38,6 +41,10 @@ import eu.kanade.tachiyomi.network.JavaScriptEngine
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.network.NetworkPreferences
 import eu.kanade.tachiyomi.ui.base.delegate.SecureActivityDelegateImpl
+import eu.kanade.tachiyomi.ui.journal.ReadingJournal
+import eu.kanade.tachiyomi.ui.journal.ReadingPace
+import eu.kanade.tachiyomi.ui.journal.ReadingStatuses
+import eu.kanade.tachiyomi.ui.journal.StorySoFar
 import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.music.MusicPlayer
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
@@ -62,9 +69,12 @@ import tachiyomi.domain.backup.service.BackupPreferences
 import tachiyomi.domain.category.interactor.GetCategories
 import tachiyomi.domain.category.interactor.ResetCategoryFlags
 import tachiyomi.domain.download.service.DownloadPreferences
+import tachiyomi.domain.history.interactor.GetNextChapters
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.manga.interactor.GetFavorites
+import tachiyomi.domain.manga.interactor.GetLibraryManga
 import tachiyomi.domain.manga.interactor.GetManga
+import tachiyomi.domain.manga.interactor.GetMangaByUrlAndSourceId
 import tachiyomi.domain.manga.interactor.ResetViewerFlags
 import tachiyomi.domain.source.service.SourceManager
 import tachiyomi.domain.storage.service.StoragePreferences
@@ -82,6 +92,7 @@ interface AppGraph : ViewModelGraph {
     fun inject(baseOAuthLoginActivity: BaseOAuthLoginActivity)
     fun inject(libraryUpdateWorker: LibraryUpdateWorker)
     fun inject(metadataUpdateWorker: MetadataUpdateWorker)
+    fun inject(chapterDigestWorker: ChapterDigestWorker)
     fun inject(backupRestoreWorker: BackupRestoreWorker)
     fun inject(backupCreateWorker: BackupCreateWorker)
     fun inject(syncWorker: SyncWorker)
@@ -112,6 +123,7 @@ interface AppGraph : ViewModelGraph {
     val crashLogUtil: CrashLogUtil
 
     val downloadManager: DownloadManager
+    val downloadProvider: DownloadProvider
 
     val updateChecker: AppUpdateChecker
     val updateDownloader: AppUpdateDownloader
@@ -141,9 +153,17 @@ interface AppGraph : ViewModelGraph {
     val myReviews: MyReviews
     val onlineTranslator: OnlineTranslator
     val secretManga: SecretManga
+    val readingJournal: ReadingJournal
+    val readingPace: ReadingPace
+    val readingStatuses: ReadingStatuses
+    val storySoFar: StorySoFar
+    val chapterDigest: ChapterDigest
 
     val getFavorites: GetFavorites
     val getManga: GetManga
+    val getLibraryManga: GetLibraryManga
+    val getMangaByUrlAndSourceId: GetMangaByUrlAndSourceId
+    val getNextChapters: GetNextChapters
     val getCategories: GetCategories
     val resetViewerFlags: ResetViewerFlags
     val resetCategoryFlags: ResetCategoryFlags

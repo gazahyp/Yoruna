@@ -32,6 +32,7 @@ import eu.kanade.tachiyomi.data.updater.AppUpdateDownloader
 import eu.kanade.tachiyomi.ui.bookmark.BookmarksScreen
 import eu.kanade.tachiyomi.ui.category.CategoryScreen
 import eu.kanade.tachiyomi.ui.download.DownloadQueueScreen
+import eu.kanade.tachiyomi.ui.journal.JournalScreen
 import eu.kanade.tachiyomi.ui.music.MusicPlayer
 import eu.kanade.tachiyomi.ui.setting.SettingsScreen
 import eu.kanade.tachiyomi.ui.social.SocialScreen
@@ -88,6 +89,7 @@ data object MoreTab : Tab {
             musicAdBlock = viewModel.musicAdBlock,
             onMusicAdBlockChange = { viewModel.musicAdBlock = it },
             onClickSocial = { navigator.push(SocialScreen()) },
+            onClickJournal = { navigator.push(JournalScreen()) },
             onClickMusic = viewModel.musicPlayer::open,
             onClickBookmarks = { navigator.push(BookmarksScreen()) },
             onClickDownloadQueue = { navigator.push(DownloadQueueScreen) },

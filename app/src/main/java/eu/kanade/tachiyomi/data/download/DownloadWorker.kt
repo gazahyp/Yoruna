@@ -4,13 +4,16 @@ import android.content.Context
 import android.content.pm.ServiceInfo
 import android.os.Build
 import androidx.lifecycle.asFlow
+import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
 import androidx.work.ForegroundInfo
+import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import androidx.work.workDataOf
 import dev.zacsweers.metro.Inject
 import eu.kanade.tachiyomi.data.notification.Notifications
 import eu.kanade.tachiyomi.util.system.activeNetworkState
@@ -62,8 +65,10 @@ class DownloadWorker(context: Context, workerParams: WorkerParameters) : Corouti
     override suspend fun doWork(): Result {
         var networkIssue = networkIssue()
         if (networkIssue != null) {
+            if (inputData.getBoolean(IS_RESUMING, false)) return Result.retry()
             downloader.stop(networkIssue)
-            return Result.failure()
+            resumeLater()
+            return Result.success()
         }
 
         if (!downloader.start()) return Result.failure()
@@ -82,7 +87,21 @@ class DownloadWorker(context: Context, workerParams: WorkerParameters) : Corouti
             }
         }
 
+        if (networkIssue != null) resumeLater()
         return Result.success()
+    }
+
+    /** Goes on by itself once the connection is back. It waits behind this run, and any other start replaces it. */
+    private fun resumeLater() {
+        val isWifiOnly = downloadPreferences.downloadOnlyOverWifi.get()
+        val network = if (isWifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED
+        val request = OneTimeWorkRequestBuilder<DownloadWorker>()
+            .addTag(TAG)
+            .setInputData(workDataOf(IS_RESUMING to true))
+            .setConstraints(Constraints(requiredNetworkType = network))
+            .build()
+        WorkManager.getInstance(applicationContext)
+            .enqueueUniqueWork(TAG, ExistingWorkPolicy.APPEND_OR_REPLACE, request)
     }
 
     private fun networkIssue(): String? {
@@ -97,6 +116,12 @@ class DownloadWorker(context: Context, workerParams: WorkerParameters) : Corouti
 
     companion object {
         private const val TAG = "Downloader"
+        private const val IS_RESUMING = "is_resuming"
+
+        /** Also ends the wait for a connection. */
+        fun cancel(context: Context) {
+            WorkManager.getInstance(context).cancelUniqueWork(TAG)
+        }
 
         fun start(context: Context) {
             val request = OneTimeWorkRequestBuilder<DownloadWorker>()

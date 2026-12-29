@@ -24,6 +24,7 @@ import eu.kanade.core.util.addOrRemove
 import eu.kanade.core.util.insertSeparators
 import eu.kanade.domain.chapter.interactor.GetAvailableScanlators
 import eu.kanade.domain.chapter.interactor.SetReadStatus
+import eu.kanade.domain.manga.SecretManga
 import eu.kanade.domain.manga.interactor.GetExcludedScanlators
 import eu.kanade.domain.manga.interactor.SetExcludedScanlators
 import eu.kanade.domain.manga.interactor.UpdateManga
@@ -53,6 +54,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -146,6 +148,7 @@ class MangaViewModel(
     private val refreshTracks: RefreshTracks,
     private val coverCache: CoverCache,
     private val recommendations: Recommendations,
+    private val secretManga: SecretManga,
 ) : ViewModel() {
 
     private val subscriberGate = SubscriberGate()
@@ -196,6 +199,9 @@ class MangaViewModel(
     /** Entries that look like this one. Null while they load, empty when there are none. */
     val similar: StateFlow<List<Manga>?>
         field = MutableStateFlow<List<Manga>?>(null)
+
+    /** Whether other sites may not know about this entry. */
+    fun isHidden(manga: Manga): Flow<Boolean> = secretManga.isHiddenAsFlow(manga)
 
     private val downloadStates = MutableStateFlow(emptyMap<Long, Download.State>())
 
@@ -363,7 +369,8 @@ class MangaViewModel(
     }
 
     private suspend fun recommendedTitles(manga: Manga): List<Recommendations.Titles> = try {
-        recommendations.find(manga.title)
+        // The title of a secret entry is not sent to other sites
+        if (secretManga.isHidden(manga)) emptyList() else recommendations.find(manga.title)
     } catch (e: Exception) {
         currentCoroutineContext().ensureActive()
         // The genres still find something
@@ -821,6 +828,7 @@ class MangaViewModel(
             if (!read || successState?.hasLoggedInTrackers == false || autoTrackState == AutoTrackState.NEVER) {
                 return@launch
             }
+            if (manga?.let { secretManga.isHidden(it) } == true) return@launch
 
             refreshTrackers()
 
@@ -1097,6 +1105,8 @@ class MangaViewModel(
         data object SettingsSheet : Dialog
         data object TrackSheet : Dialog
         data object FullCover : Dialog
+        data object Share : Dialog
+        data object Card : Dialog
     }
 
     fun dismissDialog() {
@@ -1117,6 +1127,14 @@ class MangaViewModel(
 
     fun showCoverDialog() {
         dialog.value = Dialog.FullCover
+    }
+
+    fun showShareDialog() {
+        dialog.value = Dialog.Share
+    }
+
+    fun showCardDialog() {
+        dialog.value = Dialog.Card
     }
 
     fun showMigrateDialog(duplicate: Manga) {

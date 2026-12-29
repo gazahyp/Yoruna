@@ -18,6 +18,8 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import dev.zacsweers.metro.Inject
+import eu.kanade.domain.manga.interactor.UpdateManga
+import eu.kanade.tachiyomi.data.backup.BackupDecoder
 import eu.kanade.tachiyomi.data.backup.BackupNotifier
 import eu.kanade.tachiyomi.data.backup.create.BackupCreator
 import eu.kanade.tachiyomi.data.backup.create.BackupOptions
@@ -44,6 +46,7 @@ import okio.buffer
 import okio.source
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.backup.service.BackupPreferences
+import tachiyomi.domain.manga.interactor.GetFavorites
 import tachiyomi.i18n.MR
 import java.io.File
 import java.io.IOException
@@ -65,6 +68,12 @@ class SyncWorker(private val context: Context, workerParams: WorkerParameters) :
     @Inject private lateinit var notifier: BackupNotifier
 
     @Inject private lateinit var preferences: BackupPreferences
+
+    @Inject private lateinit var backupDecoder: BackupDecoder
+
+    @Inject private lateinit var getFavorites: GetFavorites
+
+    @Inject private lateinit var updateManga: UpdateManga
 
     override suspend fun doWork(): Result {
         graph.inject(this)
@@ -92,6 +101,8 @@ class SyncWorker(private val context: Context, workerParams: WorkerParameters) :
     }
 
     private suspend fun sync(shared: Uri) {
+        val now = System.currentTimeMillis()
+        var removed = SyncedLibrary.load(context).removedUntil(now, getFavorites.await())
         val folder = File(context.cacheDir, "sync").apply { mkdirs() }
         val received = File(folder, "received.tachibk")
         val merged = File(folder, "merged.tachibk")
@@ -101,29 +112,36 @@ class SyncWorker(private val context: Context, workerParams: WorkerParameters) :
                 input.use { from -> received.outputStream().use { from.copyTo(it) } }
                 // A new file is still empty
                 if (received.length() > 0 && received.hash() != preferences.lastSyncWritten.get()) {
-                    restorerFactory.create(notifier, isSync = true).restore(received.toUri(), RESTORED)
+                    removed += backupDecoder.decodeMetadata(received.toUri()).backup.backupRemovedTitles
+                    getFavorites.await().filter { removed.includes(it) }
+                        .forEach { updateManga.awaitUpdateFavorite(it.id, false) }
+                    restorerFactory.create(notifier, isSync = true)
+                        .restore(received.toUri(), RESTORED) { removed.includes(it) }
                     context.cancelNotification(Notifications.ID_RESTORE_COMPLETE)
                 }
             }
 
             merged.delete()
             merged.createNewFile()
-            creatorFactory.create(isAutoBackup = false).backup(merged.toUri(), WRITTEN)
+            val favorites = getFavorites.await()
+            removed = removed.cleaned(now, favorites)
+            creatorFactory.create(isAutoBackup = false).backup(merged.toUri(), WRITTEN, removed.toList())
 
-            write(merged, shared)
+            if (write(merged, shared)) SyncedLibrary.of(favorites, removed).save(context)
         } finally {
             folder.deleteRecursively()
         }
     }
 
-    private fun write(merged: File, shared: Uri) {
+    private fun write(merged: File, shared: Uri): Boolean {
         // Someone chose another file or stopped in the meantime
-        if (preferences.syncFile.get() != shared.toString()) return
+        if (preferences.syncFile.get() != shared.toString()) return false
         preferences.syncWriting.set(true)
         val output = context.contentResolver.openOutputStream(shared, "wt") ?: throw IOException("No sync file")
         output.use { to -> merged.inputStream().use { it.copyTo(to) } }
         preferences.lastSyncWritten.set(merged.hash())
         preferences.syncWriting.set(false)
+        return true
     }
 
     private fun File.hash(): String = HashingSource.sha256(source()).use { hashing ->
@@ -164,6 +182,7 @@ class SyncWorker(private val context: Context, workerParams: WorkerParameters) :
             }
             if (file != null) context.contentResolver.takePersistableUriPermission(file, flags)
             preferences.syncFile.set(file?.toString().orEmpty())
+            SyncedLibrary.forget(context)
             preferences.lastSyncWritten.delete()
             preferences.syncWriting.delete()
             preferences.lastSyncTimestamp.delete()

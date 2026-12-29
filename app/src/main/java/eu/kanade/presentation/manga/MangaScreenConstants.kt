@@ -20,6 +20,7 @@ enum class MangaScreenItem {
     ACTION_ROW,
     DESCRIPTION_WITH_TAG,
     SIMILAR,
+    REVIEWS,
     CHAPTER_HEADER,
     CHAPTER,
 }

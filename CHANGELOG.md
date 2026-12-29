@@ -2,19 +2,63 @@
 
 Riwayat sebelum Yoruna ada di [catatan perubahan Mihon](https://github.com/mihonapp/mihon/blob/main/CHANGELOG.md).
 
+## 1.6.0
+
+### ✨ NEW
+
+- Kartu komik: bagikan sampul, nilai, dan komentar singkat sebagai gambar untuk chat atau Story
+- Bagikan daftar komik: kirim satu kategori ke teman lewat QR atau berkas, dan temanmu memilih mana yang ditambahkan
+- Potongan panel: pilih bagian halaman, tutup spoilernya, lalu bagikan
+- Kartu profil baca: rekor, waktu baca, dan komik favorit dalam satu gambar
+- Adu cocok selera: pindai QR teman untuk melihat komik yang sama dan rekomendasi dari pustakanya
+- Ulasan pembaca: ulasan dan diskusi dari AniList di halaman komik
+- Teman AniList: teman sedang baca apa dan nilai yang mereka beri
+
+### ⚡ IMPROVED
+
+- Ikon aplikasi baru yang sederhana dan mudah dikenali
+- Menu bagikan jadi satu tempat untuk komik, bab, dan halaman
+- Mode penyamaran juga menyembunyikan bacaanmu dari pelacak dan AniList, dan tiap komik bisa dirahasiakan
+- Catatan pembaruan di aplikasi sekarang dibagi per bagian
+
+### 🔧 FIXED
+
+- Judul yang dihapus tidak muncul lagi dari HP lain saat sinkron
+- Terjemahan satu bab tetap jalan walau keluar dari layar baca
+
+### 📌 CATATAN
+
+- Teman AniList perlu masuk akun AniList di Pengaturan > Sinkronisasi
+- Supaya judul yang dihapus tidak kembali, semua HP yang disinkronkan perlu Yoruna 1.6.0
+
 ## 1.5.0
+
+### ✨ NEW
 
 - Kamus terjemahan: atur sendiri terjemahan nama dan istilah, misalnya nama tokoh tidak ikut diterjemahkan
 - Tahan gelembung untuk melihat teks aslinya
-- Terjemahkan satu bab sekaligus lewat Pengaturan di layar baca, supaya bisa dibaca tanpa menunggu
+- Terjemahkan satu bab sekaligus, supaya bisa dibaca tanpa menunggu
 - Simpan atau bagikan halaman yang sudah diterjemahkan
-- Jam mulai dan selesai filter malam bisa diatur sendiri
+- Jam filter malam bisa diatur sendiri
 - Rekor membaca: berapa hari berturut-turut target harian tercapai
+
+### ⚡ IMPROVED
+
 - Huruf yang kurang jelas dibaca ulang, supaya lebih jarang salah
 - Terjemahan "Di HP" lebih luwes untuk komik berbahasa Inggris
 - Tulisan tombol di menu halaman tidak lagi terpotong di tengah kata
+
+### 🔧 FIXED
+
 - Kata terjemahan tidak lagi menempel, misalnya "peringkatc"
-- Sisa fitur sinkron dengan iPhone dihapus
+
+### ❌ REMOVED
+
+- Sisa fitur sinkron dengan iPhone
+
+### 📌 CATATAN
+
+- Terjemahan satu bab lewat Google mengirim banyak teks. Kalau Google membatasinya, coba lagi nanti atau pilih "Di HP".
 
 ## 1.4.0
 

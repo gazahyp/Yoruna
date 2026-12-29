@@ -42,6 +42,13 @@ class HistoryRepositoryImpl(
             .awaitAsOne()
     }
 
+    override suspend fun getReadDurationPerManga(): Map<Long, Long> {
+        return database.historyQueries
+            .getReadDurationPerManga { mangaId, readDuration -> mangaId to (readDuration ?: 0L) }
+            .awaitAsList()
+            .toMap()
+    }
+
     override suspend fun getHistoryByMangaId(mangaId: Long): List<History> {
         return database.historyQueries
             .getHistoryByMangaId(mangaId, HistoryMapper::mapHistory)

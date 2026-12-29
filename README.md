@@ -24,6 +24,10 @@ Butuh Android 8.0 ke atas. Aplikasi memberi tahu sendiri saat ada versi baru, da
 - Kamus terjemahan untuk nama dan istilah, terjemahkan satu bab sekaligus, dan teks asli saat gelembung ditahan
 - Filter malam dengan jam sendiri, pengingat istirahat mata, dan grafik waktu baca 7 hari
 - Komik serupa di atas sinopsis, urut dari suara pembaca di AniList
+- Teman & berbagi: kartu komik dan profil baca, daftar komik lewat QR atau berkas, dan adu cocok selera
+- Potong panel dari halaman dan tutup spoilernya sebelum dibagikan
+- Ulasan pembaca dan bacaan teman dari AniList
+- Tiap komik bisa dirahasiakan
 - Target baca harian dengan rekor hari berturut-turut
 - Hemat data: halaman lebih kecil, selalu atau hanya saat memakai data seluler
 - Sinkron antar HP lewat satu berkas, misalnya di Google Drive
@@ -45,7 +49,7 @@ Aplikasi ini tidak menyimpan komik. Daftar ekstensinya dibuat pihak lain dan bis
 - **Pelacakan:** masuk ke layanan di Pengaturan > Sinkronisasi, lalu tambahkan pelacak dari halaman judul.
 - **Pembaruan banyak sekaligus:** memperbarui atau mengunduh sangat banyak judul bisa membebani sumber dan membuat akses Anda dibatasi.
 - **Pindah HP:** buat cadangan di Pengaturan > Data dan penyimpanan, lalu pulihkan di HP baru.
-- **Sinkron antar HP:** di HP pertama buat berkas sinkron di Pengaturan > Data dan penyimpanan, simpan di Google Drive, lalu buka berkas yang sama di HP kedua. Pengaturan dan judul yang dihapus tidak ikut disinkronkan.
+- **Sinkron antar HP:** di HP pertama buat berkas sinkron di Pengaturan > Data dan penyimpanan, simpan di Google Drive, lalu buka berkas yang sama di HP kedua. Judul yang dihapus ikut terhapus di HP lain, asal semua memakai Yoruna 1.6.0 ke atas. Pengaturan tidak ikut disinkronkan.
 - **Situs rusak karena anti iklan:** matikan lewat tombol perisai di halaman itu.
 
 Masih bermasalah? Tulis di [Issues](https://github.com/gazahyp/Yoruna/issues).
@@ -67,7 +71,8 @@ Yoruna dibuat dari kode sumber [Mihon](https://github.com/mihonapp/mihon) v0.21.
 ## Layanan dan komponen lain
 
 - Anti iklan: [adblock-rust](https://github.com/brave/adblock-rust) dari Brave (MPL-2.0), dengan daftar [EasyList dan EasyPrivacy](https://easylist.to) (GPL-3.0 atau CC BY-SA 3.0) serta [ABPindo](https://github.com/ABPindo/indonesianadblockrules) (GPL-3.0 atau CC BY-SA 3.0). Daftar [AdGuard Mobile Ads](https://github.com/AdguardTeam/AdguardFilters) (GPL-3.0) diunduh oleh aplikasi.
-- Komik serupa: [AniList](https://anilist.co). Judul komik (atau nomornya di AniList) dikirim ke sana saat halaman komik dibuka.
+- Komik serupa, ulasan, dan teman: [AniList](https://anilist.co). Judul komik (atau nomornya di AniList) dikirim ke sana saat halaman komik atau ulasannya dibuka. Daftar teman butuh akun AniList, dan nomor akun itu ikut dikirim. Komik yang dirahasiakan tidak dikirim.
+- QR: dibuat dan dibaca di HP dengan [ZXing](https://github.com/zxing/zxing) (Apache-2.0). Kamera hanya dipakai saat memindai.
 - Lirik: [LRCLIB](https://lrclib.net). Judul dan penyanyi lagu dikirim ke sana saat lirik dibuka.
 - Hemat data: [wsrv.nl](https://wsrv.nl), yang mengambil dan mengecilkan halaman. MangaDex memakai gambar kecil miliknya sendiri.
 - Terjemahan: tulisan di halaman dibaca di HP dengan [Google ML Kit](https://developers.google.com/ml-kit), lalu teksnya dikirim ke Google Terjemahan. Gambarnya tidak ikut dikirim. Pilih "Di HP" di pengaturan terjemahan supaya teksnya juga tetap di HP. ML Kit bisa mengirim data pemakaian ke Google.

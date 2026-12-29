@@ -2,6 +2,7 @@ package eu.kanade.domain.track.interactor
 
 import android.content.Context
 import dev.zacsweers.metro.Inject
+import eu.kanade.domain.manga.SecretManga
 import eu.kanade.domain.track.model.toDbTrack
 import eu.kanade.domain.track.model.toDomainTrack
 import eu.kanade.domain.track.service.DelayedTrackingUpdateWorker
@@ -12,6 +13,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import logcat.LogPriority
 import tachiyomi.core.common.util.system.logcat
+import tachiyomi.domain.manga.interactor.GetManga
 import tachiyomi.domain.track.interactor.GetTracks
 import tachiyomi.domain.track.interactor.UpsertTrack
 
@@ -21,12 +23,21 @@ class TrackChapter(
     private val trackerManager: TrackerManager,
     private val upsertTrack: UpsertTrack,
     private val delayedTrackingStore: DelayedTrackingStore,
+    private val getManga: GetManga,
+    private val secretManga: SecretManga,
 ) {
 
     suspend fun await(context: Context, mangaId: Long, chapterNumber: Double, setupJobOnFailure: Boolean = true) {
         coroutineScope {
             val tracks = getTracks.await(mangaId)
             if (tracks.isEmpty()) return@coroutineScope
+
+            val manga = getManga.await(mangaId)
+            if (manga != null && secretManga.isHidden(manga)) {
+                // Without this, one from before it was a secret would be tried again and again
+                tracks.forEach { delayedTrackingStore.remove(it.id) }
+                return@coroutineScope
+            }
 
             tracks.mapNotNull { track ->
                 val service = trackerManager.get(track.trackerId)

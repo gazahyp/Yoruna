@@ -91,8 +91,9 @@ private fun VersionNotes(notes: ReleaseNotes, isInstalled: Boolean) {
             )
         }
         AnimatedVisibility(visible = isOpen) {
-            PointList(
-                points = notes.points,
+            ReleaseNotesView(
+                version = notes.version,
+                sections = notes.sections,
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
             )
         }

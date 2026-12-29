@@ -38,8 +38,8 @@ android {
     defaultConfig {
         applicationId = "id.yoruna.app"
 
-        versionCode = 47
-        versionName = "1.5.0"
+        versionCode = 48
+        versionName = "1.6.0"
 
         buildConfigField("boolean", "TELEMETRY_INCLUDED", "${Config.includeTelemetry}")
         buildConfigField("boolean", "UPDATER_ENABLED", "${Config.enableUpdater}")
@@ -323,6 +323,12 @@ dependencies {
     // String similarity
     implementation(libs.stringSimilarity)
     implementation(libs.bundles.mlkit)
+
+    // QR codes
+    implementation(libs.zxing.core)
+    implementation(libs.zxing.android) {
+        exclude(group = "com.google.zxing")
+    }
 
     // GraphQL generation
     implementation(libs.apollo)

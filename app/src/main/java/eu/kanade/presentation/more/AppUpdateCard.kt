@@ -160,8 +160,8 @@ private fun NewVersion(
             with(MaterialSymbols.Rounded) { if (download.stage == DownloadStage.Downloaded) Check else Download },
         )
     }
-    val points = remember(release.info) { ReleaseNotes.points(release.info) }
-    PointList(points = points, modifier = Modifier.padding(top = 12.dp))
+    val sections = remember(release.info) { ReleaseNotes.sections(release.info) }
+    ReleaseNotesView(version = version, sections = sections, modifier = Modifier.padding(top = 12.dp))
     when (download.stage) {
         DownloadStage.Downloading -> {
             DownloadProgress(download)

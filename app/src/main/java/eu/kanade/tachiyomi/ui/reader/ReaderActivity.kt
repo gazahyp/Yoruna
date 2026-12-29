@@ -56,6 +56,7 @@ import com.google.android.material.transition.platform.MaterialContainerTransfor
 import com.hippo.unifile.UniFile
 import dev.zacsweers.metro.Inject
 import eu.kanade.domain.base.BasePreferences
+import eu.kanade.domain.manga.model.toSManga
 import eu.kanade.presentation.music.addMusicOverlay
 import eu.kanade.presentation.reader.AutoScrollControls
 import eu.kanade.presentation.reader.AutoScrollEffect
@@ -93,6 +94,9 @@ import eu.kanade.tachiyomi.ui.reader.setting.ReadingMode
 import eu.kanade.tachiyomi.ui.reader.translate.PagePoint
 import eu.kanade.tachiyomi.ui.reader.viewer.ReaderProgressIndicator
 import eu.kanade.tachiyomi.ui.reader.viewer.pager.R2LPagerViewer
+import eu.kanade.tachiyomi.ui.social.ComicCardDialog
+import eu.kanade.tachiyomi.ui.social.PanelDialog
+import eu.kanade.tachiyomi.ui.social.ShareSheet
 import eu.kanade.tachiyomi.ui.webview.WebViewActivity
 import eu.kanade.tachiyomi.util.system.openInBrowser
 import eu.kanade.tachiyomi.util.system.readerBackgroundColor
@@ -367,6 +371,42 @@ class ReaderActivity : BaseActivity() {
                     onSetAsCover = viewModel::setAsCover,
                     onShare = viewModel::shareImage,
                     onSave = viewModel::saveImage,
+                    onPanel = { isTranslated -> viewModel.openPanelDialog(page, isTranslated) },
+                )
+            }
+            is ReaderViewModel.Dialog.Share -> {
+                val page = (state.dialog as ReaderViewModel.Dialog.Share).page
+                val isTranslated = page?.translation != null
+                val isHttpSource = state.source is HttpSource
+                state.manga?.let { manga ->
+                    ShareSheet(
+                        manga = manga,
+                        onDismissRequest = onDismissRequest,
+                        onComicLink = {
+                            onDismissRequest()
+                            shareComic()
+                        }.takeIf { isHttpSource },
+                        onCard = viewModel::openCardDialog,
+                        onChapterLink = {
+                            onDismissRequest()
+                            shareChapter()
+                        }.takeIf { isHttpSource },
+                        onPage = {
+                            viewModel.shareImage(copyToClipboard = false, isTranslated = isTranslated)
+                            onDismissRequest()
+                        }.takeIf { page != null },
+                        onPanel = { viewModel.openPanelDialog(page!!, isTranslated) }.takeIf { page != null },
+                    )
+                }
+            }
+            is ReaderViewModel.Dialog.Card -> state.manga?.let { ComicCardDialog(it, onDismissRequest) }
+            is ReaderViewModel.Dialog.Panel -> {
+                val (page, isTranslated) = state.dialog as ReaderViewModel.Dialog.Panel
+                PanelDialog(
+                    load = { viewModel.loadPanel(page, isTranslated) },
+                    onDismissRequest = onDismissRequest,
+                    onShare = { viewModel.exportPanel(it, page, isShared = true) },
+                    onSave = { viewModel.exportPanel(it, page, isShared = false) },
                 )
             }
             null -> {}
@@ -594,7 +634,7 @@ class ReaderActivity : BaseActivity() {
             onToggleBookmarked = viewModel::toggleChapterBookmark,
             onOpenInWebView = ::openChapterInWebView.takeIf { isHttpSource },
             onOpenInBrowser = ::openChapterInBrowser.takeIf { isHttpSource },
-            onShare = ::shareChapter.takeIf { isHttpSource },
+            onShare = viewModel::openShareDialog,
 
             chapterNavigatorType = if (!verticalNavigator) {
                 if (state.viewer is R2LPagerViewer) {
@@ -716,6 +756,17 @@ class ReaderActivity : BaseActivity() {
     private fun openChapterInBrowser() {
         assistUrl?.let {
             openInBrowser(it.toUri(), forceDefaultBrowser = false)
+        }
+    }
+
+    private fun shareComic() {
+        val manga = viewModel.manga ?: return
+        val source = viewModel.getSource() ?: return
+        try {
+            startActivity(source.getMangaUrl(manga.toSManga()).toUri().toShareIntent(this, type = "text/plain"))
+        } catch (e: Exception) {
+            // The address comes from an extension
+            toast(e.message)
         }
     }
 
@@ -894,6 +945,7 @@ class ReaderActivity : BaseActivity() {
             }
             is ReaderViewModel.SaveImageResult.Error -> {
                 logcat(LogPriority.ERROR, result.error)
+                toast(MR.strings.error_saving_picture)
             }
         }
     }

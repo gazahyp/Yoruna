@@ -63,6 +63,12 @@ class UiPreferences(
     /** The most days in a row that reached the goal. */
     val readingRecord: Preference<Int> = preferenceStore.getInt("reading_record", 0)
 
+    /** The name on cards and lists that the user shares. */
+    val socialName: Preference<String> = preferenceStore.getString("social_name", "")
+
+    /** See [eu.kanade.domain.manga.SecretManga]. */
+    val secretManga: Preference<Set<String>> = preferenceStore.getStringSet("secret_manga", emptySet())
+
     companion object {
         fun dateFormat(format: String, locale: Locale): DateTimeFormatter = when (format) {
             "" -> DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT).withLocale(locale)

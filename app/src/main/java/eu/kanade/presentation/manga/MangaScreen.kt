@@ -54,6 +54,7 @@ import eu.kanade.presentation.manga.components.MangaChapterListItem
 import eu.kanade.presentation.manga.components.MangaInfoBox
 import eu.kanade.presentation.manga.components.MangaToolbar
 import eu.kanade.presentation.manga.components.MissingChapterCountListItem
+import eu.kanade.presentation.manga.components.ReviewsRow
 import eu.kanade.presentation.manga.components.SimilarMangaRow
 import eu.kanade.presentation.util.formatChapterNumber
 import eu.kanade.tachiyomi.data.download.model.Download
@@ -83,6 +84,7 @@ fun MangaScreen(
     state: MangaViewModel.State.Success,
     similar: List<Manga>?,
     onSimilarClicked: (Manga) -> Unit,
+    onReviewsClicked: (() -> Unit)?,
     snackbarHostState: SnackbarHostState,
     nextUpdate: Instant?,
     isTabletUi: Boolean,
@@ -142,6 +144,7 @@ fun MangaScreen(
             state = state,
             similar = similar,
             onSimilarClicked = onSimilarClicked,
+            onReviewsClicked = onReviewsClicked,
             snackbarHostState = snackbarHostState,
             nextUpdate = nextUpdate,
             chapterSwipeStartAction = chapterSwipeStartAction,
@@ -181,6 +184,7 @@ fun MangaScreen(
             state = state,
             similar = similar,
             onSimilarClicked = onSimilarClicked,
+            onReviewsClicked = onReviewsClicked,
             snackbarHostState = snackbarHostState,
             chapterSwipeStartAction = chapterSwipeStartAction,
             chapterSwipeEndAction = chapterSwipeEndAction,
@@ -223,6 +227,7 @@ private fun MangaScreenSmallImpl(
     state: MangaViewModel.State.Success,
     similar: List<Manga>?,
     onSimilarClicked: (Manga) -> Unit,
+    onReviewsClicked: (() -> Unit)?,
     snackbarHostState: SnackbarHostState,
     nextUpdate: Instant?,
     chapterSwipeStartAction: LibraryPreferences.ChapterSwipeAction,
@@ -414,6 +419,15 @@ private fun MangaScreenSmallImpl(
                         SimilarMangaRow(similar = similar, onClick = onSimilarClicked)
                     }
 
+                    if (onReviewsClicked != null) {
+                        item(
+                            key = MangaScreenItem.REVIEWS,
+                            contentType = MangaScreenItem.REVIEWS,
+                        ) {
+                            ReviewsRow(onClick = onReviewsClicked)
+                        }
+                    }
+
                     item(
                         key = MangaScreenItem.DESCRIPTION_WITH_TAG,
                         contentType = MangaScreenItem.DESCRIPTION_WITH_TAG,
@@ -464,6 +478,7 @@ fun MangaScreenLargeImpl(
     state: MangaViewModel.State.Success,
     similar: List<Manga>?,
     onSimilarClicked: (Manga) -> Unit,
+    onReviewsClicked: (() -> Unit)?,
     snackbarHostState: SnackbarHostState,
     nextUpdate: Instant?,
     chapterSwipeStartAction: LibraryPreferences.ChapterSwipeAction,
@@ -633,6 +648,7 @@ fun MangaScreenLargeImpl(
                             onEditCategory = onEditCategoryClicked,
                         )
                         SimilarMangaRow(similar = similar, onClick = onSimilarClicked)
+                        if (onReviewsClicked != null) ReviewsRow(onClick = onReviewsClicked)
                         ExpandableMangaDescription(
                             defaultExpandState = true,
                             description = state.manga.description,

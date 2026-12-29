@@ -48,6 +48,9 @@ import eu.kanade.tachiyomi.ui.manga.notes.MangaNotesScreen
 import eu.kanade.tachiyomi.ui.manga.track.TrackInfoDialogHomeScreen
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import eu.kanade.tachiyomi.ui.setting.SettingsScreen
+import eu.kanade.tachiyomi.ui.social.ComicCardDialog
+import eu.kanade.tachiyomi.ui.social.ReviewsScreen
+import eu.kanade.tachiyomi.ui.social.ShareSheet
 import eu.kanade.tachiyomi.ui.webview.WebViewActivity
 import eu.kanade.tachiyomi.util.system.copyToClipboard
 import eu.kanade.tachiyomi.util.system.toShareIntent
@@ -106,10 +109,15 @@ class MangaScreen(
             }
         }
 
+        // Hidden until it is known, so that it never shows for a moment
+        val isHidden by remember(successState.manga.id) { viewModel.isHidden(successState.manga) }
+            .collectAsStateWithLifecycle(true)
+
         MangaScreen(
             state = successState,
             similar = similar,
             onSimilarClicked = { navigator.push(MangaScreen(it.id, true)) },
+            onReviewsClicked = { navigator.push(ReviewsScreen(successState.manga.title)) }.takeIf { !isHidden },
             snackbarHostState = viewModel.snackbarHostState,
             nextUpdate = successState.manga.expectedNextUpdate,
             isTabletUi = isTabletUi(),
@@ -154,7 +162,7 @@ class MangaScreen(
             onContinueReading = { continueReading(context, viewModel.getNextUnreadChapter()) },
             onSearch = { query, global -> scope.launch { performSearch(navigator, query, global) } },
             onCoverClicked = viewModel::showCoverDialog,
-            onShareClicked = { shareManga(context, viewModel.manga, viewModel.source) }.takeIf { isHttpSource },
+            onShareClicked = viewModel::showShareDialog,
             onDownloadActionClicked = viewModel::runDownloadAction.takeIf { !successState.source.isLocalOrStub() },
             onEditCategoryClicked = viewModel::showChangeCategoryDialog.takeIf { successState.manga.favorite },
             onEditFetchIntervalClicked = viewModel::showSetFetchIntervalDialog.takeIf {
@@ -281,6 +289,19 @@ class MangaScreen(
                     LoadingScreen(Modifier.systemBarsPadding())
                 }
             }
+            MangaViewModel.Dialog.Share -> {
+                ShareSheet(
+                    manga = successState.manga,
+                    onDismissRequest = onDismissRequest,
+                    onComicLink = {
+                        onDismissRequest()
+                        shareManga(context, viewModel.manga, viewModel.source)
+                    }.takeIf { isHttpSource },
+                    onCard = viewModel::showCardDialog,
+                    onCover = viewModel::showCoverDialog,
+                )
+            }
+            MangaViewModel.Dialog.Card -> ComicCardDialog(successState.manga, onDismissRequest)
             is MangaViewModel.Dialog.SetFetchInterval -> {
                 SetIntervalDialog(
                     interval = dialog.manga.fetchInterval,

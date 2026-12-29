@@ -28,20 +28,20 @@ class ReleaseNotesTest {
         """.trimIndent()
 
         ReleaseNotes.parse(changelog) shouldBe listOf(
-            ReleaseNotes("1.3.0", listOf("Satu", "Dua")),
-            ReleaseNotes("1.2.0", listOf("Tiga")),
+            notes("1.3.0", "Satu", "Dua"),
+            notes("1.2.0", "Tiga"),
         )
     }
 
     @Test
     fun `Windows line ends make no difference`() {
         ReleaseNotes.parse("# Judul\r\n\r\n## 1.0.0\r\n\r\n- Satu\r\n- Dua\r\n") shouldBe
-            listOf(ReleaseNotes("1.0.0", listOf("Satu", "Dua")))
+            listOf(notes("1.0.0", "Satu", "Dua"))
     }
 
     @Test
     fun `A version without a list is left out`() {
-        ReleaseNotes.parse("## 1.1.0\n\n## 1.0.0\n- Satu") shouldBe listOf(ReleaseNotes("1.0.0", listOf("Satu")))
+        ReleaseNotes.parse("## 1.1.0\n\n## 1.0.0\n- Satu") shouldBe listOf(notes("1.0.0", "Satu"))
     }
 
     @Test
@@ -57,12 +57,41 @@ class ReleaseNotesTest {
             **Pilih berkas:** `Yoruna-arm64-v8a.apk` untuk hampir semua HP.
         """.trimIndent()
 
-        ReleaseNotes.points(info) shouldBe listOf(
-            "Komik serupa lebih akurat",
-            "Unduhan lebih kecil, lihat halaman ini",
-            "Baris yang dilanjutkan",
+        ReleaseNotes.sections(info).single() shouldBe ReleaseNotes.Section(
+            null,
+            listOf(
+                "Komik serupa lebih akurat",
+                "Unduhan lebih kecil, lihat halaman ini",
+                "Baris yang dilanjutkan",
+            ),
         )
-        ReleaseNotes.points("Tanpa daftar").shouldBeEmpty()
+        ReleaseNotes.sections("Tanpa daftar").shouldBeEmpty()
+    }
+
+    @Test
+    fun `The headings are kept and a download link is not shown`() {
+        val info = """
+            # 🌙 YORUNA 1.6.0
+
+            ## ✨ NEW
+
+            - Kartu komik
+
+            ## 📌 CATATAN
+
+            - Perlu internet
+
+            📥 Unduh: https://example.org
+
+            by Gaza
+        """.trimIndent()
+
+        ReleaseNotes.sections(info) shouldBe listOf(
+            ReleaseNotes.Section("✨ NEW", listOf("Kartu komik")),
+            ReleaseNotes.Section("📌 CATATAN", listOf("Perlu internet")),
+        )
+        ReleaseNotes.parse("## 1.6.0\n\n### ✨ NEW\n\n- Satu\n\n### 🔧 FIXED\n\n- Dua").single().sections
+            .map { it.title } shouldBe listOf("✨ NEW", "🔧 FIXED")
     }
 
     @Test
@@ -76,4 +105,7 @@ class ReleaseNotesTest {
         notes.shouldNotBeEmpty()
         notes.last().version shouldBe "1.0.0"
     }
+
+    private fun notes(version: String, vararg points: String) =
+        ReleaseNotes(version, listOf(ReleaseNotes.Section(null, points.toList())))
 }

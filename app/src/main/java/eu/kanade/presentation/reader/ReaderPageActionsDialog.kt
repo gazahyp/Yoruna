@@ -22,12 +22,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.components.AdaptiveSheet
+import eu.kanade.presentation.more.settings.widget.TextPreferenceWidget
 import eu.kanade.tachiyomi.ui.reader.translate.BubbleText
 import eu.kanade.tachiyomi.util.system.copyToClipboard
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.BookmarkAdd
 import mihon.icons.materialsymbols.rounded.BookmarkRemove
 import mihon.icons.materialsymbols.rounded.ContentCopy
+import mihon.icons.materialsymbols.rounded.Crop
 import mihon.icons.materialsymbols.rounded.Photo
 import mihon.icons.materialsymbols.rounded.Save
 import mihon.icons.materialsymbols.rounded.Share
@@ -48,6 +50,7 @@ fun ReaderPageActionsDialog(
     onSetAsCover: () -> Unit,
     onShare: (copyToClipboard: Boolean, isTranslated: Boolean) -> Unit,
     onSave: (isTranslated: Boolean) -> Unit,
+    onPanel: (isTranslated: Boolean) -> Unit,
 ) {
     var showSetCoverDialog by remember { mutableStateOf(false) }
     var withTranslation by remember { mutableStateOf(isTranslated) }
@@ -72,8 +75,14 @@ fun ReaderPageActionsDialog(
                     )
                 }
             }
+            TextPreferenceWidget(
+                title = stringResource(MR.strings.share_panel),
+                subtitle = stringResource(MR.strings.share_panel_summary),
+                icon = MaterialSymbols.Rounded.Crop,
+                onPreferenceClick = { onPanel(withTranslation) },
+            )
             Row(
-                modifier = Modifier.padding(vertical = 16.dp),
+                modifier = Modifier.padding(bottom = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),
             ) {
                 ActionButton(

@@ -8,6 +8,7 @@ import dev.zacsweers.metrox.viewmodel.MetroViewModelFactory
 import dev.zacsweers.metrox.viewmodel.ViewModelGraph
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.extension.interactor.TrustExtension
+import eu.kanade.domain.manga.SecretManga
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.domain.track.interactor.AddTracks
 import eu.kanade.domain.track.service.DelayedTrackingUpdateWorker
@@ -42,6 +43,10 @@ import eu.kanade.tachiyomi.ui.music.MusicPlayer
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import eu.kanade.tachiyomi.ui.setting.track.BaseOAuthLoginActivity
+import eu.kanade.tachiyomi.ui.social.AnilistSocial
+import eu.kanade.tachiyomi.ui.social.ReadingProfile
+import eu.kanade.tachiyomi.ui.social.ShareCards
+import eu.kanade.tachiyomi.ui.social.SharedLibrary
 import eu.kanade.tachiyomi.ui.webview.WebViewActivity
 import eu.kanade.tachiyomi.util.CrashLogUtil
 import kotlinx.serialization.json.Json
@@ -123,6 +128,12 @@ interface AppGraph : ViewModelGraph {
     val networkHelper: NetworkHelper
     val musicPlayer: MusicPlayer
     val javaScriptEngine: JavaScriptEngine
+
+    val shareCards: ShareCards
+    val readingProfile: ReadingProfile
+    val sharedLibrary: SharedLibrary
+    val anilistSocial: AnilistSocial
+    val secretManga: SecretManga
 
     val getFavorites: GetFavorites
     val getCategories: GetCategories

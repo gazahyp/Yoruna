@@ -34,6 +34,7 @@ import eu.kanade.tachiyomi.ui.category.CategoryScreen
 import eu.kanade.tachiyomi.ui.download.DownloadQueueScreen
 import eu.kanade.tachiyomi.ui.music.MusicPlayer
 import eu.kanade.tachiyomi.ui.setting.SettingsScreen
+import eu.kanade.tachiyomi.ui.social.SocialScreen
 import eu.kanade.tachiyomi.ui.stats.StatsScreen
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -86,6 +87,7 @@ data object MoreTab : Tab {
             onMusicBubbleChange = { viewModel.musicBubble = it },
             musicAdBlock = viewModel.musicAdBlock,
             onMusicAdBlockChange = { viewModel.musicAdBlock = it },
+            onClickSocial = { navigator.push(SocialScreen()) },
             onClickMusic = viewModel.musicPlayer::open,
             onClickBookmarks = { navigator.push(BookmarksScreen()) },
             onClickDownloadQueue = { navigator.push(DownloadQueueScreen) },

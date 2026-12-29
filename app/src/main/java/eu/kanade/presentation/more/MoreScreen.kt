@@ -43,6 +43,7 @@ import mihon.icons.materialsymbols.rounded.Check
 import mihon.icons.materialsymbols.rounded.CloudOff
 import mihon.icons.materialsymbols.rounded.Download
 import mihon.icons.materialsymbols.rounded.Eyeglasses2
+import mihon.icons.materialsymbols.rounded.Group
 import mihon.icons.materialsymbols.rounded.Info
 import mihon.icons.materialsymbols.rounded.MusicNote
 import mihon.icons.materialsymbols.rounded.QueryStats
@@ -79,6 +80,7 @@ fun MoreScreen(
     onMusicBubbleChange: (Boolean) -> Unit,
     musicAdBlock: Boolean,
     onMusicAdBlockChange: (Boolean) -> Unit,
+    onClickSocial: () -> Unit,
     onClickMusic: () -> Unit,
     onClickBookmarks: () -> Unit,
     onClickDownloadQueue: () -> Unit,
@@ -140,6 +142,16 @@ fun MoreScreen(
                         ),
                     ),
                 )
+            }
+            item {
+                MenuGroup {
+                    TextPreferenceWidget(
+                        title = stringResource(MR.strings.social_title),
+                        subtitle = stringResource(MR.strings.social_summary),
+                        icon = MaterialSymbols.Rounded.Group,
+                        onPreferenceClick = onClickSocial,
+                    )
+                }
             }
             item { ReadingGoalCard(readingProgress, onReadingGoalChange) }
             item {

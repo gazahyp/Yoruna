@@ -9,6 +9,7 @@ import eu.kanade.tachiyomi.data.backup.BackupDecoder
 import eu.kanade.tachiyomi.data.backup.BackupNotifier
 import eu.kanade.tachiyomi.data.backup.models.BackupCategory
 import eu.kanade.tachiyomi.data.backup.models.BackupExtensionStore
+import eu.kanade.tachiyomi.data.backup.models.BackupManga
 import eu.kanade.tachiyomi.data.backup.models.BackupPreference
 import eu.kanade.tachiyomi.data.backup.models.BackupSource
 import eu.kanade.tachiyomi.data.backup.models.BackupSourcePreferences
@@ -23,6 +24,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.chunked
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import logcat.LogPriority
 import tachiyomi.core.common.i18n.stringResource
@@ -68,6 +70,14 @@ class BackupRestorer(
      * Mapping of source ID to source name from backup data
      */
     private var sourceMapping: Map<Long, String> = emptyMap()
+
+    /** Titles for which this returns true do not come back into the library, but what was read of them is kept. */
+    private var isRemoved: (BackupManga) -> Boolean = { false }
+
+    suspend fun restore(uri: Uri, options: RestoreOptions, isRemoved: (BackupManga) -> Boolean) {
+        this.isRemoved = isRemoved
+        restore(uri, options)
+    }
 
     suspend fun restore(uri: Uri, options: RestoreOptions) {
         val startTime = System.currentTimeMillis()
@@ -182,6 +192,7 @@ class BackupRestorer(
         categoriesRestoreJob?.join()
 
         backupDecoder.decodeEntries(uri)
+            .onEach { if (isRemoved(it)) it.favorite = false }
             .chunked(100)
             .collect { chunk ->
                 val restoredAsBatch = try {

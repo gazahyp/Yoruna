@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.ui.reader
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.net.Uri
 import android.os.SystemClock
 import androidx.annotation.IntRange
@@ -59,6 +60,7 @@ import eu.kanade.tachiyomi.ui.reader.translate.PageTranslator
 import eu.kanade.tachiyomi.ui.reader.translate.TranslatedPage
 import eu.kanade.tachiyomi.ui.reader.translate.UnreadableLanguageException
 import eu.kanade.tachiyomi.ui.reader.viewer.Viewer
+import eu.kanade.tachiyomi.ui.social.PagePanel
 import eu.kanade.tachiyomi.util.chapter.filterDownloaded
 import eu.kanade.tachiyomi.util.chapter.removeDuplicates
 import eu.kanade.tachiyomi.util.editCover
@@ -78,6 +80,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
@@ -157,6 +160,7 @@ class ReaderViewModel(
     private val dataSaver: DataSaver,
     private val readingGoal: ReadingGoal,
     private val pageTranslator: PageTranslator,
+    private val chapterTranslations: ChapterTranslations,
 ) : ViewModel() {
 
     @AssistedFactory
@@ -223,8 +227,6 @@ class ReaderViewModel(
 
     /** The pages to translate before they are shown, with the settings for that. */
     private val pagesAhead = MutableStateFlow("" to emptyList<ReaderPage>())
-
-    private var chapterTranslation: Job? = null
 
     /**
      * The time the chapter was started reading
@@ -350,6 +352,13 @@ class ReaderViewModel(
                 }
                 chapterId = currentChapter.chapter.id
             }
+            .launchIn(viewModelScope)
+
+        combine(
+            state.map { it.viewerChapters?.currChapter?.chapter?.id }.distinctUntilChanged(),
+            chapterTranslations.running,
+        ) { chapterId, running -> running[chapterId] }
+            .onEach { progress -> mutableState.update { it.copy(chapterTranslation = progress) } }
             .launchIn(viewModelScope)
 
         if (hasValidArgs) {
@@ -1022,45 +1031,48 @@ class ReaderViewModel(
     fun translateChapter() {
         val chapter = getCurrentChapter() ?: return
         val pages = chapter.pages?.takeIf { it.isNotEmpty() } ?: return
-        if (chapterTranslation?.isActive == true) return
+        if (chapter.chapter.id in chapterTranslations.running.value) return
         val current = state.value.currentPage.coerceIn(1, pages.size) - 1
         val order = pages.drop(current) + pages.take(current)
-        chapterTranslation = viewModelScope.launch(Dispatchers.Default) {
-            var failed = 0
-            var message: StringResource? = null
-            mutableState.update { it.copy(chapterTranslation = ChapterTranslation(0, pages.size)) }
-            try {
-                var failedInARow = 0
-                order.forEachIndexed { index, page ->
-                    try {
-                        // Many pages at once would make the translator stop answering
-                        if (load(page) && translateAhead(page)) delay(TRANSLATION_PAUSE)
-                        failedInARow = 0
-                    } catch (e: UnreadableLanguageException) {
-                        message = MR.strings.translate_unreadable
-                        return@launch
-                    } catch (e: Exception) {
-                        if (e is CancellationException && e !is TimeoutCancellationException) throw e
-                        logcat(LogPriority.WARN, e) { "Cannot translate page ${page.number}" }
-                        failed++
-                        if (++failedInARow >= 3 || chapter.pageLoader?.isRecycled != false) {
-                            message = MR.strings.translate_chapter_failed
-                            return@launch
-                        }
-                        delay(TRANSLATION_PAUSE)
-                    }
-                    mutableState.update { it.copy(chapterTranslation = ChapterTranslation(index + 1, pages.size)) }
-                }
-                message = if (failed == 0) MR.strings.translate_chapter_done else MR.strings.translate_chapter_partly
-            } finally {
-                mutableState.update { it.copy(chapterTranslation = null) }
-                message?.let { withContext(NonCancellable + Dispatchers.Main) { context.toast(it) } }
-            }
+        val chapterId = chapter.chapter.id
+        val title = if (incognitoMode) chapter.chapter.name else "${manga?.title}: ${chapter.chapter.name}"
+        // Keeps the pages when the reader closes
+        chapter.ref()
+        chapterTranslations.start(chapterId, title, pages.size, onEnd = chapter::unref) { onProgress ->
+            translateAll(chapter, order, onProgress)
         }
     }
 
+    private suspend fun translateAll(
+        chapter: ReaderChapter,
+        pages: List<ReaderPage>,
+        onProgress: (Int) -> Unit,
+    ): StringResource {
+        var failed = 0
+        var failedInARow = 0
+        pages.forEachIndexed { index, page ->
+            try {
+                // Many pages at once would make the translator stop answering
+                if (load(page) && translateAhead(page)) delay(TRANSLATION_PAUSE)
+                failedInARow = 0
+            } catch (_: UnreadableLanguageException) {
+                return MR.strings.translate_unreadable
+            } catch (e: Exception) {
+                if (e is CancellationException && e !is TimeoutCancellationException) throw e
+                logcat(LogPriority.WARN, e) { "Cannot translate page ${page.number}" }
+                failed++
+                if (++failedInARow >= 3 || chapter.pageLoader?.isRecycled != false) {
+                    return MR.strings.translate_chapter_failed
+                }
+                delay(TRANSLATION_PAUSE)
+            }
+            onProgress(index + 1)
+        }
+        return if (failed == 0) MR.strings.translate_chapter_done else MR.strings.translate_chapter_partly
+    }
+
     fun stopChapterTranslation() {
-        chapterTranslation?.cancel()
+        getCurrentChapter()?.let { chapterTranslations.stop(it.chapter.id) }
     }
 
     /** Waits until [page] is there. Turning a page stops everything that loads, so it can take a few times. */
@@ -1190,6 +1202,53 @@ class ReaderViewModel(
         mutableState.update { it.copy(dialog = Dialog.Settings) }
     }
 
+    /** Everything that can be shared from here: the comic, the chapter, and the page that is on the screen. */
+    fun openShareDialog() {
+        val page = getCurrentPage()?.takeIf { it.status == Page.State.Ready }
+        mutableState.update { it.copy(dialog = Dialog.Share(page)) }
+    }
+
+    fun openCardDialog() {
+        mutableState.update { it.copy(dialog = Dialog.Card) }
+    }
+
+    fun openPanelDialog(page: ReaderPage, isTranslated: Boolean) {
+        mutableState.update { it.copy(dialog = Dialog.Panel(page, isTranslated)) }
+    }
+
+    private fun pageOfDialog(): ReaderPage? = when (val dialog = state.value.dialog) {
+        is Dialog.PageActions -> dialog.page
+        is Dialog.Share -> dialog.page
+        else -> null
+    }
+
+    suspend fun loadPanel(page: ReaderPage, isTranslated: Boolean): PagePanel = withContext(Dispatchers.IO) {
+        PagePanel.of(streamOf(page, isTranslated)().use { it.readBytes() })
+    }
+
+    /** Shares or saves the part of [page] that the user cut out. */
+    fun exportPanel(panel: Bitmap, page: ReaderPage, isShared: Boolean) {
+        val manga = manga ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                if (isShared) context.cacheImageDir.deleteRecursively()
+                val uri = imageSaver.save(
+                    image = Image.Cover(
+                        bitmap = panel,
+                        name = generateFilename(manga, page),
+                        location = if (isShared) Location.Cache else Location.Pictures.create(),
+                    ),
+                )
+                eventChannel.send(
+                    if (isShared) Event.ShareImage(uri, page) else Event.SavedImage(SaveImageResult.Success(uri)),
+                )
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                eventChannel.send(Event.SavedImage(SaveImageResult.Error(e)))
+            }
+        }
+    }
+
     fun closeDialog() {
         mutableState.update { it.copy(dialog = null) }
     }
@@ -1205,7 +1264,7 @@ class ReaderViewModel(
      * @param isTranslated saves it with its translation, when there is one.
      */
     fun saveImage(isTranslated: Boolean) {
-        val page = (state.value.dialog as? Dialog.PageActions)?.page
+        val page = pageOfDialog()
         if (page?.status != Page.State.Ready) return
         val manga = manga ?: return
 
@@ -1253,7 +1312,7 @@ class ReaderViewModel(
      * image will be kept so it won't be taking lots of internal disk space.
      */
     fun shareImage(copyToClipboard: Boolean, isTranslated: Boolean) {
-        val page = (state.value.dialog as? Dialog.PageActions)?.page
+        val page = pageOfDialog()
         if (page?.status != Page.State.Ready) return
         val manga = manga ?: return
 
@@ -1291,7 +1350,7 @@ class ReaderViewModel(
      * Sets the image of the selected page as cover and notifies the UI of the result.
      */
     fun setAsCover() {
-        val page = (state.value.dialog as? Dialog.PageActions)?.page
+        val page = pageOfDialog()
         if (page?.status != Page.State.Ready) return
         val manga = manga ?: return
         val stream = page.stream ?: return
@@ -1378,7 +1437,7 @@ class ReaderViewModel(
         val dialog: Dialog? = null,
         val menuVisible: Boolean = false,
         val autoScroll: Boolean = false,
-        val chapterTranslation: ChapterTranslation? = null,
+        val chapterTranslation: ChapterTranslations.Progress? = null,
         @IntRange(from = -100, to = 100) val brightnessOverlayValue: Int = 0,
     ) {
         val currentChapter: ReaderChapter?
@@ -1388,15 +1447,17 @@ class ReaderViewModel(
             get() = currentChapter?.pages?.size ?: -1
     }
 
-    /** How many pages are done while a whole chapter is translated. */
-    data class ChapterTranslation(val done: Int, val total: Int)
-
     sealed interface Dialog {
         data object Loading : Dialog
         data object Settings : Dialog
         data object ReadingModeSelect : Dialog
         data object OrientationModeSelect : Dialog
         data class PageActions(val page: ReaderPage, val text: BubbleText? = null) : Dialog
+
+        /** @param page null when it is not loaded. */
+        data class Share(val page: ReaderPage?) : Dialog
+        data object Card : Dialog
+        data class Panel(val page: ReaderPage, val isTranslated: Boolean) : Dialog
     }
 
     sealed interface Event {

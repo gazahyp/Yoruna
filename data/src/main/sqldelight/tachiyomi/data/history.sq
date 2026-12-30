@@ -60,3 +60,8 @@ getReadDurationPerManga:
 SELECT manga_id, sum(read_duration)
 FROM history
 GROUP BY manga_id;
+
+getReadTimes:
+SELECT manga_id, read_at, read_duration
+FROM history
+WHERE read_at IS NOT NULL AND read_duration > 0;

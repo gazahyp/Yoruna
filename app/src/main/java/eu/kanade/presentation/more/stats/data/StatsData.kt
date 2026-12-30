@@ -20,6 +20,17 @@ sealed interface StatsData {
         val downloadCount: Int,
     ) : StatsData
 
+    /**
+     * @param genres the ones that were read the longest, most first.
+     * @param durationPerHour the reading time in each hour of the day, or empty when nothing was read.
+     */
+    data class Habits(
+        val genres: List<Genre>,
+        val durationPerHour: List<Long>,
+    ) : StatsData {
+        data class Genre(val name: String, val readDuration: Long)
+    }
+
     data class Trackers(
         val trackedTitleCount: Int,
         val meanScore: Double,

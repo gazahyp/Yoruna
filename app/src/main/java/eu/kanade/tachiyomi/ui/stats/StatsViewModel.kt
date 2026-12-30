@@ -20,7 +20,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.datetime.TimeZone
+import tachiyomi.domain.category.service.CategoryLock
 import tachiyomi.domain.history.interactor.GetTotalReadDuration
+import tachiyomi.domain.history.repository.HistoryRepository
 import tachiyomi.domain.library.model.LibraryManga
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.library.service.LibraryPreferences.Companion.MANGA_HAS_UNREAD
@@ -35,10 +38,12 @@ import tachiyomi.source.local.isLocal
 @ViewModelKey
 @ContributesIntoMap(AppScope::class, binding = binding<ViewModel>())
 class StatsViewModel(
+    private val categoryLock: CategoryLock,
     private val downloadManager: DownloadManager,
     private val getLibraryManga: GetLibraryManga,
     private val getTotalReadDuration: GetTotalReadDuration,
     private val getTracksPerManga: GetTracksPerManga,
+    private val historyRepository: HistoryRepository,
     private val preferences: LibraryPreferences,
     private val trackerManager: TrackerManager,
 ) : ViewModel() {
@@ -79,6 +84,15 @@ class StatsViewModel(
                 downloadCount = downloadManager.getDownloadCount(),
             )
 
+            val readTimes = historyRepository.getReadTimes()
+            val habitsStatData = StatsData.Habits(
+                genres = ReadingHabits.favoriteGenres(
+                    times = readTimes,
+                    manga = categoryLock.visible(distinctLibraryManga) { it.id }.map { it.manga },
+                ),
+                durationPerHour = ReadingHabits.durationPerHour(readTimes, TimeZone.currentSystemDefault()),
+            )
+
             val trackersStatData = StatsData.Trackers(
                 trackedTitleCount = mangaTrackMap.count { it.value.isNotEmpty() },
                 meanScore = meanScore,
@@ -90,6 +104,7 @@ class StatsViewModel(
                     overview = overviewStatData,
                     titles = titlesStatData,
                     chapters = chaptersStatData,
+                    habits = habitsStatData,
                     trackers = trackersStatData,
                 )
             }

@@ -3,28 +3,28 @@ package mihon.core.archive
 import android.os.ParcelFileDescriptor
 import android.system.Os
 import android.system.OsConstants
-import me.zhanghai.android.libarchive.ArchiveException
 import java.io.Closeable
 import java.io.IOException
 import java.io.InputStream
-import java.util.concurrent.locks.ReentrantReadWriteLock
-import kotlin.concurrent.read
-import kotlin.concurrent.write
 
 class ArchiveReader(pfd: ParcelFileDescriptor) : Closeable {
-    private val size = pfd.statSize
-    private val address = Os.mmap(0, size, OsConstants.PROT_READ, OsConstants.MAP_PRIVATE, pfd.fileDescriptor, 0)
+    internal val size = pfd.statSize
+    internal val address = Os.mmap(0, size, OsConstants.PROT_READ, OsConstants.MAP_PRIVATE, pfd.fileDescriptor, 0)
 
-    // Readers hold the read lock, so the memory cannot be unmapped while Rust reads it
-    private val lock = ReentrantReadWriteLock()
+    // Whoever reads the memory right now, so that it's only unmapped once nobody does
+    private var users = 0
     private var isClosed = false
 
     // Handle of the Rust ZIP reader, or 0 when libarchive reads this archive
     private val zip = if (NativeZip.isAvailable) NativeZip.open(address, size) else 0L
 
+    /** Whether each file can be read right away, without going through the ones before it. */
+    val isQuick: Boolean
+        get() = zip != 0L
+
     fun <T> useEntries(block: (Sequence<ArchiveEntry>) -> T): T {
         zipEntries()?.let { return block(it.asSequence()) }
-        return ArchiveInputStream(address, size).use {
+        return ArchiveInputStream(this).use {
             block(generateSequence { it.getNextEntry() })
         }
     }
@@ -44,7 +44,7 @@ class ArchiveReader(pfd: ParcelFileDescriptor) : Closeable {
             if (stream != 0L) return NativeZipInputStream(stream) { read -> whileOpen(read) }
         }
 
-        val archive = ArchiveInputStream(address, size)
+        val archive = ArchiveInputStream(this)
         try {
             while (true) {
                 val entry = archive.getNextEntry() ?: break
@@ -52,7 +52,7 @@ class ArchiveReader(pfd: ParcelFileDescriptor) : Closeable {
                     return archive
                 }
             }
-        } catch (e: ArchiveException) {
+        } catch (e: Exception) {
             archive.close()
             throw e
         }
@@ -60,17 +60,37 @@ class ArchiveReader(pfd: ParcelFileDescriptor) : Closeable {
         return null
     }
 
-    private inline fun <T> whileOpen(block: () -> T): T = lock.read {
-        if (isClosed) throw IOException("Archive closed")
-        block()
+    /** Runs [block] while the memory stays, even when the archive is closed in the meantime. */
+    internal inline fun <T> whileOpen(block: () -> T): T {
+        enter()
+        try {
+            return block()
+        } finally {
+            leave()
+        }
     }
 
+    @Synchronized
+    internal fun enter() {
+        if (isClosed) throw IOException("Archive closed")
+        users++
+    }
+
+    @Synchronized
+    internal fun leave() {
+        users--
+        if (isClosed && users == 0) free()
+    }
+
+    @Synchronized
     override fun close() {
-        lock.write {
-            if (isClosed) return
-            isClosed = true
-            if (zip != 0L) NativeZip.close(zip)
-            Os.munmap(address, size)
-        }
+        if (isClosed) return
+        isClosed = true
+        if (users == 0) free()
+    }
+
+    private fun free() {
+        if (zip != 0L) NativeZip.close(zip)
+        Os.munmap(address, size)
     }
 }

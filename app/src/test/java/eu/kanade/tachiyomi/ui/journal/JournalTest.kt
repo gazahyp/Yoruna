@@ -1,10 +1,20 @@
 package eu.kanade.tachiyomi.ui.journal
 
+import eu.kanade.tachiyomi.data.backup.create.creators.PicturesBackupCreator.Companion.upTo
+import eu.kanade.tachiyomi.data.backup.models.BackupPicture
+import eu.kanade.tachiyomi.ui.bookmark.PageBookmark
+import eu.kanade.tachiyomi.ui.journal.PanelGallery.Companion.plusInOrder
 import eu.kanade.tachiyomi.ui.journal.ReadingJournal.Companion.added
+import eu.kanade.tachiyomi.ui.journal.ReadingJournal.Companion.includes
+import eu.kanade.tachiyomi.ui.journal.ReadingJournal.Companion.merged
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 import tachiyomi.domain.chapter.model.Chapter
+import java.io.File
+import java.time.LocalDate
+import java.time.ZoneId
 import kotlin.random.Random
 
 class JournalTest {
@@ -17,6 +27,62 @@ class JournalTest {
         val month = emptyMap<Int, List<JournalEntry>>().added(3, one).added(3, two).added(3, one).added(4, one)
         month.getValue(3) shouldContainExactly listOf(one.copy(millis = 2000, chapters = 2), two)
         month.getValue(4) shouldContainExactly listOf(one)
+    }
+
+    @Test
+    fun `Phones are summed up, but the history that all of them know counts once`() {
+        val here = mapOf(1 to listOf(one.copy(time = 5)), 2 to listOf(one))
+        val there = mapOf(
+            1 to listOf(one.copy(millis = 4000, chapters = 2, time = 9)),
+            2 to listOf(one),
+            3 to listOf(two),
+        )
+        val total = ReadingJournal.total(listOf(here, there, emptyMap()))
+        total.mapValues { (_, read) -> read.map { it.millis to it.chapters } } shouldBe
+            mapOf(1 to listOf(5000L to 3), 2 to listOf(1000L to 1), 3 to listOf(5000L to 1))
+    }
+
+    @Test
+    fun `Of two copies of the same journal the newer one counts`() {
+        val old = mapOf(1 to listOf(one.copy(time = 5), two))
+        val new = mapOf(1 to listOf(one.copy(millis = 3000, time = 8)), 2 to listOf(two))
+        val both = mapOf(1 to listOf(one.copy(millis = 3000, time = 8), two), 2 to listOf(two))
+        ReadingJournal.newest(old, new) shouldBe both
+        ReadingJournal.newest(new, old).mapValues { it.value.toSet() } shouldBe both.mapValues { it.value.toSet() }
+    }
+
+    @Test
+    fun `What was removed stays away until it is read again`() {
+        val zone = ZoneId.of("UTC")
+        val day = LocalDate.of(2026, 12, 30)
+        val noon = day.atTime(12, 0).atZone(zone).toInstant().toEpochMilli()
+        val removed = emptyMap<String, Long>().merged(mapOf(one.key to noon, two.key to 5), noon + 1)
+        removed shouldBe mapOf(one.key to noon)
+        removed.includes(one.copy(time = noon - 1), day, zone) shouldBe true
+        removed.includes(one.copy(time = noon + 1), day, zone) shouldBe false
+        // What comes from the history only has its day
+        removed.includes(one, day, zone) shouldBe true
+        removed.includes(one, day.plusDays(1), zone) shouldBe false
+        removed.includes(two, day, zone) shouldBe false
+        mapOf(ReadingJournal.EVERYTHING to noon).includes(two, day, zone) shouldBe true
+    }
+
+    @Test
+    fun `Pictures that do not fit in a backup are left out`(@TempDir folder: File) {
+        val pictures = listOf(30, 100, 20, 0).mapIndexed { index, size ->
+            BackupPicture.Stored(File(folder, "$index").apply { writeBytes(ByteArray(size)) }, 1, "$index")
+        }
+        pictures.upTo(60).map { it.info }.toList() shouldContainExactly listOf("0", "2")
+        pictures.upTo(Long.MAX_VALUE).map { it.info }.toList() shouldContainExactly listOf("0", "1", "2")
+    }
+
+    @Test
+    fun `A picture that comes back takes its place in the gallery`() {
+        val place = PageBookmark(source = 1, mangaUrl = "/a", chapterUrl = "/a/1", page = 0)
+        val items = listOf("300_1", "100_1").map { GalleryItem(it, place) }
+        items.plusInOrder(GalleryItem("200_1", place)).map { it.id } shouldContainExactly
+            listOf("300_1", "200_1", "100_1")
+        items.plusInOrder(items[1]) shouldBe items
     }
 
     @Test

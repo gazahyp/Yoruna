@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.data.backup.sync
 
 import android.content.Context
 import eu.kanade.tachiyomi.data.backup.models.BackupManga
+import eu.kanade.tachiyomi.data.backup.models.BackupMark
 import eu.kanade.tachiyomi.data.backup.models.BackupRemovedTitle
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
@@ -15,12 +16,13 @@ import java.io.IOException
 
 /**
  * What the library looked like after the last sync, and what was removed from it. A title that is gone since then was
- * removed on this phone, however that happened.
+ * removed on this phone, however that happened. The same goes for what the user chose for the titles, the [marks].
  */
 @Serializable
 data class SyncedLibrary(
     @ProtoNumber(1) val titles: List<BackupRemovedTitle> = emptyList(),
     @ProtoNumber(2) val removed: List<BackupRemovedTitle> = emptyList(),
+    @ProtoNumber(3) val marks: List<BackupMark> = emptyList(),
 ) {
 
     /** Everything removed until [now], when the library has [favorites] left. */
@@ -56,9 +58,10 @@ data class SyncedLibrary(
             file(context).delete()
         }
 
-        fun of(favorites: List<Manga>, removed: RemovedTitles) = SyncedLibrary(
+        fun of(favorites: List<Manga>, removed: RemovedTitles, marks: SyncedMarks) = SyncedLibrary(
             titles = favorites.map { BackupRemovedTitle(it.source, it.url) },
             removed = removed.toList(),
+            marks = marks.toList(),
         )
     }
 }

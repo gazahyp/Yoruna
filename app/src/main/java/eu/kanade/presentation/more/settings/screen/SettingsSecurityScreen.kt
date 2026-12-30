@@ -2,6 +2,7 @@ package eu.kanade.presentation.more.settings.screen
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
@@ -45,6 +46,8 @@ object SettingsSecurityScreen : SearchableSettings {
         val authSupported = remember { context.isAuthenticationSupported() }
         val useAuthPref = securityPreferences.useAuthenticator
         val useAuth by useAuthPref.collectAsState()
+        val categories by remember { context.appGraph.getCategories.subscribe() }.collectAsState(emptyList())
+        val userCategories = categories.filterNot { it.isSystemCategory }
 
         return Preference.PreferenceGroup(
             title = stringResource(MR.strings.pref_security),
@@ -75,6 +78,20 @@ object SettingsSecurityScreen : SearchableSettings {
                         (context as FragmentActivity).authenticate(
                             title = context.stringResource(MR.strings.lock_when_idle),
                         )
+                    },
+                ),
+                Preference.PreferenceItem.MultiSelectListPreference(
+                    preference = context.appGraph.libraryPreferences.lockedCategories,
+                    entries = userCategories.associate { it.id.toString() to it.name },
+                    title = stringResource(MR.strings.locked_categories),
+                    subtitle = "%s\n" + stringResource(MR.strings.locked_categories_info),
+                    visible = authSupported && userCategories.isNotEmpty(),
+                    onValueChanged = {
+                        val isOwner = (context as FragmentActivity).authenticate(
+                            title = context.stringResource(MR.strings.locked_categories),
+                        )
+                        if (isOwner) context.appGraph.categoryLock.close()
+                        isOwner
                     },
                 ),
 

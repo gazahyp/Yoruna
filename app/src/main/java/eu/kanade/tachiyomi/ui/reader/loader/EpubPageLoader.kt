@@ -11,6 +11,9 @@ internal class EpubPageLoader(private val reader: EpubReader) : PageLoader() {
 
     override var isLocal: Boolean = true
 
+    override val isQuick: Boolean
+        get() = reader.isQuick
+
     override suspend fun getPages(): List<ReaderPage> {
         return reader.getImagesFromPages().mapIndexed { i, path ->
             ReaderPage(i).apply {

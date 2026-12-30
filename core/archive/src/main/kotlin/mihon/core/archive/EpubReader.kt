@@ -17,6 +17,9 @@ class EpubReader(private val reader: ArchiveReader) : Closeable by reader {
      */
     private val pathSeparator = getPathSeparator()
 
+    val isQuick: Boolean
+        get() = reader.isQuick
+
     /**
      * Returns an input stream for reading the contents of the specified zip file entry.
      */

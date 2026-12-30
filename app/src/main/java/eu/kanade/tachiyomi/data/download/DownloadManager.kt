@@ -59,10 +59,17 @@ class DownloadManager(
     val isDownloaderRunning
         get() = DownloadWorker.isRunningFlow(context)
 
+    /** Whether the queue only goes on once the phone charges on Wi-Fi. */
+    val isWaitingForCharger
+        get() = DownloadWorker.isWaitingFlow(context)
+
     /**
      * Starts the download worker, which runs the downloader.
+     *
+     * @param isNow whether the user asked for the queue, which then doesn't wait for the charger.
      */
-    fun startDownloads() {
+    fun startDownloads(isNow: Boolean = false) {
+        if (isNow) downloader.hurry()
         if (downloader.isRunning) return
 
         DownloadWorker.start(context)
@@ -109,6 +116,7 @@ class DownloadManager(
             val (existing, others) = queue.partition { it.chapter.id == chapterId }
             listOf(existing.firstOrNull() ?: toAdd) + others
         }
+        downloader.hurry(setOf(chapterId))
         startDownloads()
     }
 
@@ -429,7 +437,8 @@ class DownloadManager(
             }
         }
 
-    private suspend fun getChaptersToDelete(chapters: List<Chapter>, manga: Manga): List<Chapter> {
+    /** Leaves out what the settings protect: bookmarked chapters, and read ones of some categories. */
+    internal suspend fun getChaptersToDelete(chapters: List<Chapter>, manga: Manga): List<Chapter> {
         // Retrieve the categories that are set to exclude from being deleted on read
         val categoriesToExclude = downloadPreferences.removeExcludeCategories.get().map(String::toLong)
 

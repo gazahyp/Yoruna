@@ -28,6 +28,7 @@ import kotlinx.serialization.json.decodeFromStream
 import logcat.LogPriority
 import mihon.core.archive.archiveReader
 import mihon.core.archive.epubReader
+import mihon.core.archive.pdfReader
 import nl.adaptivity.xmlutil.core.AndroidXmlReader
 import nl.adaptivity.xmlutil.serialization.XML
 import tachiyomi.core.common.i18n.stringResource
@@ -50,6 +51,7 @@ import tachiyomi.source.local.io.Format
 import tachiyomi.source.local.io.LocalSourceFileSystem
 import tachiyomi.source.local.metadata.fillMetadata
 import uy.kohesive.injekt.injectLazy
+import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.nio.charset.StandardCharsets
 import kotlin.time.Duration.Companion.days
@@ -294,7 +296,7 @@ class LocalSource(
         val chapters = fileSystem.getFilesInMangaDirectory(manga.url)
             // Only keep supported formats
             .filterNot { it.name.orEmpty().startsWith('.') }
-            .filter { it.isDirectory || Archive.isSupported(it) || it.extension.equals("epub", true) }
+            .filter { it.isDirectory || Archive.isSupported(it) || it.extension?.lowercase() in setOf("epub", "pdf") }
             .map { chapterFile ->
                 SChapter.create().apply {
                     url = "${manga.url}/${chapterFile.name}"
@@ -309,13 +311,12 @@ class LocalSource(
                         .toFloat()
 
                     try {
-                        val format = Format.valueOf(chapterFile)
-                        if (format is Format.Epub) {
-                            format.file.epubReader(context).use { epub ->
+                        when (val format = Format.valueOf(chapterFile)) {
+                            is Format.Epub -> format.file.epubReader(context).use { epub ->
                                 epub.fillMetadata(manga, this)
                             }
-                        } else {
-                            getComicInfoForChapter(chapterFile) { stream ->
+                            is Format.Pdf -> Unit
+                            is Format.Archive, is Format.Directory -> getComicInfoForChapter(chapterFile) { stream ->
                                 setChapterDetailsFromComicInfoFile(stream, this)
                             }
                         }
@@ -394,6 +395,11 @@ class LocalSource(
 
                         entry?.let { coverManager.update(manga, epub.getInputStream(it)!!) }
                     }
+                }
+                is Format.Pdf -> {
+                    val picture = ByteArrayOutputStream()
+                    format.file.pdfReader(context).use { it.writePage(0, picture) }
+                    coverManager.update(manga, picture.toByteArray().inputStream())
                 }
             }
         } catch (e: Throwable) {

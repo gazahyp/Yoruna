@@ -12,6 +12,8 @@ import eu.kanade.tachiyomi.data.backup.models.StringSetPreferenceValue
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.preferenceKey
 import eu.kanade.tachiyomi.source.sourcePreferences
+import eu.kanade.tachiyomi.ui.journal.PanelGallery
+import eu.kanade.tachiyomi.ui.journal.ReadingJournal
 import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.PreferenceStore
 import tachiyomi.domain.source.service.SourceManager
@@ -23,7 +25,10 @@ class PreferenceBackupCreator(
 ) {
 
     fun createApp(includePrivatePreferences: Boolean): List<BackupPreference> {
-        return preferenceStore.getAll().toBackupPreferences()
+        // These are in a backup on their own: a list alone doesn't bring the pictures back
+        return preferenceStore.getAll()
+            .filterKeys { !ReadingJournal.isKey(it) && it != PanelGallery.KEY }
+            .toBackupPreferences()
             .withPrivatePreferences(includePrivatePreferences)
     }
 

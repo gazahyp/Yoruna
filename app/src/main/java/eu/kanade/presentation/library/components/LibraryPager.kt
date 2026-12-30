@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import eu.kanade.core.preference.PreferenceMutableState
+import eu.kanade.tachiyomi.ui.category.LockedContent
 import eu.kanade.tachiyomi.ui.library.LibraryItem
 import tachiyomi.domain.category.model.Category
 import tachiyomi.domain.library.model.LibraryDisplayMode
@@ -36,6 +37,7 @@ fun LibraryPager(
     searchQuery: String?,
     onGlobalSearchClicked: () -> Unit,
     getCategoryForPage: (Int) -> Category,
+    isCategoryClosed: (Category) -> Boolean,
     getDisplayMode: (Int) -> PreferenceMutableState<LibraryDisplayMode>,
     getColumnsForOrientation: (Boolean) -> PreferenceMutableState<Int>,
     getItemsForCategory: (Category) -> List<LibraryItem>,
@@ -54,6 +56,10 @@ fun LibraryPager(
             return@HorizontalPager
         }
         val category = getCategoryForPage(page)
+        if (isCategoryClosed(category)) {
+            LockedContent(MR.strings.locked_category_info, Modifier.padding(contentPadding))
+            return@HorizontalPager
+        }
         val items = getItemsForCategory(category)
 
         if (items.isEmpty()) {

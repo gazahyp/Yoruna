@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import eu.kanade.tachiyomi.data.backup.models.BackupPicture
 import eu.kanade.tachiyomi.ui.bookmark.PageBookmark
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -33,13 +34,13 @@ class PanelGallery(context: Context, preferenceStore: PreferenceStore) {
     private val folder = File(context.filesDir, "panel_gallery")
 
     private val all: Preference<List<GalleryItem>> = preferenceStore.getObjectFromString(
-        key = "panel_gallery",
+        key = KEY,
         defaultValue = emptyList(),
         serializer = { json.encodeToString(serializer, it) },
         deserializer = { json.decodeFromString(serializer, it) },
     )
 
-    /** The newest first. Without those that a backup of another phone knows, but not their pictures. */
+    /** The newest first. Without those whose pictures are gone, since a backup of an older version left them out. */
     fun items(): Flow<List<GalleryItem>> = all.changes()
         .map { items -> items.filter { fileOf(it).exists() } }
         .flowOn(Dispatchers.IO)
@@ -84,11 +85,44 @@ class PanelGallery(context: Context, preferenceStore: PreferenceStore) {
         fileOf(item).delete()
     }
 
+    /** Every picture for a backup, the newest first. */
+    fun stored(): List<BackupPicture.Stored> = all.get().map {
+        BackupPicture.Stored(fileOf(it), BackupPicture.PANEL, json.encodeToString(GalleryItem.serializer(), it))
+    }
+
+    /** Puts a picture of a backup back. Those that are here stay. */
+    fun restore(picture: BackupPicture) {
+        val item = json.decodeFromString(GalleryItem.serializer(), picture.info)
+        // The id is a file name, and a backup can come from anywhere
+        require(SAFE_ID.matches(item.id)) { "Not a picture of the gallery" }
+        val file = fileOf(item)
+        if (!file.exists()) {
+            folder.mkdirs()
+            val part = File(folder, "${item.id}.part")
+            try {
+                part.writeBytes(picture.bytes)
+                if (!part.renameTo(file)) throw IOException("Could not save the picture")
+            } finally {
+                part.delete()
+            }
+        }
+        synchronized(this) { all.set(all.get().plusInOrder(item)) }
+    }
+
     internal companion object {
+        /** Not among the settings of a backup, since each of its pictures says where it is from. */
+        const val KEY = "panel_gallery"
+        private val SAFE_ID = Regex("""\w{1,64}""")
         private const val QUALITY = 92
         private const val MOST_PIXELS = 12_000_000L
         private val json = Json { ignoreUnknownKeys = true }
         private val serializer = ListSerializer(GalleryItem.serializer())
+
+        /** The newest first, as the id starts with the time. */
+        fun List<GalleryItem>.plusInOrder(item: GalleryItem): List<GalleryItem> {
+            if (any { it.id == item.id }) return this
+            return (this + item).sortedByDescending { it.id.substringBefore('_').toLongOrNull() ?: 0 }
+        }
 
         /** How many times smaller a page must be. Unknown sizes stay as they are. */
         fun sampleFor(width: Int, height: Int): Int {

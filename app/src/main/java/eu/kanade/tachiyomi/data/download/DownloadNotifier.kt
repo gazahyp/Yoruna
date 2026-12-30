@@ -17,6 +17,7 @@ import eu.kanade.tachiyomi.util.system.cancelNotification
 import eu.kanade.tachiyomi.util.system.notificationBuilder
 import eu.kanade.tachiyomi.util.system.notify
 import tachiyomi.core.common.i18n.stringResource
+import tachiyomi.domain.category.service.CategoryLock
 import tachiyomi.i18n.MR
 import java.util.regex.Pattern
 import mihon.icons.materialsymbols.R as MaterialSymbolsR
@@ -30,6 +31,7 @@ import mihon.icons.materialsymbols.R as MaterialSymbolsR
 class DownloadNotifier(
     private val context: Context,
     private val preferences: SecurityPreferences,
+    private val categoryLock: CategoryLock,
 ) {
 
     private val progressNotificationBuilder by lazy {
@@ -107,7 +109,7 @@ class DownloadNotifier(
                 download.pages!!.size,
             )
 
-            if (preferences.hideNotificationContent.get()) {
+            if (preferences.hideNotificationContent.get() || categoryLock.isLocked(download.manga.id)) {
                 setContentTitle(downloadingProgressText)
                 setContentText(null)
             } else {
@@ -160,6 +162,34 @@ class DownloadNotifier(
         }
 
         // Reset initial values
+        isDownloading = false
+    }
+
+    /** Shows that the queue goes on by itself once the phone charges on Wi-Fi. */
+    fun onWaiting() {
+        val details = context.stringResource(MR.strings.download_waiting_for_charger)
+        context.notify(
+            Notifications.ID_DOWNLOAD_CHAPTER_PAUSED,
+            Notifications.CHANNEL_DOWNLOADER_PROGRESS,
+        ) {
+            setContentTitle(context.stringResource(MR.strings.download_waiting))
+            setContentText(details)
+            setStyle(NotificationCompat.BigTextStyle().bigText(details))
+            setSmallIcon(MaterialSymbolsR.drawable.rounded_filled_pause)
+            setLargeIcon(BitmapFactory.decodeResource(context.resources, R.mipmap.ic_launcher))
+            setOnlyAlertOnce(true)
+            setContentIntent(NotificationHandler.openDownloadManagerPendingActivity(context))
+            addAction(
+                MaterialSymbolsR.drawable.rounded_filled_play_arrow,
+                context.stringResource(MR.strings.action_start_downloading_now),
+                NotificationReceiver.resumeDownloadsPendingBroadcast(context),
+            )
+            addAction(
+                MaterialSymbolsR.drawable.rounded_close,
+                context.stringResource(MR.strings.action_cancel_all),
+                NotificationReceiver.clearDownloadsPendingBroadcast(context),
+            )
+        }
         isDownloading = false
     }
 
@@ -216,13 +246,14 @@ class DownloadNotifier(
      * @param mangaId the id of the entry that the error occurred on
      */
     fun onError(error: String? = null, chapter: String? = null, mangaTitle: String? = null, mangaId: Long? = null) {
+        val title = mangaTitle.takeUnless { mangaId != null && categoryLock.isLocked(mangaId) }
         // Create notification
         context.notify(
             Notifications.ID_DOWNLOAD_CHAPTER_ERROR,
             Notifications.CHANNEL_DOWNLOADER_ERROR,
         ) {
             setContentTitle(
-                mangaTitle?.plus(": $chapter") ?: context.stringResource(MR.strings.download_notifier_downloader_title),
+                title?.plus(": $chapter") ?: context.stringResource(MR.strings.download_notifier_downloader_title),
             )
             setContentText(error ?: context.stringResource(MR.strings.download_notifier_unknown_error))
             setSmallIcon(MaterialSymbolsR.drawable.rounded_filled_warning)

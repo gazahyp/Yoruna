@@ -140,6 +140,20 @@ class PagerTransitionHolder(
 
         pagesContainer.addView(textView)
         pagesContainer.addView(retryBtn)
+        transition.to?.let(::addFindElsewhere)
+    }
+
+    /** Adds a button that looks for [chapter] in the other sources. */
+    private fun addFindElsewhere(chapter: ReaderChapter) {
+        val viewModel = viewer.activity.viewModel
+        if (!viewModel.canFindElsewhere(chapter)) return
+        val button = ReaderButton(context).apply {
+            viewer = this@PagerTransitionHolder.viewer
+            wrapContent()
+            text = context.stringResource(MR.strings.find_elsewhere)
+            setOnClickListener { viewModel.findElsewhere(chapter) }
+        }
+        pagesContainer.addView(button)
     }
 
     /**

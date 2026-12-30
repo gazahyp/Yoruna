@@ -17,6 +17,15 @@ class DownloadPreferences(
         true,
     )
 
+    /** Queued chapters wait until the phone charges on Wi-Fi. Chapters that the user starts by hand don't wait. */
+    val downloadOnlyWhileCharging: Preference<Boolean> = preferenceStore.getBoolean(
+        "download_only_while_charging",
+        false,
+    )
+
+    /** The most gigabytes that downloads may take, or 0 for no limit. */
+    val downloadSpaceLimit: Preference<Int> = preferenceStore.getInt("download_space_limit", 0)
+
     val saveChaptersAsCBZ: Preference<Boolean> = preferenceStore.getBoolean("save_chapter_as_cbz", true)
 
     val autoDownloadWhileReading: Preference<Int> = preferenceStore.getInt("auto_download_while_reading", 0)

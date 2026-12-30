@@ -1,6 +1,7 @@
 package eu.kanade.presentation.more.stats
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -12,6 +13,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import eu.kanade.presentation.more.stats.components.FavoriteGenres
+import eu.kanade.presentation.more.stats.components.ReadingHours
 import eu.kanade.presentation.more.stats.components.StatsItem
 import eu.kanade.presentation.more.stats.components.StatsOverviewItem
 import eu.kanade.presentation.more.stats.data.StatsData
@@ -45,6 +48,11 @@ fun StatsScreenContent(
         }
         item {
             ChapterStats(state.chapters)
+        }
+        if (state.habits.genres.isNotEmpty() || state.habits.durationPerHour.isNotEmpty()) {
+            item {
+                HabitStats(state.habits)
+            }
         }
         item {
             TrackerStats(state.trackers)
@@ -126,6 +134,18 @@ private fun LazyItemScope.ChapterStats(
                 data.downloadCount.toString(),
                 stringResource(MR.strings.label_downloaded),
             )
+        }
+    }
+}
+
+@Composable
+private fun LazyItemScope.HabitStats(
+    data: StatsData.Habits,
+) {
+    SectionCard(MR.strings.label_habits_section) {
+        Column(verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.large)) {
+            if (data.genres.isNotEmpty()) FavoriteGenres(data.genres)
+            if (data.durationPerHour.isNotEmpty()) ReadingHours(data.durationPerHour)
         }
     }
 }

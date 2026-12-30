@@ -35,6 +35,8 @@ class DeleteCategory(
         val categoryPreferences = listOf(
             libraryPreferences.updateCategories,
             libraryPreferences.updateCategoriesExclude,
+            // An id can be used again for a new category
+            libraryPreferences.lockedCategories,
             downloadPreferences.removeExcludeCategories,
             downloadPreferences.downloadNewChapterCategories,
             downloadPreferences.downloadNewChapterCategoriesExclude,

@@ -158,6 +158,12 @@ class LibraryPreferences(
         emptySet(),
     )
 
+    /** These only open with the lock of the phone, see [tachiyomi.domain.category.service.CategoryLock]. */
+    val lockedCategories: Preference<Set<String>> = preferenceStore.getStringSet(
+        LOCKED_CATEGORIES_PREF_KEY,
+        emptySet(),
+    )
+
     // endregion
 
     // region Chapter
@@ -260,10 +266,12 @@ class LibraryPreferences(
         const val DEFAULT_CATEGORY_PREF_KEY = "default_category"
         private const val LIBRARY_UPDATE_CATEGORIES_PREF_KEY = "library_update_categories"
         private const val LIBRARY_UPDATE_CATEGORIES_EXCLUDE_PREF_KEY = "library_update_categories_exclude"
+        private const val LOCKED_CATEGORIES_PREF_KEY = "locked_categories"
         val categoryPreferenceKeys = setOf(
             DEFAULT_CATEGORY_PREF_KEY,
             LIBRARY_UPDATE_CATEGORIES_PREF_KEY,
             LIBRARY_UPDATE_CATEGORIES_EXCLUDE_PREF_KEY,
+            LOCKED_CATEGORIES_PREF_KEY,
         )
     }
 }

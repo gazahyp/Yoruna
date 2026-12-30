@@ -22,7 +22,6 @@ import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import mihon.app.di.appGraph
 import tachiyomi.core.common.util.system.logcat
-import kotlin.math.min
 
 /**
  * Implementation of a [Viewer] to display pages with a [ViewPager].
@@ -74,7 +73,7 @@ abstract class PagerViewer(val activity: ReaderActivity) : Viewer {
                 awaitingIdleViewerChapters?.let { viewerChapters ->
                     setChaptersInternal(viewerChapters)
                     awaitingIdleViewerChapters = null
-                    if (viewerChapters.currChapter.pages?.size == 1) {
+                    if (viewerChapters.currChapter.shownPages?.size == 1) {
                         adapter.nextTransition?.to?.let(activity::requestPreloadChapter)
                     }
                 }
@@ -226,8 +225,8 @@ abstract class PagerViewer(val activity: ReaderActivity) : Viewer {
      * activity of the change and requests the preload of the next chapter if this is the last page.
      */
     private fun onReaderPageSelected(page: ReaderPage, allowPreload: Boolean, forward: Boolean) {
-        val pages = page.chapter.pages ?: return
-        logcat { "onReaderPageSelected: ${page.number}/${pages.size}" }
+        val lastPage = page.chapter.shownPages?.last() ?: return
+        logcat { "onReaderPageSelected: ${page.number}/${lastPage.number}" }
         activity.onPageSelected(page)
 
         // Notify holder of page change
@@ -239,9 +238,9 @@ abstract class PagerViewer(val activity: ReaderActivity) : Viewer {
         }
 
         // Preload next chapter once we're within the last 5 pages of the current chapter
-        val inPreloadRange = pages.size - page.number < 5
+        val inPreloadRange = lastPage.number - page.number < 5
         if (inPreloadRange && allowPreload && page.chapter == adapter.currentChapter) {
-            logcat { "Request preload next chapter because we're at page ${page.number} of ${pages.size}" }
+            logcat { "Request preload next chapter because we're at page ${page.number} of ${lastPage.number}" }
             adapter.nextTransition?.to?.let(activity::requestPreloadChapter)
         }
     }
@@ -288,8 +287,8 @@ abstract class PagerViewer(val activity: ReaderActivity) : Viewer {
         // Layout the pager once a chapter is being set
         if (pager.isGone) {
             logcat { "Pager first layout" }
-            val pages = chapters.currChapter.pages ?: return
-            moveToPage(pages[min(chapters.currChapter.requestedPage, pages.lastIndex)])
+            val page = chapters.currChapter.pageNear(chapters.currChapter.requestedPage) ?: return
+            moveToPage(page)
             pager.isVisible = true
         }
 

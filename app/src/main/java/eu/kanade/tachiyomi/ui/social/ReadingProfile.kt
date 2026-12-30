@@ -6,12 +6,13 @@ import eu.kanade.domain.ui.ReadingGoal
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.source.model.SManga
 import kotlinx.coroutines.flow.first
+import tachiyomi.domain.category.service.CategoryLock
 import tachiyomi.domain.history.repository.HistoryRepository
 import tachiyomi.domain.manga.interactor.GetLibraryManga
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.track.interactor.GetTracksPerManga
 
-/** The library as others may see it: without the comics that are read in secret. */
+/** The library as others may see it: without the comics that are read in secret, or that are locked right now. */
 @Inject
 class ReadingProfile(
     private val getLibraryManga: GetLibraryManga,
@@ -20,6 +21,7 @@ class ReadingProfile(
     private val trackerManager: TrackerManager,
     private val secretManga: SecretManga,
     private val readingGoal: ReadingGoal,
+    private val categoryLock: CategoryLock,
 ) {
     data class Entry(
         val manga: Manga,
@@ -56,7 +58,7 @@ class ReadingProfile(
 
     suspend fun load(): Profile {
         val durations = historyRepository.getReadDurationPerManga()
-        val (secrets, entries) = getLibraryManga.await()
+        val (secrets, entries) = categoryLock.visible(getLibraryManga.await()) { it.id }
             .distinctBy { it.id }
             .map {
                 Entry(

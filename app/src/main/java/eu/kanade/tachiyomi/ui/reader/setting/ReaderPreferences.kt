@@ -7,6 +7,7 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import eu.kanade.tachiyomi.ui.reader.autoscroll.AutoScroll
+import kotlinx.serialization.json.Json
 import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.PreferenceStore
 import tachiyomi.core.common.preference.getEnum
@@ -99,6 +100,17 @@ class ReaderPreferences(
         ReadingMode.RIGHT_TO_LEFT.flagValue,
     )
 
+    /** The flag of the reading mode for each genre, for comics without a mode of their own. */
+    val genreModes: Preference<Map<String, Int>> = preferenceStore.getObjectFromString(
+        key = "reader_genre_modes",
+        defaultValue = GenreModes.DEFAULT,
+        serializer = { Json.encodeToString(it) },
+        deserializer = { Json.decodeFromString(it) },
+    )
+
+    /** For which thumb everything is within reach. */
+    val oneHandedMode: Preference<OneHandedMode> = preferenceStore.getEnum("reader_one_handed", OneHandedMode.OFF)
+
     val defaultOrientationType: Preference<Int> = preferenceStore.getInt(
         "pref_default_orientation_type_key",
         ReaderOrientation.FREE.flagValue,
@@ -142,6 +154,9 @@ class ReaderPreferences(
     val skipFiltered: Preference<Boolean> = preferenceStore.getBoolean("skip_filtered", true)
 
     val skipDupe: Preference<Boolean> = preferenceStore.getBoolean("skip_dupe", false)
+
+    /** Whether pictures that come back in many chapters are left out. */
+    val skipPromoPages: Preference<Boolean> = preferenceStore.getBoolean("reader_skip_promo_pages", true)
 
     val webtoonDisableZoomOut: Preference<Boolean> = preferenceStore.getBoolean("webtoon_disable_zoom_out", false)
 
@@ -258,6 +273,12 @@ class ReaderPreferences(
         LARGE(MR.strings.translate_size_large, 1.25f),
     }
 
+    enum class OneHandedMode(val titleRes: StringResource) {
+        OFF(MR.strings.data_saver_off),
+        RIGHT(MR.strings.one_handed_right),
+        LEFT(MR.strings.one_handed_left),
+    }
+
     enum class FlashColor {
         BLACK,
         WHITE,
@@ -296,6 +317,15 @@ class ReaderPreferences(
             MR.strings.right_and_left_nav,
             MR.strings.disabled_nav,
         )
+
+        /** Names of the zones to choose from. One hand has zones of its own, that can only be turned off. */
+        fun tapZones(selected: Int, oneHandedMode: OneHandedMode): Map<Int, StringResource> {
+            val zones = TapZones.withIndex().associate { it.index to it.value }
+            if (oneHandedMode == OneHandedMode.OFF) return zones
+            val disabled = TapZones.lastIndex
+            val chosen = if (selected == disabled) 0 else selected
+            return mapOf(chosen to MR.strings.one_handed, disabled to zones.getValue(disabled))
+        }
 
         val ImageScaleType = listOf(
             MR.strings.scale_type_fit_screen,

@@ -15,6 +15,7 @@ import tachiyomi.data.subscribeToList
 import tachiyomi.domain.history.model.History
 import tachiyomi.domain.history.model.HistoryUpdate
 import tachiyomi.domain.history.model.HistoryWithRelations
+import tachiyomi.domain.history.model.ReadTime
 import tachiyomi.domain.history.repository.HistoryRepository
 
 @Inject
@@ -47,6 +48,12 @@ class HistoryRepositoryImpl(
             .getReadDurationPerManga { mangaId, readDuration -> mangaId to (readDuration ?: 0L) }
             .awaitAsList()
             .toMap()
+    }
+
+    override suspend fun getReadTimes(): List<ReadTime> {
+        return database.historyQueries
+            .getReadTimes { mangaId, readAt, readDuration -> ReadTime(mangaId, readAt!!, readDuration) }
+            .awaitAsList()
     }
 
     override suspend fun getHistoryByMangaId(mangaId: Long): List<History> {

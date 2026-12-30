@@ -68,6 +68,7 @@ import nl.adaptivity.xmlutil.serialization.XML
 import tachiyomi.domain.backup.service.BackupPreferences
 import tachiyomi.domain.category.interactor.GetCategories
 import tachiyomi.domain.category.interactor.ResetCategoryFlags
+import tachiyomi.domain.category.service.CategoryLock
 import tachiyomi.domain.download.service.DownloadPreferences
 import tachiyomi.domain.history.interactor.GetNextChapters
 import tachiyomi.domain.library.service.LibraryPreferences
@@ -153,6 +154,7 @@ interface AppGraph : ViewModelGraph {
     val myReviews: MyReviews
     val onlineTranslator: OnlineTranslator
     val secretManga: SecretManga
+    val categoryLock: CategoryLock
     val readingJournal: ReadingJournal
     val readingPace: ReadingPace
     val readingStatuses: ReadingStatuses

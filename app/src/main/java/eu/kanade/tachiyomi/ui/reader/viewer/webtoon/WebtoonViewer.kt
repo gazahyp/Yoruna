@@ -208,14 +208,14 @@ class WebtoonViewer(val activity: ReaderActivity, val isContinuous: Boolean = tr
      * activity of the change and requests the preload of the next chapter if this is the last page.
      */
     private fun onPageSelected(page: ReaderPage, allowPreload: Boolean) {
-        val pages = page.chapter.pages ?: return
-        logcat { "onPageSelected: ${page.number}/${pages.size}" }
+        val lastPage = page.chapter.shownPages?.last() ?: return
+        logcat { "onPageSelected: ${page.number}/${lastPage.number}" }
         activity.onPageSelected(page)
 
         // Preload next chapter once we're within the last 5 pages of the current chapter
-        val inPreloadRange = pages.size - page.number < 5
+        val inPreloadRange = lastPage.number - page.number < 5
         if (inPreloadRange && allowPreload && page.chapter == adapter.currentChapter) {
-            logcat { "Request preload next chapter because we're at page ${page.number} of ${pages.size}" }
+            logcat { "Request preload next chapter because we're at page ${page.number} of ${lastPage.number}" }
             val nextItem = adapter.items.getOrNull(adapter.items.size - 1)
             val transitionChapter = (nextItem as? ChapterTransition.Next)?.to ?: (nextItem as?ReaderPage)?.chapter
             if (transitionChapter != null) {
@@ -247,10 +247,15 @@ class WebtoonViewer(val activity: ReaderActivity, val isContinuous: Boolean = tr
 
         if (recycler.isGone) {
             logcat { "Recycler first layout" }
-            val pages = chapters.currChapter.pages ?: return
-            moveToPage(pages[min(chapters.currChapter.requestedPage, pages.lastIndex)])
+            val page = chapters.currChapter.pageNear(chapters.currChapter.requestedPage) ?: return
+            moveToPage(page)
             recycler.isVisible = true
+            return
         }
+
+        // Without the page that was on the screen, the list would go back to its start
+        val page = currentPage as? ReaderPage ?: return
+        if (page !in adapter.items) page.chapter.pageNear(page.index)?.let(::moveToPage)
     }
 
     /**

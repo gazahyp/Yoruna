@@ -11,11 +11,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import com.google.mlkit.nl.translate.TranslateLanguage
 import eu.kanade.presentation.more.settings.Preference
+import eu.kanade.presentation.reader.settings.GenreModesDialog
 import eu.kanade.presentation.reader.settings.GlossaryDialog
 import eu.kanade.presentation.reader.settings.rememberTimesOfDay
 import eu.kanade.tachiyomi.ui.reader.setting.NightFilter
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderOrientation
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
+import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences.OneHandedMode
 import eu.kanade.tachiyomi.ui.reader.setting.ReadingMode
 import eu.kanade.tachiyomi.ui.reader.translate.ComicLanguage
 import eu.kanade.tachiyomi.util.system.hasDisplayCutout
@@ -37,6 +39,9 @@ object SettingsReaderScreen : SearchableSettings {
     override fun getPreferences(): List<Preference> {
         val context = LocalContext.current
         val readerPref = remember { context.appGraph.readerPreferences }
+        val genreModes by readerPref.genreModes.collectAsState()
+        var showGenreModes by rememberSaveable { mutableStateOf(false) }
+        if (showGenreModes) GenreModesDialog(readerPref, onDismissRequest = { showGenreModes = false })
 
         return listOf(
             Preference.PreferenceItem.ListPreference(
@@ -44,6 +49,16 @@ object SettingsReaderScreen : SearchableSettings {
                 entries = ReadingMode.entries.drop(1)
                     .associate { it.flagValue to stringResource(it.stringRes) },
                 title = stringResource(MR.strings.pref_viewer_type),
+            ),
+            Preference.PreferenceItem.TextPreference(
+                title = stringResource(MR.strings.genre_modes),
+                subtitle = genreModes.entries.groupBy({ it.value }, { it.key })
+                    .map { (mode, genres) ->
+                        "${stringResource(ReadingMode.fromPreference(mode).stringRes)}: ${genres.joinToString()}"
+                    }
+                    .joinToString("\n")
+                    .ifEmpty { stringResource(MR.strings.none) },
+                onClick = { showGenreModes = true },
             ),
             Preference.PreferenceItem.ListPreference(
                 preference = readerPref.doubleTapAnimSpeed,
@@ -307,6 +322,11 @@ object SettingsReaderScreen : SearchableSettings {
                     title = stringResource(MR.strings.pref_skip_dupe_chapters),
                 ),
                 Preference.PreferenceItem.SwitchPreference(
+                    preference = readerPreferences.skipPromoPages,
+                    title = stringResource(MR.strings.pref_skip_promo_pages),
+                    subtitle = stringResource(MR.strings.pref_skip_promo_pages_summary),
+                ),
+                Preference.PreferenceItem.SwitchPreference(
                     preference = readerPreferences.alwaysShowChapterTransition,
                     title = stringResource(MR.strings.pref_always_show_chapter_transition),
                 ),
@@ -327,6 +347,7 @@ object SettingsReaderScreen : SearchableSettings {
         val rotateToFitPref = readerPreferences.dualPageRotateToFit
 
         val navMode by navModePref.collectAsState()
+        val oneHandedMode by readerPreferences.oneHandedMode.collectAsState()
         val imageScaleType by imageScaleTypePref.collectAsState()
         val dualPageSplit by dualPageSplitPref.collectAsState()
         val rotateToFit by rotateToFitPref.collectAsState()
@@ -336,9 +357,8 @@ object SettingsReaderScreen : SearchableSettings {
             preferenceItems = listOf(
                 Preference.PreferenceItem.ListPreference(
                     preference = navModePref,
-                    entries = ReaderPreferences.TapZones
-                        .mapIndexed { index, it -> index to stringResource(it) }
-                        .toMap(),
+                    entries = ReaderPreferences.tapZones(navMode, oneHandedMode)
+                        .mapValues { stringResource(it.value) },
                     title = stringResource(MR.strings.pref_viewer_nav),
                 ),
                 Preference.PreferenceItem.ListPreference(
@@ -351,7 +371,7 @@ object SettingsReaderScreen : SearchableSettings {
                     )
                         .associateWith { stringResource(it.titleRes) },
                     title = stringResource(MR.strings.pref_read_with_tapping_inverted),
-                    visible = navMode != 5,
+                    visible = navMode != 5 && oneHandedMode == OneHandedMode.OFF,
                 ),
                 Preference.PreferenceItem.ListPreference(
                     preference = imageScaleTypePref,
@@ -421,6 +441,7 @@ object SettingsReaderScreen : SearchableSettings {
         val rotateToFitPref = readerPreferences.dualPageRotateToFitWebtoon
 
         val navMode by navModePref.collectAsState()
+        val oneHandedMode by readerPreferences.oneHandedMode.collectAsState()
         val dualPageSplit by dualPageSplitPref.collectAsState()
         val rotateToFit by rotateToFitPref.collectAsState()
 
@@ -429,9 +450,8 @@ object SettingsReaderScreen : SearchableSettings {
             preferenceItems = listOf(
                 Preference.PreferenceItem.ListPreference(
                     preference = navModePref,
-                    entries = ReaderPreferences.TapZones
-                        .mapIndexed { index, it -> index to stringResource(it) }
-                        .toMap(),
+                    entries = ReaderPreferences.tapZones(navMode, oneHandedMode)
+                        .mapValues { stringResource(it.value) },
                     title = stringResource(MR.strings.pref_viewer_nav),
                 ),
                 Preference.PreferenceItem.ListPreference(
@@ -444,7 +464,7 @@ object SettingsReaderScreen : SearchableSettings {
                     )
                         .associateWith { stringResource(it.titleRes) },
                     title = stringResource(MR.strings.pref_read_with_tapping_inverted),
-                    visible = navMode != 5,
+                    visible = navMode != 5 && oneHandedMode == OneHandedMode.OFF,
                 ),
                 Preference.PreferenceItem.SliderPreference(
                     preference = readerPreferences.webtoonSidePadding,
@@ -513,10 +533,18 @@ object SettingsReaderScreen : SearchableSettings {
         val readWithVolumeKeys by readWithVolumeKeysPref.collectAsState()
 
         val verticalNavigator by readerPreferences.verticalNavigator.collectAsState()
+        val oneHandedModePref = readerPreferences.oneHandedMode
+        val oneHandedMode by oneHandedModePref.collectAsState()
 
         return Preference.PreferenceGroup(
             title = stringResource(MR.strings.pref_reader_navigation),
             preferenceItems = listOf(
+                Preference.PreferenceItem.ListPreference(
+                    preference = oneHandedModePref,
+                    entries = OneHandedMode.entries.associateWith { stringResource(it.titleRes) },
+                    title = stringResource(MR.strings.one_handed),
+                    subtitle = "%s\n${stringResource(MR.strings.one_handed_summary)}",
+                ),
                 Preference.PreferenceItem.SwitchPreference(
                     preference = readWithVolumeKeysPref,
                     title = stringResource(MR.strings.pref_read_with_volume_keys),
@@ -535,7 +563,7 @@ object SettingsReaderScreen : SearchableSettings {
                 Preference.PreferenceItem.SwitchPreference(
                     preference = readerPreferences.verticalNavigatorOnLeft,
                     title = stringResource(MR.strings.pref_webtoon_vertical_navigator_on_left),
-                    visible = verticalNavigator.isNotEmpty(),
+                    visible = verticalNavigator.isNotEmpty() && oneHandedMode == OneHandedMode.OFF,
                 ),
                 Preference.PreferenceItem.SliderPreference(
                     preference = readerPreferences.verticalNavigatorHeight,

@@ -1,9 +1,11 @@
 package eu.kanade.tachiyomi.ui.reader.model
 
+import eu.kanade.tachiyomi.ui.reader.loader.OtherSources
 import eu.kanade.tachiyomi.ui.reader.loader.PageLoader
 import kotlinx.coroutines.flow.MutableStateFlow
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.chapter.model.Chapter
+import kotlin.math.abs
 
 data class ReaderChapter(private val loadedChapter: Chapter) {
 
@@ -25,14 +27,43 @@ data class ReaderChapter(private val loadedChapter: Chapter) {
     val pages: List<ReaderPage>?
         get() = (state as? State.Loaded)?.pages
 
+    /** The pages that the viewers show: all but the hidden ones, unless nothing would be left. */
+    val shownPages: List<ReaderPage>?
+        get() = pages?.let { pages -> pages.filterNot { it.isHidden }.ifEmpty { pages } }
+
+    val hiddenPages: Int
+        get() = pages.orEmpty().size - shownPages.orEmpty().size
+
     var pageLoader: PageLoader? = null
 
     var requestedPage: Int = 0
 
+    /** The chapter of another source that the pages come from, when its own source can't open it. */
+    var other: OtherSources.Match? = null
+        private set
+
+    /** The other sources that this chapter was opened from, so that a next search goes past them. */
+    val tried = mutableSetOf<Long>()
+
     private var references = 0
+
+    /** The shown page at [index], or the one closest to it when that one is hidden or was never there. */
+    fun pageNear(index: Int): ReaderPage? =
+        shownPages?.minWithOrNull(compareBy({ abs(it.index - index) }, { -it.index }))
 
     fun update(transform: (Chapter) -> Chapter) {
         chapter = transform(chapter)
+    }
+
+    /**
+     * Makes the pages come from [match] the next time this chapter loads.
+     */
+    fun openFrom(match: OtherSources.Match) {
+        pageLoader?.recycle()
+        pageLoader = null
+        other = match
+        tried += match.source.id
+        state = State.Wait
     }
 
     fun ref() {

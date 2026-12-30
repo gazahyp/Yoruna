@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -50,6 +51,7 @@ import eu.kanade.tachiyomi.ui.download.DownloadQueueSection
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import mihon.app.di.appGraph
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.DragHandle
 import mihon.icons.materialsymbols.rounded.MoreVert
@@ -311,6 +313,9 @@ private fun ReorderableCollectionItemScope.DownloadQueueItem(
 ) {
     val progress by remember(download) { download.pagesProgressFlow() }.collectAsState(null)
     val animatedProgress by animateFloatAsState(progress?.fraction ?: 0f, label = "progress")
+    val lock = LocalContext.current.appGraph.categoryLock
+    val isHidden by remember(download) { lock.isHiddenAsFlow(download.manga.id) }
+        .collectAsState(remember(download) { lock.isHidden(download.manga.id) })
 
     Surface(
         modifier = modifier,
@@ -333,7 +338,7 @@ private fun ReorderableCollectionItemScope.DownloadQueueItem(
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small)) {
                     Text(
-                        text = download.manga.title,
+                        text = if (isHidden) stringResource(MR.strings.locked_comic) else download.manga.title,
                         modifier = Modifier.weight(1f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -348,7 +353,7 @@ private fun ReorderableCollectionItemScope.DownloadQueueItem(
                     }
                 }
                 Text(
-                    text = download.chapter.name,
+                    text = if (isHidden) "" else download.chapter.name,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.bodySmall,

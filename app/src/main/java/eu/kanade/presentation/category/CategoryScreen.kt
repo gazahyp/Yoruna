@@ -33,6 +33,7 @@ import tachiyomi.presentation.core.util.plus
 fun CategoryScreen(
     state: CategoryScreenState.Success,
     onClickCreate: () -> Unit,
+    onToggleLock: (Category) -> Unit,
     onClickRename: (Category) -> Unit,
     onClickDelete: (Category) -> Unit,
     onChangeOrder: (Category, Int) -> Unit,
@@ -64,8 +65,10 @@ fun CategoryScreen(
 
         CategoryContent(
             categories = state.categories,
+            lockedCategories = state.lockedCategories,
             lazyListState = lazyListState,
             paddingValues = paddingValues,
+            onToggleLock = onToggleLock,
             onClickRename = onClickRename,
             onClickDelete = onClickDelete,
             onChangeOrder = onChangeOrder,
@@ -76,8 +79,10 @@ fun CategoryScreen(
 @Composable
 private fun CategoryContent(
     categories: List<Category>,
+    lockedCategories: Set<Long>,
     lazyListState: LazyListState,
     paddingValues: PaddingValues,
+    onToggleLock: (Category) -> Unit,
     onClickRename: (Category) -> Unit,
     onClickDelete: (Category) -> Unit,
     onChangeOrder: (Category, Int) -> Unit,
@@ -112,6 +117,8 @@ private fun CategoryContent(
                 CategoryListItem(
                     modifier = Modifier.animateItem(),
                     category = category,
+                    isLocked = category.id in lockedCategories,
+                    onToggleLock = { onToggleLock(category) },
                     onRename = { onClickRename(category) },
                     onDelete = { onClickDelete(category) },
                 )

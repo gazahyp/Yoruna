@@ -5,6 +5,7 @@ import android.net.Uri
 import dev.zacsweers.metro.Inject
 import eu.kanade.tachiyomi.data.backup.models.Backup
 import eu.kanade.tachiyomi.data.backup.models.BackupManga
+import eu.kanade.tachiyomi.data.backup.models.BackupPicture
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.serialization.DeserializationStrategy
@@ -33,7 +34,7 @@ class BackupDecoder(
                     reader.skipEntry()
                     entryCount++
                 }
-                Metadata(entryCount, reader.readMetadata())
+                Metadata(entryCount, reader.readMetadata(), reader.pictureCount)
             }
         }
     }
@@ -49,7 +50,7 @@ class BackupDecoder(
                 onEntry(orInvalid { reader.readEntry(entry) })
                 entryCount++
             }
-            Metadata(entryCount, orInvalid { reader.readMetadata() })
+            Metadata(entryCount, orInvalid { reader.readMetadata() }, reader.pictureCount)
         }
     }
 
@@ -64,7 +65,20 @@ class BackupDecoder(
         }
     }
 
-    private inline fun <T> read(uri: Uri, block: (BackupReader) -> T): T {
+    /**
+     * Hands over the pictures of a potentially-gzipped backup one at a time.
+     */
+    fun decodePictures(uri: Uri, onPicture: (BackupPicture) -> Unit) {
+        read(uri, onPicture) { reader ->
+            while (orInvalid { reader.nextEntry() }) orInvalid { reader.skipEntry() }
+        }
+    }
+
+    private inline fun <T> read(
+        uri: Uri,
+        noinline onPicture: ((BackupPicture) -> Unit)? = null,
+        block: (BackupReader) -> T,
+    ): T {
         return context.contentResolver.openInputStream(uri)!!.use { inputStream ->
             val source = inputStream.source().buffer()
 
@@ -80,7 +94,7 @@ class BackupDecoder(
                 else -> source
             }
 
-            backupSource.use { block(BackupReader(it, parser)) }
+            backupSource.use { block(BackupReader(it, parser, onPicture)) }
         }
     }
 
@@ -96,6 +110,7 @@ class BackupDecoder(
     data class Metadata(
         val entryCount: Int,
         val backup: Backup,
+        val pictureCount: Int,
     )
 
     companion object {

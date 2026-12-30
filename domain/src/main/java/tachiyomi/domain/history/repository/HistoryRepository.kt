@@ -4,6 +4,7 @@ import kotlinx.coroutines.flow.Flow
 import tachiyomi.domain.history.model.History
 import tachiyomi.domain.history.model.HistoryUpdate
 import tachiyomi.domain.history.model.HistoryWithRelations
+import tachiyomi.domain.history.model.ReadTime
 
 interface HistoryRepository {
 
@@ -14,6 +15,8 @@ interface HistoryRepository {
     suspend fun getTotalReadDuration(): Long
 
     suspend fun getReadDurationPerManga(): Map<Long, Long>
+
+    suspend fun getReadTimes(): List<ReadTime>
 
     suspend fun getHistoryByMangaId(mangaId: Long): List<History>
 

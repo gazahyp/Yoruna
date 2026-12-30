@@ -116,8 +116,40 @@ class Downloader(
     @Volatile
     var isPaused: Boolean = false
 
+    /** The chapters that the user wants right now. */
+    private val urgent = MutableStateFlow(UrgentChapters())
+
+    /** Whether only these may be downloaded, because the others wait for the charger. */
+    val isUrgentOnly = MutableStateFlow(false)
+
+    /** Whether a chapter that the user wants right now is still missing. */
+    val hasUrgent: Boolean
+        get() = queueState.value.any { it in urgent.value && it.status.value <= Download.State.DOWNLOADING.value }
+
+    private val allowedQueue = combine(queueState, urgent, isUrgentOnly) { queue, urgent, isUrgentOnly ->
+        if (isUrgentOnly) queue.filter { it in urgent } else queue
+    }
+
     private val restoring = scope.launch(Dispatchers.Main, CoroutineStart.UNDISPATCHED) {
         addAllToQueue(withContext(Dispatchers.IO) { store.restore() })
+    }
+
+    /** Whether any chapter is left to download. */
+    suspend fun hasPending(): Boolean {
+        restoring.join()
+        return queueState.value.any { it.status != Download.State.DOWNLOADED }
+    }
+
+    /**
+     * Doesn't let these chapters wait for the charger.
+     *
+     * @param ids the chapters, or null for the whole queue.
+     */
+    fun hurry(ids: Set<Long>? = null) {
+        urgent.update { if (ids == null) UrgentChapters(isAll = true) else it.copy(ids = it.ids + ids) }
+        queueState.value
+            .filter { it.status == Download.State.ERROR && it in urgent.value }
+            .forEach { it.status = Download.State.QUEUE }
     }
 
     /**
@@ -155,6 +187,14 @@ class Downloader(
         stopLocked()
     }
 
+    /** Stops until the phone charges. Unlike after [stop], no chapter counts as failed. */
+    suspend fun postpone() = lock.withLock {
+        pauseLocked()
+        isPaused = false
+        urgent.value = UrgentChapters()
+        notifier.onWaiting()
+    }
+
     /**
      * Removes everything from the queue.
      */
@@ -184,12 +224,18 @@ class Downloader(
         cancelDownloaderJob()
         queueState.value
             .filter { it.status == Download.State.DOWNLOADING }
-            .forEach { it.status = Download.State.ERROR }
+            .forEach { download ->
+                // What the user wants right now goes on as soon as it can
+                val isUrgent = reason != null && download in urgent.value
+                download.status = if (isUrgent) Download.State.QUEUE else Download.State.ERROR
+            }
 
         if (reason != null) {
             notifier.onWarning(reason)
             return
         }
+
+        urgent.value = UrgentChapters()
 
         if (isPaused && queueState.value.isNotEmpty()) {
             notifier.onPaused()
@@ -222,7 +268,7 @@ class Downloader(
             val owner = coroutineContext.job
 
             val activeDownloadsFlow = combine(
-                queueState,
+                allowedQueue,
                 downloadPreferences.parallelSourceLimit.changes(),
             ) { a, b -> a to b }.transformLatest { (queue, parallelCount) ->
                 while (true) {
@@ -288,7 +334,7 @@ class Downloader(
         val slots = Semaphore(downloadPreferences.parallelPageLimit.get())
         while (true) {
             // A canceled job can mark a chapter as downloading after it's been reset, so that counts as waiting too
-            val download = queueState
+            val download = allowedQueue
                 .map { queue ->
                     queue.firstOrNull {
                         it.source == source &&
@@ -831,8 +877,11 @@ class Downloader(
     /**
      * Removes [chapters] from the queue, keeping the state of the downloads that stay.
      */
-    suspend fun dequeue(chapters: List<Chapter>) = editQueue {
-        removeFromQueue(chapters)
+    suspend fun dequeue(chapters: List<Chapter>) {
+        val ids = chapters.mapTo(HashSet()) { it.id }
+        // Editing the queue starts the running downloads again, so not without need
+        if (queueState.value.none { it.chapter.id in ids }) return
+        editQueue { removeFromQueue(chapters) }
     }
 
     private suspend inline fun editQueue(edit: () -> Unit) = lock.withLock {
@@ -852,6 +901,11 @@ class Downloader(
         const val CHAPTERS_PER_SOURCE_QUEUE_WARNING_THRESHOLD = 15
         private const val DOWNLOADS_QUEUED_WARNING_THRESHOLD = 30
     }
+}
+
+/** @param isAll whether that's everything in the queue, no matter which [ids] there are. */
+private data class UrgentChapters(val ids: Set<Long> = emptySet(), val isAll: Boolean = false) {
+    operator fun contains(download: Download): Boolean = isAll || download.chapter.id in ids
 }
 
 // Arbitrary minimum required space to start a download: 200 MB

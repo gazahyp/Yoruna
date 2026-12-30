@@ -33,6 +33,7 @@ import eu.kanade.tachiyomi.util.system.notify
 import tachiyomi.core.common.Constants
 import tachiyomi.core.common.i18n.pluralStringResource
 import tachiyomi.core.common.i18n.stringResource
+import tachiyomi.domain.category.service.CategoryLock
 import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.library.model.LibraryManga
 import tachiyomi.domain.manga.model.Manga
@@ -48,6 +49,7 @@ class LibraryUpdateNotifier(
     private val securityPreferences: SecurityPreferences,
     private val sourceManager: SourceManager,
     private val chapterDigest: ChapterDigest,
+    private val categoryLock: CategoryLock,
 ) {
 
     private val percentFormatter = NumberFormat.getPercentInstance().apply {
@@ -114,7 +116,7 @@ class LibraryUpdateNotifier(
             )
 
         if (!securityPreferences.hideNotificationContent.get()) {
-            val updatingText = manga.joinToString("\n") { it.title.chop(40) }
+            val updatingText = manga.filterNot { categoryLock.isLocked(it.id) }.joinToString("\n") { it.title.chop(40) }
             progressNotificationBuilder.setStyle(NotificationCompat.BigTextStyle().bigText(updatingText))
         }
 
@@ -184,13 +186,19 @@ class LibraryUpdateNotifier(
     suspend fun showUpdateNotifications(updates: List<Pair<Manga, Array<Chapter>>>) {
         if (chapterDigest.collect(updates.associate { (manga, chapters) -> manga.id to chapters.size })) return
 
+        // The others only count
+        val named = when {
+            securityPreferences.hideNotificationContent.get() -> emptyList()
+            else -> updates.filterNot { (manga, _) -> categoryLock.isLocked(manga.id) }
+        }
+
         // Parent group notification
         context.notify(
             Notifications.ID_NEW_CHAPTERS,
             Notifications.CHANNEL_NEW_CHAPTERS,
         ) {
             setContentTitle(context.stringResource(MR.strings.notification_new_chapters))
-            if (updates.size == 1 && !securityPreferences.hideNotificationContent.get()) {
+            if (updates.size == 1 && named.isNotEmpty()) {
                 setContentText(updates.first().first.title.chop(NOTIF_TITLE_MAX_LEN))
             } else {
                 setContentText(
@@ -201,10 +209,10 @@ class LibraryUpdateNotifier(
                     ),
                 )
 
-                if (!securityPreferences.hideNotificationContent.get()) {
+                if (named.isNotEmpty()) {
                     setStyle(
                         NotificationCompat.BigTextStyle().bigText(
-                            updates.joinToString("\n") {
+                            named.joinToString("\n") {
                                 it.first.title.chop(NOTIF_TITLE_MAX_LEN)
                             },
                         ),
@@ -225,9 +233,9 @@ class LibraryUpdateNotifier(
         }
 
         // Per-manga notification
-        if (!securityPreferences.hideNotificationContent.get()) {
+        if (named.isNotEmpty()) {
             context.notify(
-                updates.map { (manga, chapters) ->
+                named.map { (manga, chapters) ->
                     NotificationManagerCompat.NotificationWithIdAndTag(
                         manga.id.hashCode(),
                         createNewChaptersNotification(manga, chapters),
@@ -240,6 +248,7 @@ class LibraryUpdateNotifier(
     /** The one notification of the day, with the number of new chapters of every entry. */
     fun showDigest(found: List<Pair<Manga, Int>>) {
         val chapters = found.sumOf { it.second }
+        val named = found.filterNot { (manga, _) -> categoryLock.isLocked(manga.id) }
         context.notify(
             Notifications.ID_NEW_CHAPTERS,
             Notifications.CHANNEL_NEW_CHAPTERS,
@@ -248,10 +257,10 @@ class LibraryUpdateNotifier(
             setContentText(
                 context.pluralStringResource(MR.plurals.notification_new_chapters_summary, found.size, found.size),
             )
-            if (!securityPreferences.hideNotificationContent.get()) {
+            if (named.isNotEmpty() && !securityPreferences.hideNotificationContent.get()) {
                 setStyle(
                     NotificationCompat.BigTextStyle().bigText(
-                        found.joinToString("\n") { (manga, count) ->
+                        named.joinToString("\n") { (manga, count) ->
                             "${manga.title.chop(NOTIF_TITLE_MAX_LEN)} (+$count)"
                         },
                     ),

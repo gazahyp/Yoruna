@@ -2,13 +2,12 @@ package mihon.core.archive
 
 import me.zhanghai.android.libarchive.Archive
 import me.zhanghai.android.libarchive.ArchiveEntry
-import me.zhanghai.android.libarchive.ArchiveException
 import java.io.InputStream
 import java.nio.ByteBuffer
 import kotlin.concurrent.Volatile
 import mihon.core.archive.ArchiveEntry as MihonArchiveEntry
 
-internal class ArchiveInputStream(buffer: Long, size: Long) : InputStream() {
+internal class ArchiveInputStream(private val reader: ArchiveReader) : InputStream() {
     private val lock = Any()
 
     @Volatile
@@ -21,8 +20,8 @@ internal class ArchiveInputStream(buffer: Long, size: Long) : InputStream() {
             Archive.setCharset(archive, Charsets.UTF_8.name().toByteArray())
             Archive.readSupportFilterAll(archive)
             Archive.readSupportFormatAll(archive)
-            Archive.readOpenMemoryUnsafe(archive, buffer, size)
-        } catch (e: ArchiveException) {
+            reader.whileOpen { Archive.readOpenMemoryUnsafe(archive, reader.address, reader.size) }
+        } catch (e: Exception) {
             close()
             throw e
         }
@@ -43,7 +42,7 @@ internal class ArchiveInputStream(buffer: Long, size: Long) : InputStream() {
 
     private fun read(buffer: ByteBuffer) {
         buffer.clear()
-        Archive.readData(archive, buffer)
+        reader.whileOpen { Archive.readData(archive, buffer) }
         buffer.flip()
     }
 
@@ -56,11 +55,13 @@ internal class ArchiveInputStream(buffer: Long, size: Long) : InputStream() {
         Archive.readFree(archive)
     }
 
-    fun getNextEntry(): MihonArchiveEntry? {
-        return Archive.readNextHeader(archive).takeUnless { it == 0L }?.let { entry ->
-            val name = ArchiveEntry.pathnameUtf8(entry) ?: ArchiveEntry.pathname(entry)?.decodeToString() ?: return null
-            val isFile = ArchiveEntry.filetype(entry) == ArchiveEntry.AE_IFREG
-            MihonArchiveEntry(name, isFile)
-        }
+    fun getNextEntry(): MihonArchiveEntry? = reader.whileOpen {
+        val entry = Archive.readNextHeader(archive)
+        if (entry == 0L) return@whileOpen null
+        val name = ArchiveEntry.pathnameUtf8(entry)
+            ?: ArchiveEntry.pathname(entry)?.decodeToString()
+            ?: return@whileOpen null
+        val isFile = ArchiveEntry.filetype(entry) == ArchiveEntry.AE_IFREG
+        MihonArchiveEntry(name, isFile)
     }
 }

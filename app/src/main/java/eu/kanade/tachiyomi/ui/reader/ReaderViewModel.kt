@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.SystemClock
+import android.widget.Toast
 import androidx.annotation.IntRange
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.SavedStateHandle
@@ -50,10 +51,12 @@ import eu.kanade.tachiyomi.ui.reader.loader.ChapterLoader
 import eu.kanade.tachiyomi.ui.reader.loader.DataSaver
 import eu.kanade.tachiyomi.ui.reader.loader.DownloadPageLoader
 import eu.kanade.tachiyomi.ui.reader.loader.HttpPageLoader
+import eu.kanade.tachiyomi.ui.reader.loader.OtherSources
 import eu.kanade.tachiyomi.ui.reader.model.InsertPage
 import eu.kanade.tachiyomi.ui.reader.model.ReaderChapter
 import eu.kanade.tachiyomi.ui.reader.model.ReaderPage
 import eu.kanade.tachiyomi.ui.reader.model.ViewerChapters
+import eu.kanade.tachiyomi.ui.reader.setting.GenreModes
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderOrientation
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import eu.kanade.tachiyomi.ui.reader.setting.ReadingMode
@@ -71,6 +74,7 @@ import eu.kanade.tachiyomi.util.lang.byteSize
 import eu.kanade.tachiyomi.util.storage.DiskUtil
 import eu.kanade.tachiyomi.util.storage.cacheImageDir
 import eu.kanade.tachiyomi.util.system.activeNetworkState
+import eu.kanade.tachiyomi.util.system.isOnline
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -80,11 +84,14 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -103,6 +110,7 @@ import mihon.core.metro.AppCoroutineScope
 import okio.Buffer
 import okio.BufferedSource
 import okio.ByteString
+import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.preference.toggle
 import tachiyomi.core.common.util.system.ImageUtil
 import tachiyomi.core.common.util.system.logcat
@@ -167,6 +175,8 @@ class ReaderViewModel(
     private val panelGallery: PanelGallery,
     private val pageTranslator: PageTranslator,
     private val chapterTranslations: ChapterTranslations,
+    private val otherSources: OtherSources,
+    private val promoPages: PromoPages,
 ) : ViewModel() {
 
     @AssistedFactory
@@ -370,6 +380,11 @@ class ReaderViewModel(
             .onEach { progress -> mutableState.update { it.copy(chapterTranslation = progress) } }
             .launchIn(viewModelScope)
 
+        readerPreferences.skipPromoPages.changes()
+            .drop(1)
+            .onEach { isSkipped -> if (isSkipped) checkOpenChapters() else showPages { true } }
+            .launchIn(viewModelScope)
+
         if (hasValidArgs) {
             viewModelScope.launch { init() }
         }
@@ -420,12 +435,19 @@ class ReaderViewModel(
                     appScope,
                     ::canLoadAhead,
                     dataSaver,
+                    otherSources,
                     manga,
                     source,
+                    ::checkPicture,
                 )
 
                 chapterList = loadChapterList()
-                loadChapter(loader!!, chapterList.first { chapterId == it.chapter.id })
+                val firstChapter = chapterList.first { chapterId == it.chapter.id }
+                try {
+                    loadChapter(loader!!, firstChapter)
+                } catch (e: Throwable) {
+                    onChapterFailed(firstChapter, e)
+                }
             } catch (e: Throwable) {
                 if (e is CancellationException) {
                     throw e
@@ -464,6 +486,7 @@ class ReaderViewModel(
                 it.copy(
                     viewerChapters = newChapters,
                     bookmarked = newChapters.currChapter.chapter.bookmark,
+                    hiddenPages = newChapters.currChapter.hiddenPages,
                 )
             }
         }
@@ -495,25 +518,235 @@ class ReaderViewModel(
     }
 
     /**
-     * Called when the user is going to load the prev/next chapter through the toolbar buttons.
+     * Called when the user is going to load the prev/next chapter through the toolbar buttons. Returns whether that
+     * worked. When it didn't, the open chapter stays, and the user can choose what to do.
      */
-    private suspend fun loadAdjacent(chapter: ReaderChapter) {
-        val loader = loader ?: return
+    private suspend fun openChapter(chapter: ReaderChapter): Boolean {
+        val loader = loader ?: return false
 
-        logcat { "Loading adjacent ${chapter.chapter.url}" }
+        logcat { "Opening ${chapter.chapter.url}" }
 
         mutableState.update { it.copy(isLoadingAdjacentChapter = true) }
-        try {
+        return try {
             withContext(Dispatchers.IO) {
                 loadChapter(loader, chapter)
             }
+            true
         } catch (e: Throwable) {
-            if (e is CancellationException) {
-                throw e
-            }
-            logcat(LogPriority.ERROR, e)
+            onChapterFailed(chapter, e)
+            false
         } finally {
             mutableState.update { it.copy(isLoadingAdjacentChapter = false) }
+        }
+    }
+
+    /** Lets the user choose what to do about [chapter], which didn't open because of [error]. */
+    private suspend fun onChapterFailed(chapter: ReaderChapter, error: Throwable) {
+        currentCoroutineContext().ensureActive()
+        logcat(LogPriority.ERROR, error)
+        mutableState.update { it.copy(dialog = Dialog.ChapterError(chapter, error)) }
+    }
+
+    /** Tries to open [chapter] again after it failed. */
+    fun retryChapter(chapter: ReaderChapter) {
+        closeDialog()
+        viewModelScope.launch { reopen(chapter) }
+    }
+
+    private suspend fun reopen(chapter: ReaderChapter) {
+        // The one that the reader was started with opens where the user left it
+        val isFirst = getCurrentChapter() == null
+        if (openChapter(chapter) && !isFirst) eventChannel.send(Event.ChapterOpened)
+    }
+
+    /** Whether [chapter] comes from the internet, so that another source can have it too. */
+    fun canFindElsewhere(chapter: ReaderChapter): Boolean =
+        source?.isLocal() == false && chapter.pageLoader?.isLocal != true
+
+    private var elsewhereSearch: Job? = null
+
+    /**
+     * Looks for [chapter] in the other installed sources, for when its own source can't open it. A second search goes
+     * past the source that was found before.
+     *
+     * @param openNow whether to go to the chapter then, instead of only having it ready where it belongs.
+     */
+    fun findElsewhere(chapter: ReaderChapter, openNow: Boolean = false) {
+        val manga = manga ?: return
+        val source = source ?: return
+        if (!context.isOnline()) {
+            context.toast(MR.strings.download_notifier_no_network)
+            return
+        }
+        val failed = state.value.dialog as? Dialog.ChapterError
+        elsewhereSearch?.cancel()
+        elsewhereSearch = viewModelScope.launch {
+            val tried = chapter.tried.toSet()
+            val candidates = withContext(Dispatchers.IO) { otherSources.candidates(source, tried) }
+            if (candidates.isEmpty() && tried.isEmpty()) {
+                context.toast(MR.strings.no_other_sources, Toast.LENGTH_LONG)
+                return@launch
+            }
+            mutableState.update {
+                it.copy(dialog = Dialog.FindingElsewhere(candidates.sumOf { sources -> sources.size }, failed))
+            }
+            val match = withContext(Dispatchers.IO) {
+                otherSources.findAgain(manga, chapter.chapter, tried)
+                    ?: otherSources.find(candidates, manga, chapter.chapter)
+            }
+            if (match == null) {
+                // The next search starts all over
+                chapter.tried.clear()
+                context.toast(MR.strings.not_found_elsewhere, Toast.LENGTH_LONG)
+                mutableState.update { it.copy(dialog = failed) }
+                return@launch
+            }
+            mutableState.update { it.copy(dialog = null) }
+            context.toast(
+                context.stringResource(MR.strings.found_elsewhere, match.source.toString(), match.chapter.name),
+                Toast.LENGTH_LONG,
+            )
+            val pageIndex = state.value.currentPage - 1
+            chapter.openFrom(match)
+            when {
+                openNow -> reopen(chapter)
+                chapter == getCurrentChapter() -> replacePages(chapter, pageIndex)
+                else -> withContext(Dispatchers.IO) { preload(chapter) }
+            }
+        }
+    }
+
+    fun cancelElsewhereSearch() {
+        elsewhereSearch?.cancel()
+        mutableState.update { state ->
+            val search = state.dialog as? Dialog.FindingElsewhere
+            if (search == null) state else state.copy(dialog = search.failed)
+        }
+    }
+
+    /** Loads the pages of the open [chapter] again, as they come from somewhere else now, and stays at [pageIndex]. */
+    private suspend fun replacePages(chapter: ReaderChapter, pageIndex: Int) {
+        val loader = loader ?: return
+        try {
+            withContext(Dispatchers.IO) { loader.loadChapter(chapter) }
+        } catch (e: Throwable) {
+            return onChapterFailed(chapter, e)
+        }
+        chapter.requestedPage = pageIndex
+        mutableState.update { it.copy(hiddenPages = chapter.hiddenPages) }
+        eventChannel.send(Event.ReloadViewerChapters)
+    }
+
+    private var pageOnScreen: ReaderPage? = null
+
+    /** The pictures that aren't part of the comic. */
+    private var promos = emptySet<String>()
+
+    /**
+     * Finds out whether [page], which has just loaded, is one to leave out.
+     *
+     * @param pages all pages of its chapter, which may not be open yet.
+     */
+    private suspend fun checkPicture(page: ReaderPage, pages: List<ReaderPage>) {
+        val manga = manga ?: return
+        if (!readerPreferences.skipPromoPages.get()) return
+        val source = page.chapter.other?.source?.id ?: manga.source
+        val promos = promoPages.check(manga.id, source, page, pages.size, isRemembered = !incognitoMode)
+        if (promos.isEmpty()) return
+        withContext(Dispatchers.Main) {
+            this@ReaderViewModel.promos = promos
+            hidePromoPages(pages)
+        }
+    }
+
+    private fun checkOpenChapters() {
+        openChapters().forEach { chapter ->
+            val pages = chapter.pages ?: return@forEach
+            if (!chapter.canCheckPictures()) return@forEach
+            PromoMemory.places(pages.size).map { pages[it] }.filter { it.status == Page.State.Ready }.forEach { page ->
+                viewModelScope.launch { checkPicture(page, pages) }
+            }
+        }
+    }
+
+    /** Whether that doesn't mean to unpack the whole file again for each page. */
+    private fun ReaderChapter.canCheckPictures() = pageLoader?.run { isQuick || !isLocal } == true
+
+    private fun openChapters() =
+        state.value.viewerChapters?.run { listOfNotNull(prevChapter, currChapter, nextChapter) }.orEmpty()
+
+    /**
+     * Leaves out the [promos] in the open chapters and in the [loading] pages. What the user sees at the moment stays
+     * until they went on.
+     */
+    private fun hidePromoPages(loading: List<ReaderPage> = emptyList()) {
+        if (promos.isEmpty()) return
+        val chapters = openChapters()
+        val found = (chapters.flatMap { it.pages.orEmpty() } + loading).filter { !it.isHidden && it.picture in promos }
+        if (found.isEmpty()) return
+
+        val shown = chapters.flatMap { it.shownPages.orEmpty() }
+        val position = shown.indexOf(pageOnScreen)
+        val reach = if (state.value.viewer?.isStrip == true) 3 else 1
+        val visible = if (position == -1) {
+            emptySet()
+        } else {
+            shown.subList(maxOf(position - reach, 0), minOf(position + reach + 1, shown.size))
+                // Without the last page, the user would be sent back to the one before it
+                .filter { it.status == Page.State.Ready || (it == pageOnScreen && it.isLastShown()) }
+                .toSet()
+        }
+        hide(found - visible)
+    }
+
+    private fun hide(pages: List<ReaderPage>) {
+        if (pages.isEmpty()) return
+        pages.forEach { it.isHidden = true }
+        onShownPagesChanged()
+        // What is left of the chapter may be all read already
+        val page = pageOnScreen ?: return
+        val chapter = page.chapter
+        if (chapter == getCurrentChapter() && !chapter.chapter.read && page.isLastShown()) {
+            updateChapterProgress(chapter, page)
+        }
+    }
+
+    private fun showPages(isShown: (ReaderPage) -> Boolean) {
+        val pages = openChapters().flatMap { it.pages.orEmpty() }.filter { it.isHidden && isShown(it) }
+        if (pages.isEmpty()) return
+        pages.forEach { it.isHidden = false }
+        onShownPagesChanged()
+    }
+
+    private fun onShownPagesChanged() {
+        mutableState.update { it.copy(hiddenPages = it.currentChapter?.hiddenPages ?: 0) }
+        viewModelScope.launch { eventChannel.send(Event.ReloadViewerChapters) }
+    }
+
+    private fun ReaderPage.isLastShown() = this == chapter.shownPages?.lastOrNull()
+
+    /** Whether the user can choose to leave out the picture of [page] in all chapters. */
+    fun canHidePicture(page: ReaderPage): Boolean = readerPreferences.skipPromoPages.get() &&
+        page.status == Page.State.Ready &&
+        page.chapter.canCheckPictures() &&
+        page.index in PromoMemory.ends(page.chapter.pages.orEmpty().size)
+
+    /** Leaves out the picture of [page] in all chapters. */
+    fun hidePicture(page: ReaderPage) {
+        val whole = if (page is InsertPage) page.parent else page
+        viewModelScope.launch {
+            promos = promoPages.hide(whole) ?: return@launch
+            hide(openChapters().flatMap { it.pages.orEmpty() }.filter { !it.isHidden && it.picture == whole.picture })
+            context.toast(MR.strings.promo_page_hidden)
+        }
+    }
+
+    /** Shows the pages of the open chapter that were left out, here and in all other chapters. */
+    fun showHiddenPages() {
+        val pictures = getCurrentChapter()?.pages.orEmpty().filter { it.isHidden }.mapNotNull { it.picture }.toSet()
+        viewModelScope.launch {
+            promos = promoPages.keep(pictures)
+            showPages { it.picture in pictures }
         }
     }
 
@@ -606,6 +839,7 @@ class ReaderViewModel(
 
         val selectedChapter = page.chapter
         val pages = selectedChapter.pages ?: return
+        pageOnScreen = page
 
         if (lastPages.lastOrNull() !== page) {
             lastPages.remove(page)
@@ -628,6 +862,7 @@ class ReaderViewModel(
 
         eventChannel.trySend(Event.PageChanged)
         planTranslations(page)
+        hidePromoPages()
     }
 
     private fun downloadNextChapters() {
@@ -726,13 +961,14 @@ class ReaderViewModel(
 
         if (incognitoMode || page.status is Page.State.Error) return
 
-        val read = readerChapter.chapter.read || readerChapter.pages?.lastIndex == pageIndex
+        val isComplete = readerChapter.shownPages?.lastOrNull()?.index == pageIndex
+        val read = readerChapter.chapter.read || isComplete
         // A page change in another chapter would replace that chapter's pending save
         if (pendingProgressChapter != readerChapter) saveChapterProgress()
         readerChapter.update { it.copy(lastPageRead = pageIndex, read = read) }
         pendingProgressSave?.cancel()
 
-        if (readerChapter.pages?.lastIndex == pageIndex) {
+        if (isComplete) {
             pendingProgressChapter = null
             writeChapterProgress(readerChapter, onComplete = true)
         } else {
@@ -832,26 +1068,26 @@ class ReaderViewModel(
     fun saveStory() {
         val manga = manga ?: return
         if (incognitoMode) return
-        val pages = lastPages.filter { it.status == Page.State.Ready }
+        val pages = lastPages.filter { it.status == Page.State.Ready && !it.isHidden }
         val chapterName = pages.lastOrNull()?.chapter?.chapter?.name ?: return
         val streams = pages.mapNotNull { it.stream }
         appScope.launch(Dispatchers.IO) { storySoFar.save(manga, chapterName, streams) }
     }
 
     /**
-     * Called from the activity to load and set the next chapter as active.
+     * Called from the activity to load and set the next chapter as active. Returns whether that worked.
      */
-    suspend fun loadNextChapter() {
-        val nextChapter = state.value.viewerChapters?.nextChapter ?: return
-        loadAdjacent(nextChapter)
+    suspend fun loadNextChapter(): Boolean {
+        val nextChapter = state.value.viewerChapters?.nextChapter ?: return false
+        return openChapter(nextChapter)
     }
 
     /**
-     * Called from the activity to load and set the previous chapter as active.
+     * Called from the activity to load and set the previous chapter as active. Returns whether that worked.
      */
-    suspend fun loadPreviousChapter() {
-        val prevChapter = state.value.viewerChapters?.prevChapter ?: return
-        loadAdjacent(prevChapter)
+    suspend fun loadPreviousChapter(): Boolean {
+        val prevChapter = state.value.viewerChapters?.prevChapter ?: return false
+        return openChapter(prevChapter)
     }
 
     /**
@@ -863,12 +1099,16 @@ class ReaderViewModel(
 
     fun getSource() = state.value.source as? HttpSource
 
+    /** Where the pages of the open chapter come from. */
+    fun getChapterSource() = getCurrentChapter()?.other?.source ?: getSource()
+
     fun getChapterUrl(): String? {
-        val sChapter = getCurrentChapter()?.chapter?.toSChapter() ?: return null
-        val source = getSource() ?: return null
+        val readerChapter = getCurrentChapter() ?: return null
+        val chapter = readerChapter.other?.chapter ?: readerChapter.chapter
+        val source = getChapterSource() ?: return null
 
         return try {
-            source.getChapterUrl(sChapter)
+            source.getChapterUrl(chapter.toSChapter())
         } catch (e: Exception) {
             logcat(LogPriority.ERROR, e)
             null
@@ -938,17 +1178,20 @@ class ReaderViewModel(
         mutableState.update { it.copy(autoScroll = enabled) }
     }
 
-    /**
-     * Returns the viewer position used by this manga or the default one.
-     */
-    fun getMangaReadingMode(resolveDefault: Boolean = true): Int {
-        val default = readerPreferences.defaultReadingMode.get()
-        val readingMode = ReadingMode.fromPreference(manga?.readingMode?.toInt())
-        return when {
-            resolveDefault && readingMode == ReadingMode.DEFAULT -> default
-            else -> manga?.readingMode?.toInt() ?: default
-        }
+    /** Returns the reading mode of this comic, or the one for its genre, or the default one. */
+    fun getMangaReadingMode(): Int {
+        val own = manga?.readingMode?.toInt()
+        if (own != null && ReadingMode.fromPreference(own) != ReadingMode.DEFAULT) return own
+        return GenreModes.modeFor(
+            modes = readerPreferences.genreModes.get(),
+            genre = getReadingModeGenre(),
+            default = readerPreferences.defaultReadingMode.get(),
+        )
     }
+
+    /** Returns the genre that decides how this comic is read as long as it has no reading mode of its own. */
+    fun getReadingModeGenre(): String? =
+        GenreModes.find(readerPreferences.genreModes.get(), manga?.genre, getSource()?.name)
 
     private var readingModeJob: Job? = null
 
@@ -1018,9 +1261,9 @@ class ReaderViewModel(
 
     private fun planTranslations(page: ReaderPage?) {
         val amount = readerPreferences.translateAhead.get()
-        val pages = page?.chapter?.pages
+        val pages = page?.chapter?.shownPages
         pagesAhead.value = if (pages != null && amount > 0 && readerPreferences.translatePages.get()) {
-            pageTranslator.settings() to pages.drop(page.index + 1).take(amount)
+            pageTranslator.settings() to pages.filter { it.index > page.index }.take(amount)
         } else {
             "" to emptyList()
         }
@@ -1061,10 +1304,10 @@ class ReaderViewModel(
     /** Translates all pages of this chapter, from the current one on, so that nothing has to wait any more. */
     fun translateChapter() {
         val chapter = getCurrentChapter() ?: return
-        val pages = chapter.pages?.takeIf { it.isNotEmpty() } ?: return
+        val pages = chapter.shownPages?.takeIf { it.isNotEmpty() } ?: return
         if (chapter.chapter.id in chapterTranslations.running.value) return
-        val current = state.value.currentPage.coerceIn(1, pages.size) - 1
-        val order = pages.drop(current) + pages.take(current)
+        val (before, after) = pages.partition { it.number < state.value.currentPage }
+        val order = after + before
         val chapterId = chapter.chapter.id
         val title = if (incognitoMode) chapter.chapter.name else "${manga?.title}: ${chapter.chapter.name}"
         // Keeps the pages when the reader closes
@@ -1137,12 +1380,14 @@ class ReaderViewModel(
 
     private fun originOf(page: ReaderPage): PageOrigin {
         val chapter = page.chapter.chapter
-        return PageOrigin(chapter.id ?: -1, chapter.scanlator, source?.lang)
+        val other = page.chapter.other ?: return PageOrigin(chapter.id, chapter.scanlator, source?.lang)
+        // It can be in another language than the same chapter of its own source
+        return PageOrigin(chapter.id xor other.source.id, other.chapter.scanlator, other.source.lang)
     }
 
     /**
-     * Shows the [image] of [page], and its translation as soon as that is ready when translation is on. A page that cannot be
-     * translated, such as without a connection for the first download, stays as it is.
+     * Shows the [image] of [page], and its translation as soon as that is ready when translation is on. A page that
+     * cannot be translated, such as without a connection for the first download, stays as it is.
      */
     suspend fun showTranslated(page: ReaderPage, image: BufferedSource, show: suspend (BufferedSource) -> Unit) {
         if (!readerPreferences.translatePages.get()) {
@@ -1482,7 +1727,12 @@ class ReaderViewModel(
         val viewerChapters: ViewerChapters? = null,
         val bookmarked: Boolean = false,
         val isLoadingAdjacentChapter: Boolean = false,
+
+        /** Counted with the hidden pages. */
         val currentPage: Int = -1,
+
+        /** How many pages of the current chapter are left out. */
+        val hiddenPages: Int = 0,
 
         /**
          * Viewer used to display the pages (pager, webtoon, ...).
@@ -1497,8 +1747,16 @@ class ReaderViewModel(
         val currentChapter: ReaderChapter?
             get() = viewerChapters?.currChapter
 
+        /** Which of the [totalPages] is the current one. */
+        val shownPage: Int
+            get() {
+                val pages = currentChapter?.shownPages
+                if (pages == null || currentPage <= 0) return currentPage
+                return pages.count { it.number <= currentPage }.coerceAtLeast(1)
+            }
+
         val totalPages: Int
-            get() = currentChapter?.pages?.size ?: -1
+            get() = currentChapter?.shownPages?.size ?: -1
     }
 
     sealed interface Dialog {
@@ -1513,10 +1771,15 @@ class ReaderViewModel(
         data object Card : Dialog
         data class Panel(val page: ReaderPage, val isTranslated: Boolean) : Dialog
         data class Story(val story: StorySoFar.Story) : Dialog
+        data class ChapterError(val chapter: ReaderChapter, val error: Throwable) : Dialog
+
+        /** @param failed the dialog to go back to when nothing is found. */
+        data class FindingElsewhere(val sources: Int, val failed: ChapterError?) : Dialog
     }
 
     sealed interface Event {
         data object ReloadViewerChapters : Event
+        data object ChapterOpened : Event
         data object PageChanged : Event
         data class SetOrientation(val orientation: Int) : Event
         data class SetCoverResult(val result: SetAsCoverResult) : Event

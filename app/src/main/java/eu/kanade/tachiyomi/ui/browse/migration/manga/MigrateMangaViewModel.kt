@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.update
 import logcat.LogPriority
 import mihon.core.common.utils.mutate
 import tachiyomi.core.common.util.system.logcat
+import tachiyomi.domain.category.service.CategoryLock
 import tachiyomi.domain.manga.interactor.GetFavorites
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.source.service.SourceManager
@@ -39,6 +40,7 @@ class MigrateMangaViewModel(
     @Assisted private val sourceId: Long,
     private val sourceManager: SourceManager,
     private val getFavorites: GetFavorites,
+    private val categoryLock: CategoryLock,
 ) : ViewModel() {
 
     @AssistedFactory
@@ -55,7 +57,7 @@ class MigrateMangaViewModel(
 
     private val selection = MutableStateFlow(emptySet<Long>())
 
-    private val favorites = getFavorites.subscribe(sourceId)
+    private val favorites = categoryLock.visible(getFavorites.subscribe(sourceId)) { it.id }
         .catch {
             logcat(LogPriority.ERROR, it)
             _events.send(MigrationMangaEvent.FailedFetchingFavorites)

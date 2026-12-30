@@ -114,4 +114,12 @@
         <item quantity="one">%1$d update failed</item>
         <item quantity="other">%1$d updates failed</item>
     </plurals>
+    <plurals name="finding_elsewhere">
+        <item quantity="one">Looking for this chapter in %1$d other source…</item>
+        <item quantity="other">Looking for this chapter in %1$d other sources…</item>
+    </plurals>
+    <plurals name="promo_pages_hidden">
+        <item quantity="one">%1$d page hidden</item>
+        <item quantity="other">%1$d pages hidden</item>
+    </plurals>
 </resources>

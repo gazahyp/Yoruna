@@ -52,6 +52,7 @@ import tachiyomi.core.common.preference.TriState
 import tachiyomi.core.common.util.lang.SubscriberGate
 import tachiyomi.core.common.util.lang.pausedWhileUnsubscribed
 import tachiyomi.core.common.util.system.logcat
+import tachiyomi.domain.category.service.CategoryLock
 import tachiyomi.domain.chapter.interactor.GetChapter
 import tachiyomi.domain.chapter.interactor.UpdateChapter
 import tachiyomi.domain.chapter.model.ChapterUpdate
@@ -81,6 +82,7 @@ class UpdatesViewModel(
     private val getChapter: GetChapter,
     private val libraryPreferences: LibraryPreferences,
     private val updatesPreferences: UpdatesPreferences,
+    private val categoryLock: CategoryLock,
 ) : ViewModel() {
 
     private val subscriberGate = SubscriberGate()
@@ -165,7 +167,7 @@ class UpdatesViewModel(
         getUpdatesItemPreferenceFlow()
             .distinctUntilChanged()
             .flatMapLatest {
-                getUpdates.subscribe(
+                val updates = getUpdates.subscribe(
                     Clock.System.now().minus(3, DateTimeUnit.MONTH, TimeZone.currentSystemDefault()),
                     unread = it.filterUnread.toBooleanOrNull(),
                     started = it.filterStarted.toBooleanOrNull(),
@@ -173,7 +175,8 @@ class UpdatesViewModel(
                     hideExcludedScanlators = it.filterExcludedScanlators,
                     includedCategories = it.filterIncludedCategories,
                     excludedCategories = it.filterExcludedCategories,
-                ).distinctUntilChanged()
+                )
+                categoryLock.visible(updates) { update -> update.mangaId }.distinctUntilChanged()
             },
         downloadCache.changes.pausedWhileUnsubscribed(),
         downloadManager.queueState.pausedWhileUnsubscribed(),

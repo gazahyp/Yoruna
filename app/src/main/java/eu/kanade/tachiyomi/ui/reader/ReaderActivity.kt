@@ -50,6 +50,7 @@ import androidx.core.transition.doOnEnd
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.core.view.isInvisible
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -62,7 +63,9 @@ import eu.kanade.domain.manga.model.toSManga
 import eu.kanade.presentation.music.addMusicOverlay
 import eu.kanade.presentation.reader.AutoScrollControls
 import eu.kanade.presentation.reader.AutoScrollEffect
+import eu.kanade.presentation.reader.ChapterErrorDialog
 import eu.kanade.presentation.reader.DisplayRefreshHost
+import eu.kanade.presentation.reader.FindingElsewhereDialog
 import eu.kanade.presentation.reader.OrientationSelectDialog
 import eu.kanade.presentation.reader.ReaderContentOverlay
 import eu.kanade.presentation.reader.ReaderPageActionsDialog
@@ -80,6 +83,7 @@ import eu.kanade.tachiyomi.databinding.ReaderActivityBinding
 import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.ui.base.activity.BaseActivity
 import eu.kanade.tachiyomi.ui.bookmark.isBookmarked
+import eu.kanade.tachiyomi.ui.category.LockedComicScreen
 import eu.kanade.tachiyomi.ui.journal.StoryDialog
 import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.reader.ReaderViewModel.SetAsCoverResult.AddToLibraryFirst
@@ -92,6 +96,7 @@ import eu.kanade.tachiyomi.ui.reader.model.ViewerChapters
 import eu.kanade.tachiyomi.ui.reader.setting.EyeBreak
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderOrientation
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
+import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences.OneHandedMode
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderSettingsViewModel
 import eu.kanade.tachiyomi.ui.reader.setting.ReadingMode
 import eu.kanade.tachiyomi.ui.reader.translate.PagePoint
@@ -255,6 +260,9 @@ class ReaderActivity : BaseActivity() {
                     ReaderViewModel.Event.ReloadViewerChapters -> {
                         viewModel.state.value.viewerChapters?.let(::setChapters)
                     }
+                    ReaderViewModel.Event.ChapterOpened -> {
+                        moveToPageIndex(0)
+                    }
                     ReaderViewModel.Event.PageChanged -> {
                         displayRefreshHost.flash()
                     }
@@ -279,6 +287,14 @@ class ReaderActivity : BaseActivity() {
     }
 
     private fun ReaderActivityBinding.setComposeOverlay(): Unit = composeOverlay.setComposeContent {
+        val isLocked by remember { graph.categoryLock.isHiddenAsFlow(viewModel.mangaId) }
+            .collectAsState(remember { graph.categoryLock.isHidden(viewModel.mangaId) })
+        LaunchedEffect(isLocked) { viewerContainer.isInvisible = isLocked }
+        if (isLocked) {
+            LockedComicScreen(onBack = ::finish)
+            return@setComposeContent
+        }
+
         val state by viewModel.state.collectAsState()
         val showPageNumber by readerPreferences.showPageNumber.collectAsState()
         val settingsviewModel = remember {
@@ -288,6 +304,8 @@ class ReaderActivity : BaseActivity() {
                 onChangeOrientation = viewModel::setMangaOrientationType,
                 onTranslateChapter = viewModel::translateChapter,
                 onStopChapterTranslation = viewModel::stopChapterTranslation,
+                onShowHiddenPages = viewModel::showHiddenPages,
+                getReadingModeGenre = viewModel::getReadingModeGenre,
                 preferences = readerPreferences,
             )
         }
@@ -295,7 +313,7 @@ class ReaderActivity : BaseActivity() {
         Box(modifier = Modifier.fillMaxSize()) {
             if (!state.menuVisible && showPageNumber) {
                 ReaderPageIndicator(
-                    currentPage = state.currentPage,
+                    currentPage = state.shownPage,
                     totalPages = state.totalPages,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
@@ -376,6 +394,7 @@ class ReaderActivity : BaseActivity() {
                     onSave = viewModel::saveImage,
                     onPanel = { isTranslated -> viewModel.openPanelDialog(page, isTranslated) },
                     onLike = { isTranslated -> viewModel.likePage(page, isTranslated) },
+                    onHide = { viewModel.hidePicture(page) }.takeIf { viewModel.canHidePicture(page) },
                 )
             }
             is ReaderViewModel.Dialog.Share -> {
@@ -416,6 +435,26 @@ class ReaderActivity : BaseActivity() {
             }
             is ReaderViewModel.Dialog.Story -> {
                 StoryDialog((state.dialog as ReaderViewModel.Dialog.Story).story, onDismissRequest)
+            }
+            is ReaderViewModel.Dialog.ChapterError -> {
+                val (chapter, error) = state.dialog as ReaderViewModel.Dialog.ChapterError
+                ChapterErrorDialog(
+                    error = error,
+                    onClose = {
+                        onDismissRequest()
+                        // Nothing is open behind it
+                        if (state.viewerChapters == null) finish()
+                    },
+                    onRetry = { viewModel.retryChapter(chapter) },
+                    onFindElsewhere = { viewModel.findElsewhere(chapter, openNow = true) }
+                        .takeIf { viewModel.canFindElsewhere(chapter) },
+                )
+            }
+            is ReaderViewModel.Dialog.FindingElsewhere -> {
+                FindingElsewhereDialog(
+                    sources = (state.dialog as ReaderViewModel.Dialog.FindingElsewhere).sources,
+                    onCancel = viewModel::cancelElsewhereSearch,
+                )
             }
             null -> {}
         }
@@ -636,12 +675,16 @@ class ReaderActivity : BaseActivity() {
         )
         val verticalNavigatorOnLeft by readerPreferences.verticalNavigatorOnLeft.collectAsState()
         val verticalNavigatorHeight by readerPreferences.verticalNavigatorHeight.collectAsState()
+        val oneHandedMode by readerPreferences.oneHandedMode.collectAsState()
 
         ReaderAppBars(
             visible = state.menuVisible,
+            oneHandedMode = oneHandedMode,
 
             mangaTitle = state.manga?.title,
-            chapterTitle = state.currentChapter?.chapter?.name,
+            chapterTitle = state.currentChapter?.let { chapter ->
+                listOfNotNull(chapter.chapter.name, chapter.other?.source?.name).joinToString(" · ")
+            },
             navigateUp = onBackPressedDispatcher::onBackPressed,
             onClickTopAppBar = ::openMangaScreen,
             bookmarked = state.bookmarked,
@@ -657,18 +700,19 @@ class ReaderActivity : BaseActivity() {
                     ChapterNavigatorType.HORIZONTAL_LTR
                 }
             } else {
-                if (verticalNavigatorOnLeft) {
-                    ChapterNavigatorType.VERTICAL_LEFT
-                } else {
-                    ChapterNavigatorType.VERTICAL_RIGHT
+                val isOnLeft = when (oneHandedMode) {
+                    OneHandedMode.OFF -> verticalNavigatorOnLeft
+                    OneHandedMode.RIGHT -> false
+                    OneHandedMode.LEFT -> true
                 }
+                if (isOnLeft) ChapterNavigatorType.VERTICAL_LEFT else ChapterNavigatorType.VERTICAL_RIGHT
             },
             verticalNavigatorHeight = verticalNavigatorHeight / 100f,
             onNextChapter = ::loadNextChapter,
             enabledNext = state.viewerChapters?.nextChapter != null,
             onPreviousChapter = ::loadPreviousChapter,
             enabledPrevious = state.viewerChapters?.prevChapter != null,
-            currentPage = state.currentPage,
+            currentPage = state.shownPage,
             totalPages = state.totalPages,
             onPageIndexChange = {
                 isScrollingThroughPages = true
@@ -764,7 +808,7 @@ class ReaderActivity : BaseActivity() {
 
     private fun openChapterInWebView() {
         val manga = viewModel.manga ?: return
-        val source = viewModel.getSource() ?: return
+        val source = viewModel.getChapterSource() ?: return
         assistUrl?.let {
             val intent = WebViewActivity.newIntent(this@ReaderActivity, it, source.id, manga.title)
             startActivity(intent)
@@ -846,13 +890,13 @@ class ReaderActivity : BaseActivity() {
     }
 
     /**
-     * Moves the viewer to the given page [index]. It does nothing if the viewer is null or the
-     * page is not found.
+     * Moves the viewer to the given page [index], counted without the hidden pages. It does nothing if the viewer is
+     * null or the page is not found.
      */
     private fun moveToPageIndex(index: Int) {
         val viewer = viewModel.state.value.viewer ?: return
         val currentChapter = viewModel.state.value.currentChapter ?: return
-        val page = currentChapter.pages?.getOrNull(index) ?: return
+        val page = currentChapter.shownPages?.getOrNull(index) ?: return
         viewer.moveToPage(page)
     }
 
@@ -862,8 +906,7 @@ class ReaderActivity : BaseActivity() {
      */
     private fun loadNextChapter() {
         lifecycleScope.launch {
-            viewModel.loadNextChapter()
-            moveToPageIndex(0)
+            if (viewModel.loadNextChapter()) moveToPageIndex(0)
         }
     }
 
@@ -873,8 +916,7 @@ class ReaderActivity : BaseActivity() {
      */
     private fun loadPreviousChapter() {
         lifecycleScope.launch {
-            viewModel.loadPreviousChapter()
-            moveToPageIndex(0)
+            if (viewModel.loadPreviousChapter()) moveToPageIndex(0)
         }
     }
 

@@ -1,5 +1,6 @@
 package tachiyomi.presentation.core.components.material
 
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
@@ -21,6 +22,7 @@ fun FilterChip(
     enabled: Boolean = true,
     leadingIcon: @Composable (() -> Unit)? = null,
     trailingIcon: @Composable (() -> Unit)? = null,
+    contentPadding: PaddingValues = FilterChipDefaults.ContentPadding,
 ) {
     val colors = MaterialTheme.colorScheme
     MaterialFilterChip(
@@ -42,6 +44,7 @@ fun FilterChip(
             selectedTrailingIconColor = colors.onPrimary,
         ),
         border = glassBorder(),
+        contentPadding = contentPadding,
     )
 }
 

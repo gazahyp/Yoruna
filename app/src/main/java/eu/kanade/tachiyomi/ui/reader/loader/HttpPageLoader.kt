@@ -16,24 +16,33 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import tachiyomi.domain.chapter.model.Chapter
 import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Loader used to load chapters from an online source.
+ *
+ * @param requested what [source] calls this chapter, which is another one when it isn't the source of the comic.
  */
 internal class HttpPageLoader(
     private val chapter: ReaderChapter,
+    private val requested: Chapter,
     private val source: HttpSource,
     private val chapterCache: ChapterCache,
     private val appScope: CoroutineScope,
     private val canLoadAhead: () -> Boolean,
     private val dataSaver: DataSaver,
+    private val checkPicture: suspend (page: ReaderPage, pages: List<ReaderPage>) -> Unit,
 ) : PageLoader() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val chunkProcessLock = Any()
     private var chunkProcessJob: Job? = null
     private val downloadJobs = ConcurrentHashMap<Int, Job>()
+
+    /** All pages, which [chapter] only gets after the first ones started loading. */
+    @Volatile
+    private var allPages = emptyList<ReaderPage>()
 
     override var isLocal: Boolean = false
 
@@ -43,12 +52,12 @@ internal class HttpPageLoader(
      */
     override suspend fun getPages(): List<ReaderPage> {
         val pages = try {
-            chapterCache.getPageListFromCache(chapter.chapter)
+            chapterCache.getPageListFromCache(requested)
         } catch (e: Throwable) {
             if (e is CancellationException) {
                 throw e
             }
-            source.getPageList(chapter.chapter.toSChapter())
+            source.getPageList(requested.toSChapter())
         }
         return pages.mapIndexed { index, page ->
             // Don't trust sources and use our own indexing
@@ -58,6 +67,7 @@ internal class HttpPageLoader(
             }
         }
             .also {
+                allPages = it
                 it.loadByRollingChunked(0, 1, 1)
             }
     }
@@ -123,7 +133,7 @@ internal class HttpPageLoader(
                 try {
                     // Convert to pages without reader information
                     val pagesToSave = pages.map { Page(it.index, it.url, it.imageUrl) }
-                    chapterCache.putPageListToCache(chapter.chapter, pagesToSave)
+                    chapterCache.putPageListToCache(requested, pagesToSave)
                 } catch (e: Throwable) {
                     if (e is CancellationException) {
                         throw e
@@ -244,9 +254,11 @@ internal class HttpPageLoader(
                 // Asking again for a page means that something was wrong with it, so that brings the original
                 val imageResponse = (if (force) null else dataSaver.getImage(source, page)) ?: source.getImage(page)
                 chapterCache.putImageToCache(imageUrl, imageResponse)
+                page.picture = null
             }
 
             page.stream = { chapterCache.getImageFile(imageUrl).inputStream() }
+            checkPicture(page, allPages)
             page.status = Page.State.Ready
         } catch (e: Throwable) {
             if (e is CancellationException) {

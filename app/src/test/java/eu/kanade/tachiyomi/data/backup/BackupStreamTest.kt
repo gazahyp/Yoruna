@@ -6,6 +6,7 @@ import eu.kanade.tachiyomi.data.backup.models.BackupChapter
 import eu.kanade.tachiyomi.data.backup.models.BackupExtensionStore
 import eu.kanade.tachiyomi.data.backup.models.BackupHistory
 import eu.kanade.tachiyomi.data.backup.models.BackupManga
+import eu.kanade.tachiyomi.data.backup.models.BackupPicture
 import eu.kanade.tachiyomi.data.backup.models.BackupPreference
 import eu.kanade.tachiyomi.data.backup.models.BackupSource
 import eu.kanade.tachiyomi.data.backup.models.BackupSourcePreferences
@@ -125,6 +126,43 @@ class BackupStreamTest {
         listOf(entryEnd - 1, bytes.size - 1, entryEnd + 1).forEach { size ->
             assertThrows<IOException> { read(bytes.copyOf(size)) }
         }
+    }
+
+    @Test
+    fun `pictures are handed over one by one and never in the metadata`() {
+        val backup = backup()
+        val pictures = listOf(
+            BackupPicture(BackupPicture.PANEL, "one", ByteArray(5000) { it.toByte() }),
+            BackupPicture(BackupPicture.BOOKMARK, "two", byteArrayOf(1, 2, 3)),
+        )
+        val sink = Buffer()
+        val writer = BackupWriter(sink, parser)
+        backup.backupManga.forEach(writer::writeEntry)
+        writer.writeMetadata(backup.copy(backupManga = emptyList()))
+        pictures.forEach(writer::writePicture)
+        val bytes = sink.readByteArray()
+
+        val skipping = BackupReader(Buffer().write(bytes), parser)
+        encode(skipping.readMetadata()) shouldBe encode(backup.copy(backupManga = emptyList()))
+        skipping.pictureCount shouldBe 2
+
+        val found = mutableListOf<BackupPicture>()
+        val reading = BackupReader(Buffer().write(bytes), parser, found::add)
+        while (reading.nextEntry()) reading.skipEntry()
+        found.map { Triple(it.kind, it.info, it.bytes.toList()) } shouldBe
+            pictures.map { Triple(it.kind, it.info, it.bytes.toList()) }
+
+        // An older version doesn't know the field and reads the rest
+        encode(parser.decodeFromByteArray(Backup.serializer(), bytes)) shouldBe encode(backup)
+        assertThrows<IOException> { read(bytes.copyOf(bytes.size - 1)) }
+    }
+
+    @Test
+    fun `a backup with nothing but pictures is not empty`() {
+        val writer = BackupWriter(Buffer(), parser)
+        writer.writeMetadata(Backup(emptyList()))
+        writer.writePicture(BackupPicture(BackupPicture.PANEL, "one", byteArrayOf(1)))
+        writer.isEmpty shouldBe false
     }
 
     @Test

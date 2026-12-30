@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import eu.kanade.presentation.util.isTabletUi
+import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences.OneHandedMode
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.SkipNext
 import mihon.icons.materialsymbols.rounded.SkipPrevious
@@ -74,6 +75,7 @@ fun ChapterNavigator(
     onPageIndexChange: (Int) -> Unit,
     onPageIndexChangeFinished: () -> Unit,
     modifier: Modifier = Modifier,
+    oneHandedMode: OneHandedMode = OneHandedMode.OFF,
 ) {
     val haptic = LocalHapticFeedback.current
 
@@ -117,6 +119,7 @@ fun ChapterNavigator(
     if (type.isHorizontal()) {
         HorizontalChapterNavigator(
             isRtl = type == ChapterNavigatorType.HORIZONTAL_RTL,
+            oneHandedMode = oneHandedMode,
             state = state,
             onNextChapter = onNextChapter,
             enabledNext = enabledNext,
@@ -155,6 +158,7 @@ fun ChapterNavigator(
 @Composable
 fun HorizontalChapterNavigator(
     isRtl: Boolean,
+    oneHandedMode: OneHandedMode,
     state: SliderState?,
     onNextChapter: () -> Unit,
     enabledNext: Boolean,
@@ -171,6 +175,34 @@ fun HorizontalChapterNavigator(
     modifier: Modifier = Modifier,
 ) {
     val layoutDirection = if (isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr
+    val leftButton: @Composable () -> Unit = {
+        FilledIconButton(
+            enabled = if (isRtl) enabledNext else enabledPrevious,
+            onClick = if (isRtl) onNextChapter else onPreviousChapter,
+            colors = buttonColor,
+        ) {
+            Icon(
+                imageVector = MaterialSymbols.Rounded.SkipPrevious,
+                contentDescription = stringResource(
+                    if (isRtl) MR.strings.action_next_chapter else MR.strings.action_previous_chapter,
+                ),
+            )
+        }
+    }
+    val rightButton: @Composable () -> Unit = {
+        FilledIconButton(
+            enabled = if (isRtl) enabledPrevious else enabledNext,
+            onClick = if (isRtl) onPreviousChapter else onNextChapter,
+            colors = buttonColor,
+        ) {
+            Icon(
+                imageVector = MaterialSymbols.Rounded.SkipNext,
+                contentDescription = stringResource(
+                    if (isRtl) MR.strings.action_previous_chapter else MR.strings.action_next_chapter,
+                ),
+            )
+        }
+    }
 
     // We explicitly handle direction based on the reader viewer rather than the system direction
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
@@ -180,18 +212,9 @@ fun HorizontalChapterNavigator(
                 .padding(horizontal = mainAxisPadding),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            FilledIconButton(
-                enabled = if (isRtl) enabledNext else enabledPrevious,
-                onClick = if (isRtl) onNextChapter else onPreviousChapter,
-                colors = buttonColor,
-            ) {
-                Icon(
-                    imageVector = MaterialSymbols.Rounded.SkipPrevious,
-                    contentDescription = stringResource(
-                        if (isRtl) MR.strings.action_next_chapter else MR.strings.action_previous_chapter,
-                    ),
-                )
-            }
+            // One hand has both of them next to each other
+            if (oneHandedMode != OneHandedMode.RIGHT) leftButton()
+            if (oneHandedMode == OneHandedMode.LEFT) rightButton()
 
             if (state != null) {
                 CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
@@ -226,18 +249,8 @@ fun HorizontalChapterNavigator(
                 Spacer(Modifier.weight(1f))
             }
 
-            FilledIconButton(
-                enabled = if (isRtl) enabledPrevious else enabledNext,
-                onClick = if (isRtl) onPreviousChapter else onNextChapter,
-                colors = buttonColor,
-            ) {
-                Icon(
-                    imageVector = MaterialSymbols.Rounded.SkipNext,
-                    contentDescription = stringResource(
-                        if (isRtl) MR.strings.action_previous_chapter else MR.strings.action_next_chapter,
-                    ),
-                )
-            }
+            if (oneHandedMode == OneHandedMode.RIGHT) leftButton()
+            if (oneHandedMode != OneHandedMode.LEFT) rightButton()
         }
     }
 }

@@ -34,6 +34,7 @@ import mihon.icons.materialsymbols.rounded.Favorite
 import mihon.icons.materialsymbols.rounded.Photo
 import mihon.icons.materialsymbols.rounded.Save
 import mihon.icons.materialsymbols.rounded.Share
+import mihon.icons.materialsymbols.roundedfilled.VisibilityOff
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.ActionButton
 import tachiyomi.presentation.core.components.material.AlertDialog
@@ -53,6 +54,7 @@ fun ReaderPageActionsDialog(
     onSave: (isTranslated: Boolean) -> Unit,
     onPanel: (isTranslated: Boolean) -> Unit,
     onLike: (isTranslated: Boolean) -> Unit,
+    onHide: (() -> Unit)?,
 ) {
     var showSetCoverDialog by remember { mutableStateOf(false) }
     var withTranslation by remember { mutableStateOf(isTranslated) }
@@ -92,6 +94,17 @@ fun ReaderPageActionsDialog(
                     onDismissRequest()
                 },
             )
+            if (onHide != null) {
+                TextPreferenceWidget(
+                    title = stringResource(MR.strings.promo_page_hide),
+                    subtitle = stringResource(MR.strings.promo_page_hide_summary),
+                    icon = MaterialSymbols.RoundedFilled.VisibilityOff,
+                    onPreferenceClick = {
+                        onHide()
+                        onDismissRequest()
+                    },
+                )
+            }
             Row(
                 modifier = Modifier.padding(bottom = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),

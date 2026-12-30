@@ -166,7 +166,7 @@ class TripScreen : Screen() {
     private suspend fun loadComics(graph: AppGraph): List<Item> {
         val pace = graph.readingPace.ofAll()
         val statuses = graph.readingStatuses.get()
-        return graph.getLibraryManga.await().distinctBy { it.id }
+        return graph.categoryLock.visible(graph.getLibraryManga.await()) { it.id }.distinctBy { it.id }
             .filter { it.hasStarted && it.unreadCount > 0 && !it.manga.isLocal() }
             .filter { (statuses[ReadingStatuses.keyOf(it.manga)] ?: ReadingStatus.Reading) == ReadingStatus.Reading }
             .sortedByDescending { it.lastRead }

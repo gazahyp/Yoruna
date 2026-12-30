@@ -12,16 +12,19 @@ import eu.kanade.tachiyomi.data.backup.BackupWriter
 import eu.kanade.tachiyomi.data.backup.create.creators.CategoriesBackupCreator
 import eu.kanade.tachiyomi.data.backup.create.creators.ExtensionStoresBackupCreator
 import eu.kanade.tachiyomi.data.backup.create.creators.MangaBackupCreator
+import eu.kanade.tachiyomi.data.backup.create.creators.PicturesBackupCreator
 import eu.kanade.tachiyomi.data.backup.create.creators.PreferenceBackupCreator
 import eu.kanade.tachiyomi.data.backup.create.creators.SourcesBackupCreator
 import eu.kanade.tachiyomi.data.backup.models.Backup
 import eu.kanade.tachiyomi.data.backup.models.BackupCategory
 import eu.kanade.tachiyomi.data.backup.models.BackupExtensionStore
 import eu.kanade.tachiyomi.data.backup.models.BackupManga
+import eu.kanade.tachiyomi.data.backup.models.BackupMark
 import eu.kanade.tachiyomi.data.backup.models.BackupPreference
 import eu.kanade.tachiyomi.data.backup.models.BackupRemovedTitle
 import eu.kanade.tachiyomi.data.backup.models.BackupSource
 import eu.kanade.tachiyomi.data.backup.models.BackupSourcePreferences
+import eu.kanade.tachiyomi.ui.journal.ReadingJournal
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.serialization.protobuf.ProtoBuf
@@ -55,6 +58,8 @@ class BackupCreator(
     private val preferenceBackupCreator: PreferenceBackupCreator,
     private val extensionStoresBackupCreator: ExtensionStoresBackupCreator,
     private val sourcesBackupCreator: SourcesBackupCreator,
+    private val picturesBackupCreator: PicturesBackupCreator,
+    private val readingJournal: ReadingJournal,
     private val backupFileValidator: BackupFileValidator,
 ) {
     @AssistedFactory
@@ -66,6 +71,7 @@ class BackupCreator(
         uri: Uri,
         options: BackupOptions,
         removedTitles: List<BackupRemovedTitle> = emptyList(),
+        marks: List<BackupMark> = emptyList(),
     ): String {
         var file: UniFile? = null
         try {
@@ -114,8 +120,15 @@ class BackupCreator(
                             backupExtensionStores = backupExtensionStores(options),
                             backupSourcePreferences = backupSourcePreferences(options),
                             backupRemovedTitles = removedTitles,
+                            backupMarks = marks,
+                            backupJournals = if (options.history) readingJournal.journals() else emptyList(),
+                            backupJournalRemovals = if (options.history) readingJournal.removals() else emptyList(),
                         ),
                     )
+                    if (options.pictures) {
+                        picturesBackupCreator(if (isAutoBackup) MOST_PICTURES_OF_AUTO_BACKUP else Long.MAX_VALUE)
+                            .forEach(writer::writePicture)
+                    }
                     if (writer.isEmpty) {
                         throw IllegalStateException(context.stringResource(MR.strings.empty_backup_error))
                     }
@@ -173,6 +186,9 @@ class BackupCreator(
 
     companion object {
         private const val MAX_AUTO_BACKUPS: Int = 4
+
+        /** Every automatic backup has the pictures again, and some folders are copied to a cloud each time. */
+        private const val MOST_PICTURES_OF_AUTO_BACKUP = 50L * 1024 * 1024
         private val FILENAME_REGEX = """${BuildConfig.APPLICATION_ID}_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}.tachibk""".toRegex()
 
         fun getFilename(): String {

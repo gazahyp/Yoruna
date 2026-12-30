@@ -1,14 +1,9 @@
 package eu.kanade.tachiyomi.ui.journal
 
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -22,16 +17,18 @@ import androidx.compose.ui.unit.dp
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import eu.kanade.presentation.components.AppBar
+import eu.kanade.presentation.components.ChipRow
+import eu.kanade.presentation.components.RowChip
 import eu.kanade.presentation.util.Screen
 import eu.kanade.tachiyomi.ui.social.CardEditor
 import eu.kanade.tachiyomi.ui.social.Loaded
 import eu.kanade.tachiyomi.ui.social.NameField
 import eu.kanade.tachiyomi.ui.social.rememberLoaded
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import mihon.app.di.appGraph
 import tachiyomi.i18n.MR
-import tachiyomi.presentation.core.components.material.FilterChip
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.screens.EmptyScreen
@@ -64,9 +61,9 @@ class RecapScreen : Screen() {
         val loaded by rememberLoaded(selected) {
             withContext(Dispatchers.IO) {
                 graph.readingJournal.importHistory()
-                val secrets = graph.uiPreferences.secretManga.get()
+                val secrets = graph.uiPreferences.secretManga.get() + graph.categoryLock.hidden.first().keys
                 val days = period.flatMap { month ->
-                    val entries = graph.readingJournal.month(month).get()
+                    val entries = graph.readingJournal.get(month)
                     (1..month.lengthOfMonth()).map { entries[it].orEmpty() }
                 }
                 val recap = ReadingRecap.of(days) { it in secrets }
@@ -86,19 +83,12 @@ class RecapScreen : Screen() {
             },
         ) { contentPadding ->
             Column(modifier = Modifier.padding(contentPadding)) {
-                Row(
-                    modifier = Modifier
-                        .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
+                ChipRow(modifier = Modifier.padding(horizontal = 16.dp)) {
                     periods.forEachIndexed { index, months ->
-                        FilterChip(
+                        RowChip(
+                            text = if (index < 2) monthName(months.first()) else months.first().year.toString(),
                             selected = selected == index,
                             onClick = { selected = index },
-                            label = {
-                                Text(if (index < 2) monthName(months.first()) else months.first().year.toString())
-                            },
                         )
                     }
                 }

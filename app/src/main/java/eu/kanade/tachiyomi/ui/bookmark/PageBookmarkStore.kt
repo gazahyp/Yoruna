@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import eu.kanade.tachiyomi.data.backup.models.BackupPicture
 import eu.kanade.tachiyomi.util.lang.Hash
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
@@ -47,6 +48,19 @@ class PageBookmarkStore(
     }
 
     fun previewFile(bookmark: PageBookmark): File = File(previewDir, "${Hash.md5(bookmark.key)}.jpg")
+
+    /** The small pictures for a backup. */
+    fun stored(): List<BackupPicture.Stored> = bookmarks.get()
+        .map { previewFile(it) }
+        .map { BackupPicture.Stored(it, BackupPicture.BOOKMARK, it.name) }
+
+    /** Puts a picture of a backup back, when its page is bookmarked. */
+    fun restore(picture: BackupPicture) {
+        val file = bookmarks.get().map { previewFile(it) }.find { it.name == picture.info } ?: return
+        if (file.exists()) return
+        previewDir.mkdirs()
+        file.writeBytes(picture.bytes)
+    }
 
     /** Saves a small copy of the page. Without one, the list shows the cover instead. */
     fun savePreview(bookmark: PageBookmark, stream: () -> InputStream) {

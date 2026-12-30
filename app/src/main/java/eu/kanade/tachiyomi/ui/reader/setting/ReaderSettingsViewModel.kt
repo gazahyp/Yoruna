@@ -15,6 +15,8 @@ class ReaderSettingsViewModel(
     val onChangeOrientation: (ReaderOrientation) -> Unit,
     val onTranslateChapter: () -> Unit,
     val onStopChapterTranslation: () -> Unit,
+    val onShowHiddenPages: () -> Unit,
+    val getReadingModeGenre: () -> String?,
     val preferences: ReaderPreferences,
 ) : ViewModel() {
 
@@ -27,6 +29,11 @@ class ReaderSettingsViewModel(
         .map { it.chapterTranslation }
         .distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.Lazily, null)
+
+    val hiddenPagesFlow = readerState
+        .map { it.hiddenPages }
+        .distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.Lazily, 0)
 
     val mangaFlow = readerState
         .map { it.manga }

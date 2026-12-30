@@ -64,7 +64,8 @@ fun SimilarMangaRow(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 208.dp)
-                    .padding(horizontal = MaterialTheme.padding.small),
+                    // With the 4 dp around each cover they start and end where the title and the cards do
+                    .padding(horizontal = 12.dp),
             ) {
                 repeat(count) { index ->
                     val manga = similar?.getOrNull(index)

@@ -7,6 +7,7 @@ import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
 import eu.kanade.tachiyomi.data.backup.BackupDecoder
 import eu.kanade.tachiyomi.data.backup.BackupNotifier
+import eu.kanade.tachiyomi.data.backup.models.Backup
 import eu.kanade.tachiyomi.data.backup.models.BackupCategory
 import eu.kanade.tachiyomi.data.backup.models.BackupExtensionStore
 import eu.kanade.tachiyomi.data.backup.models.BackupManga
@@ -16,10 +17,13 @@ import eu.kanade.tachiyomi.data.backup.models.BackupSourcePreferences
 import eu.kanade.tachiyomi.data.backup.restore.restorers.CategoriesRestorer
 import eu.kanade.tachiyomi.data.backup.restore.restorers.ExtensionStoreRestorer
 import eu.kanade.tachiyomi.data.backup.restore.restorers.MangaRestorer
+import eu.kanade.tachiyomi.data.backup.restore.restorers.PicturesRestorer
 import eu.kanade.tachiyomi.data.backup.restore.restorers.PreferenceRestorer
 import eu.kanade.tachiyomi.data.download.DownloadCache
+import eu.kanade.tachiyomi.ui.journal.ReadingJournal
 import eu.kanade.tachiyomi.util.system.createFileInCacheDir
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
@@ -33,6 +37,7 @@ import tachiyomi.domain.source.repository.StubSourceRepository
 import tachiyomi.domain.source.service.SourceManager
 import tachiyomi.i18n.MR
 import java.io.File
+import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -52,6 +57,8 @@ class BackupRestorer(
     private val preferenceRestorer: PreferenceRestorer,
     private val extensionStoreRestorer: ExtensionStoreRestorer,
     private val mangaRestorer: MangaRestorer,
+    private val picturesRestorer: PicturesRestorer,
+    private val readingJournal: ReadingJournal,
     private val backupDecoder: BackupDecoder,
     private val sourceManager: SourceManager,
     private val stubSourceRepository: StubSourceRepository,
@@ -107,7 +114,7 @@ class BackupRestorer(
     }
 
     private suspend fun restoreFromFile(uri: Uri, options: RestoreOptions) {
-        val (entryCount, backup) = backupDecoder.decodeMetadata(uri)
+        val (entryCount, backup, pictureCount) = backupDecoder.decodeMetadata(uri)
 
         // Store source mapping for error messages
         val backupMaps = backup.backupSources
@@ -129,6 +136,9 @@ class BackupRestorer(
         if (options.sourceSettings) {
             restoreAmount += 1
         }
+        if (options.pictures) {
+            restoreAmount += pictureCount
+        }
 
         coroutineScope {
             val restoreCategoriesJob = if (options.categories) {
@@ -136,12 +146,14 @@ class BackupRestorer(
             } else {
                 null
             }
-            if (options.appSettings) {
+            val restoreAppPreferencesJob = if (options.appSettings) {
                 restoreAppPreferences(
                     backup.backupPreferences,
                     backup.backupCategories.takeIf { options.categories },
                     restoreCategoriesJob,
                 )
+            } else {
+                null
             }
             if (options.sourceSettings) {
                 restoreSourcePreferences(backup.backupSourcePreferences)
@@ -152,9 +164,13 @@ class BackupRestorer(
                     if (options.categories) backup.backupCategories else emptyList(),
                     restoreCategoriesJob,
                 )
+                restoreJournal(backup)
             }
             if (options.extensionStores) {
                 restoreExtensionStores(backup.backupExtensionStores)
+            }
+            if (options.pictures && pictureCount > 0) {
+                restorePictures(uri, restoreAppPreferencesJob)
             }
 
             // TODO: optionally trigger online library + tracker update
@@ -225,6 +241,41 @@ class BackupRestorer(
 
                 notifier.showRestoreProgress(chunk.last().title, restoreProgress.load(), restoreAmount, isSync)
             }
+    }
+
+    private fun CoroutineScope.restoreJournal(backup: Backup) = launch(Dispatchers.IO) {
+        ensureActive()
+        try {
+            if (isSync) {
+                readingJournal.sync(backup.backupJournals, backup.backupJournalRemovals)
+            } else {
+                readingJournal.restore(backup.backupJournals)
+            }
+        } catch (e: Exception) {
+            ensureActive()
+            errors.add(Date() to "${context.stringResource(MR.strings.calendar_title)}: ${e.message}")
+        }
+    }
+
+    private fun CoroutineScope.restorePictures(uri: Uri, appPreferencesJob: Job?) = launch(Dispatchers.IO) {
+        // The picture of a bookmark only comes back for a page that is bookmarked
+        appPreferencesJob?.join()
+
+        val title = context.stringResource(MR.strings.gallery_title)
+        try {
+            backupDecoder.decodePictures(uri) { picture ->
+                ensureActive()
+                try {
+                    picturesRestorer(picture)
+                } catch (e: Exception) {
+                    errors.add(Date() to "$title: ${e.message}")
+                }
+                notifier.showRestoreProgress(title, restoreProgress.incrementAndFetch(), restoreAmount, isSync)
+            }
+        } catch (e: IOException) {
+            // The library is worth more than a picture that can't be read
+            errors.add(Date() to "$title: ${e.message}")
+        }
     }
 
     private fun CoroutineScope.restoreAppPreferences(

@@ -13,6 +13,7 @@ import androidx.compose.ui.util.fastMap
 import eu.kanade.presentation.category.visualName
 import eu.kanade.presentation.more.settings.Preference
 import eu.kanade.presentation.more.settings.widget.TriStateListDialog
+import kotlinx.coroutines.flow.first
 import mihon.app.di.appGraph
 import tachiyomi.domain.category.model.Category
 import tachiyomi.domain.download.service.DownloadPreferences
@@ -38,6 +39,19 @@ object SettingsDownloadScreen : SearchableSettings {
             Preference.PreferenceItem.SwitchPreference(
                 preference = downloadPreferences.downloadOnlyOverWifi,
                 title = stringResource(MR.strings.connected_to_wifi),
+            ),
+            Preference.PreferenceItem.SwitchPreference(
+                preference = downloadPreferences.downloadOnlyWhileCharging,
+                title = stringResource(MR.strings.pref_download_while_charging),
+                subtitle = stringResource(MR.strings.pref_download_while_charging_summary),
+                onValueChanged = { isOn ->
+                    val downloadManager = context.appGraph.downloadManager
+                    val isWaiting = downloadManager.isWaitingForCharger.first()
+                    // The queue looks at this right away
+                    downloadPreferences.downloadOnlyWhileCharging.set(isOn)
+                    if (!isOn && isWaiting) downloadManager.startDownloads()
+                    true
+                },
             ),
             Preference.PreferenceItem.SwitchPreference(
                 preference = downloadPreferences.saveChaptersAsCBZ,
@@ -71,6 +85,7 @@ object SettingsDownloadScreen : SearchableSettings {
         downloadPreferences: DownloadPreferences,
         categories: List<Category>,
     ): Preference.PreferenceGroup {
+        val spaceLimit by downloadPreferences.downloadSpaceLimit.collectAsState()
         return Preference.PreferenceGroup(
             title = stringResource(MR.strings.pref_category_delete_chapters),
             preferenceItems = listOf(
@@ -93,6 +108,18 @@ object SettingsDownloadScreen : SearchableSettings {
                 Preference.PreferenceItem.SwitchPreference(
                     preference = downloadPreferences.removeBookmarkedChapters,
                     title = stringResource(MR.strings.pref_remove_bookmarked_chapters),
+                ),
+                Preference.PreferenceItem.ListPreference(
+                    preference = downloadPreferences.downloadSpaceLimit,
+                    entries = listOf(0, 1, 2, 5, 10, 20, 50).associateWith {
+                        if (it == 0) stringResource(MR.strings.download_space_unlimited) else "$it GB"
+                    },
+                    title = stringResource(MR.strings.pref_download_space_limit),
+                    subtitle = if (spaceLimit == 0) {
+                        "%s"
+                    } else {
+                        stringResource(MR.strings.pref_download_space_limit_summary)
+                    },
                 ),
                 getExcludedCategoriesPreference(
                     downloadPreferences = downloadPreferences,

@@ -14,6 +14,7 @@ data class BackupOptions(
     val extensionStores: Boolean = true,
     val sourceSettings: Boolean = true,
     val privateSettings: Boolean = false,
+    val pictures: Boolean = true,
 ) {
 
     fun asBooleanArray() = booleanArrayOf(
@@ -27,9 +28,11 @@ data class BackupOptions(
         extensionStores,
         sourceSettings,
         privateSettings,
+        pictures,
     )
 
-    fun canCreate() = libraryEntries || categories || appSettings || extensionStores || sourceSettings
+    fun canCreate() =
+        libraryEntries || categories || appSettings || extensionStores || sourceSettings || pictures
 
     companion object {
         val libraryOptions = listOf(
@@ -66,6 +69,11 @@ data class BackupOptions(
                 getter = BackupOptions::readEntries,
                 setter = { options, enabled -> options.copy(readEntries = enabled) },
                 enabled = { it.libraryEntries },
+            ),
+            Entry(
+                label = MR.strings.gallery_title,
+                getter = BackupOptions::pictures,
+                setter = { options, enabled -> options.copy(pictures = enabled) },
             ),
         )
 
@@ -104,6 +112,8 @@ data class BackupOptions(
             extensionStores = array[7],
             sourceSettings = array[8],
             privateSettings = array[9],
+            // A job that was planned by an older version doesn't have it
+            pictures = array.getOrElse(10) { true },
         )
     }
 

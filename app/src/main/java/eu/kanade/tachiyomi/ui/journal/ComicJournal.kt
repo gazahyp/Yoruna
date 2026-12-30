@@ -1,12 +1,10 @@
 package eu.kanade.tachiyomi.ui.journal
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -26,6 +24,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import eu.kanade.presentation.components.ChipRow
+import eu.kanade.presentation.components.RowChip
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import mihon.app.di.appGraph
@@ -35,7 +35,6 @@ import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.glass.glassCard
-import tachiyomi.presentation.core.components.material.FilterChip
 import tachiyomi.presentation.core.i18n.stringResource
 
 /** On the page of a comic: where the user is, how long the rest takes, and their own status of it. */
@@ -99,15 +98,12 @@ fun ComicJournal(manga: Manga, chapters: List<Chapter>, next: Chapter?, onRead: 
             }
         }
         LinearProgressIndicator(progress = { progress.fraction }, modifier = Modifier.fillMaxWidth())
-        Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
+        ChipRow {
             ReadingStatus.entries.forEach {
-                FilterChip(
+                RowChip(
+                    text = stringResource(it.title),
                     selected = status == it,
                     onClick = { graph.readingStatuses.set(manga, if (status == it) null else it) },
-                    label = { Text(stringResource(it.title)) },
                 )
             }
         }

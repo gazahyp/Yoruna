@@ -30,6 +30,9 @@ internal class DownloadPageLoader(
 
     override var isLocal: Boolean = true
 
+    override val isQuick: Boolean
+        get() = archivePageLoader?.isQuick != false
+
     override suspend fun getPages(): List<ReaderPage> {
         val dbChapter = chapter.chapter
         val chapterPath = downloadProvider.findChapterDir(

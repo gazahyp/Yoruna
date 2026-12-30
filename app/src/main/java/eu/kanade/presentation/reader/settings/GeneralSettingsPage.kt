@@ -4,18 +4,22 @@ import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
+import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences.OneHandedMode
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderSettingsViewModel
 import eu.kanade.tachiyomi.ui.reader.setting.ReadingMode
 import eu.kanade.tachiyomi.util.system.hasDisplayCutout
@@ -80,6 +84,17 @@ internal fun ColumnScope.GeneralPage(viewModel: ReaderSettingsViewModel) {
         pref = viewModel.preferences.showPageNumber,
     )
 
+    val oneHandedMode by viewModel.preferences.oneHandedMode.collectAsState()
+    SettingsChipRow(MR.strings.one_handed) {
+        OneHandedMode.entries.forEach {
+            FilterChip(
+                selected = oneHandedMode == it,
+                onClick = { viewModel.preferences.oneHandedMode.set(it) },
+                label = { Text(stringResource(it.titleRes)) },
+            )
+        }
+    }
+
     val verticalNavigatorModes by viewModel.preferences.verticalNavigator.collectAsState()
 
     SettingsChipRow(MR.strings.pref_vertical_navigator) {
@@ -103,10 +118,12 @@ internal fun ColumnScope.GeneralPage(viewModel: ReaderSettingsViewModel) {
         val verticalNavigatorHeightPref = viewModel.preferences.verticalNavigatorHeight
         val verticalNavigatorHeight by verticalNavigatorHeightPref.collectAsState()
 
-        CheckboxItem(
-            label = stringResource(MR.strings.pref_webtoon_vertical_navigator_on_left),
-            pref = viewModel.preferences.verticalNavigatorOnLeft,
-        )
+        if (oneHandedMode == OneHandedMode.OFF) {
+            CheckboxItem(
+                label = stringResource(MR.strings.pref_webtoon_vertical_navigator_on_left),
+                pref = viewModel.preferences.verticalNavigatorOnLeft,
+            )
+        }
 
         SliderItem(
             label = stringResource(MR.strings.pref_vertical_navigator_height),
@@ -144,6 +161,27 @@ internal fun ColumnScope.GeneralPage(viewModel: ReaderSettingsViewModel) {
         label = stringResource(MR.strings.pref_always_show_chapter_transition),
         pref = viewModel.preferences.alwaysShowChapterTransition,
     )
+
+    CheckboxItem(
+        label = stringResource(MR.strings.pref_skip_promo_pages),
+        pref = viewModel.preferences.skipPromoPages,
+    )
+
+    val hiddenPages by viewModel.hiddenPagesFlow.collectAsState()
+    if (hiddenPages > 0) {
+        Row(
+            modifier = Modifier.padding(horizontal = SettingsItemsPaddings.Horizontal),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = pluralStringResource(MR.plurals.promo_pages_hidden, hiddenPages, hiddenPages),
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            TextButton(onClick = viewModel.onShowHiddenPages) { Text(stringResource(MR.strings.promo_pages_show)) }
+        }
+    }
 
     CheckboxItem(
         label = stringResource(MR.strings.pref_page_transitions),

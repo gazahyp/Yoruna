@@ -21,9 +21,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
-import com.hippo.unifile.UniFile
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.util.Screen
+import eu.kanade.tachiyomi.data.download.bytes
 import eu.kanade.tachiyomi.ui.manga.MangaScreen
 import eu.kanade.tachiyomi.ui.social.Loaded
 import eu.kanade.tachiyomi.ui.social.rememberLoaded
@@ -143,7 +143,10 @@ class StorageScreen : Screen() {
     }
 
     private suspend fun loadComics(graph: AppGraph): List<Item> = coroutineScope {
-        val comics = graph.getLibraryManga.await().map { it.manga }.distinctBy { it.id }.filterNot { it.isLocal() }
+        val comics = graph.categoryLock.visible(graph.getLibraryManga.await()) { it.id }
+            .map { it.manga }
+            .distinctBy { it.id }
+            .filterNot { it.isLocal() }
         val counts = graph.downloadManager.getDownloadCounts(comics)
         val reading = Dispatchers.IO.limitedParallelism(4)
         comics.filter { (counts[it.id] ?: 0) > 0 }
@@ -156,10 +159,6 @@ class StorageScreen : Screen() {
             }
             .awaitAll()
             .sortedByDescending { it.bytes }
-    }
-
-    private fun UniFile.bytes(): Long {
-        return if (isDirectory) listFiles().orEmpty().sumOf { it.bytes() } else length().coerceAtLeast(0)
     }
 
     private class Item(val manga: Manga, val bytes: Long, val chapters: Int)

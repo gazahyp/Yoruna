@@ -285,6 +285,11 @@ class WebtoonPageHolder(
             errorLayout?.actionRetry?.setOnClickListener {
                 page?.let { it.chapter.pageLoader?.retryPage(it) }
             }
+            errorLayout?.actionFindElsewhere?.isVisible =
+                page?.let { viewer.activity.viewModel.canFindElsewhere(it.chapter) } == true
+            errorLayout?.actionFindElsewhere?.setOnClickListener {
+                page?.let { viewer.activity.viewModel.findElsewhere(it.chapter) }
+            }
         }
 
         val imageUrl = page?.imageUrl
@@ -292,7 +297,7 @@ class WebtoonPageHolder(
         if (imageUrl != null) {
             if (imageUrl.startsWith("http", true)) {
                 errorLayout?.actionOpenInWebView?.setOnClickListener {
-                    val sourceId = viewer.activity.viewModel.manga?.source
+                    val sourceId = page?.chapter?.other?.source?.id ?: viewer.activity.viewModel.manga?.source
 
                     val intent = WebViewActivity.newIntent(context, imageUrl, sourceId)
                     context.startActivity(intent)

@@ -12,11 +12,13 @@ import eu.kanade.tachiyomi.ui.journal.PanelGallery
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import tachiyomi.domain.category.service.CategoryLock
 import tachiyomi.domain.chapter.interactor.GetBookmarkedChaptersByMangaId
 import tachiyomi.domain.chapter.interactor.GetChapter
 import tachiyomi.domain.chapter.model.Chapter
@@ -37,12 +39,13 @@ class BookmarksViewModel(
     private val panelGallery: PanelGallery,
     getLibraryManga: GetLibraryManga,
     getBookmarkedChapters: GetBookmarkedChaptersByMangaId,
+    categoryLock: CategoryLock,
 ) : ViewModel() {
 
     /** Null while loading. */
-    val pages: StateFlow<List<PageItem>?> = store.bookmarks.changes()
-        .map { bookmarks ->
-            bookmarks.map { bookmark ->
+    val pages: StateFlow<List<PageItem>?> = combine(store.bookmarks.changes(), categoryLock.hidden, ::Pair)
+        .map { (bookmarks, hidden) ->
+            bookmarks.filterNot { hidden.contains(it.source, it.mangaUrl) }.map { bookmark ->
                 val preview = store.previewFile(bookmark).takeIf(File::exists)
                 PageItem(
                     bookmark = bookmark,
@@ -54,7 +57,7 @@ class BookmarksViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds.inWholeMilliseconds), null)
 
     /** Null while loading. */
-    val chapters: StateFlow<List<ChapterItem>?> = getLibraryManga.subscribe()
+    val chapters: StateFlow<List<ChapterItem>?> = categoryLock.visible(getLibraryManga.subscribe()) { it.id }
         .map { library ->
             library.filter { it.hasBookmarks }
                 .sortedBy { it.manga.title.lowercase() }
@@ -68,7 +71,9 @@ class BookmarksViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds.inWholeMilliseconds), null)
 
     /** Null while loading. */
-    val gallery: StateFlow<List<GalleryItem>?> = panelGallery.items()
+    val gallery: StateFlow<List<GalleryItem>?> = combine(panelGallery.items(), categoryLock.hidden) { items, hidden ->
+        items.filterNot { hidden.contains(it.place.source, it.place.mangaUrl) }
+    }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds.inWholeMilliseconds), null)
 
     fun fileOf(item: GalleryItem): File = panelGallery.fileOf(item)

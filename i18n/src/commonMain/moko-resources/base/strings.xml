@@ -612,6 +612,7 @@
     <string name="restoring_backup_canceled">Canceled restore</string>
     <string name="backup_info">You should keep copies of backups in other places as well. Backups may contain sensitive data including any stored passwords; be careful if sharing.</string>
     <string name="last_auto_backup_info">Last automatically backed up: %s</string>
+    <string name="backup_pictures_info">The gallery of panels is part of a backup. An automatic backup holds up to 50 MB of the newest pictures, one that you create yourself holds all of them.</string>
     <string name="label_data">Data</string>
     <string name="pref_storage_usage">Storage usage</string>
     <string name="available_disk_space_info">Available: %1$s / Total: %2$s</string>
@@ -1259,7 +1260,7 @@
     <string name="sync_done">Phones are in sync</string>
     <string name="sync_failed">Sync failed. Check your connection or choose the file again.</string>
     <string name="sync_file_unsupported">This file cannot be used for syncing. Choose another place.</string>
-    <string name="sync_info">Library, history and categories are merged. A title you remove is also removed on your other phone. Every phone needs Yoruna 1.6.0 or newer for that.</string>
+    <string name="sync_info">Library, history, categories, status, your reviews, secret titles and the reading calendar are merged. A title you remove is also removed on your other phone. Every phone needs Yoruna 1.9.0 or newer for that. Pictures of the gallery are only in a backup.</string>
     <string name="app_update_ready">Yoruna %s is available</string>
     <string name="app_update_ready_summary">Tap to see what is new</string>
     <string name="app_update_downloading">Downloading Yoruna %s</string>
@@ -1498,4 +1499,58 @@
     <string name="digest_title">One notification per day</string>
     <string name="digest_summary">New chapters are collected and shown together once</string>
     <string name="digest_hour">Time of the notification</string>
+    <string name="find_elsewhere">Find in other sources</string>
+    <string name="find_elsewhere_hint">Your progress stays with this chapter, wherever its pages come from.</string>
+    <string name="found_elsewhere">Opened from %1$s: %2$s</string>
+    <string name="not_found_elsewhere">None of the other installed sources has this chapter</string>
+    <string name="no_other_sources">Install another source first, so that Yoruna can look there</string>
+    <string name="chapter_failed">Couldn\'t open this chapter</string>
+    <string name="pref_skip_promo_pages">Skip promotion pages</string>
+    <string name="pref_skip_promo_pages_summary">Pictures that are the same in every chapter aren\'t shown</string>
+    <string name="promo_pages_show">Show again</string>
+    <string name="promo_page_hide">Hide pictures like this</string>
+    <string name="promo_page_hide_summary">For promotion. Not shown any more in any chapter</string>
+    <string name="promo_page_hidden">Hidden in all chapters</string>
+    <string name="genre_modes">Reading mode by genre</string>
+    <string name="genre_modes_info">For comics whose reading mode you haven\'t chosen yourself. Tap a genre to change its mode.</string>
+    <string name="genre_modes_genre">Genre</string>
+    <string name="genre_mode_used">Genre %1$s: %2$s</string>
+    <string name="one_handed">One-handed mode</string>
+    <string name="one_handed_summary">The buttons, the title and the tap zones move to the side of your thumb</string>
+    <string name="one_handed_right">Right hand</string>
+    <string name="one_handed_left">Left hand</string>
+
+    <!-- Locked categories -->
+    <string name="locked_category">Locked category</string>
+    <string name="locked_categories">Locked categories</string>
+    <string name="locked_categories_info">Their comics are hidden everywhere, also in the history, the widgets and the notifications, until you open them with your fingerprint or screen lock. They lock again when you leave Yoruna. Other phones need their own lock.</string>
+    <string name="locked_category_info">This category is locked. Its comics are hidden in the whole app until you open it.</string>
+    <string name="locked_comic">Locked comic</string>
+    <string name="locked_comic_info">This comic is in a locked category.</string>
+    <string name="locked_open">Open</string>
+    <string name="locked_open_title">Open the locked categories</string>
+    <string name="action_lock_category">Lock category</string>
+    <string name="action_unlock_category">Stop locking the category</string>
+    <string name="lock_needs_screen_lock">Set up a screen lock on your phone first</string>
+
+    <!-- Waiting queue and space for downloads -->
+    <string name="pref_download_while_charging">Only while charging on Wi-Fi</string>
+    <string name="pref_download_while_charging_summary">Chapters wait in the queue, for example until the phone charges at night. What you start yourself is downloaded right away.</string>
+    <string name="download_waiting">Downloads are waiting</string>
+    <string name="download_waiting_for_charger">The queue goes on by itself once the phone charges on Wi-Fi</string>
+    <string name="pref_download_space_limit">Space for downloads</string>
+    <string name="pref_download_space_limit_summary">%s. Once it is full, the chapters that were read longest ago are deleted first.</string>
+    <string name="download_space_unlimited">No limit</string>
+    <string name="download_space_full">There is no space left for downloads. Read or delete some chapters, or raise the limit in the download settings.</string>
+    <string name="label_habits_section">Reading habits</string>
+    <string name="label_favorite_genres">Favorite genres</string>
+    <string name="label_reading_hours">Reading times</string>
+    <string name="label_busiest_hour">Mostly between %1$s and %2$s</string>
+    <string name="action_read_comic_file">Read comic</string>
+    <string name="open_comic_title">Opening comic</string>
+    <string name="open_comic_unsupported">This isn\'t a comic file. CBZ, CBR, CB7, ZIP, RAR, 7Z, EPUB and PDF can be opened.</string>
+    <string name="open_comic_no_storage">Choose a storage folder first: Settings, then Data and storage.</string>
+    <string name="open_comic_no_pages">There are no comic pages in this file.</string>
+    <string name="open_comic_failed">This file can\'t be opened. Check that there is enough free space, then try again.</string>
+    <string name="appwidget_continue_reading_description">Go straight back to the comic you read last</string>
 </resources>

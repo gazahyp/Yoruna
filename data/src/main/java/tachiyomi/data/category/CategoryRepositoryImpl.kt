@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.Flow
 import tachiyomi.data.Database
 import tachiyomi.data.subscribeToList
 import tachiyomi.domain.category.model.Category
+import tachiyomi.domain.category.model.CategoryManga
 import tachiyomi.domain.category.model.NewCategory
 import tachiyomi.domain.category.repository.CategoryRepository
 
@@ -57,6 +58,12 @@ class CategoryRepositoryImpl(
             }
             .awaitAsList()
             .groupBy({ it.first }, { it.second })
+    }
+
+    override fun getMangaByCategoryIdsAsFlow(categoryIds: Collection<Long>): Flow<List<CategoryManga>> {
+        return database.manga_categoryQueries
+            .getMangaByCategoryIds(categoryIds, ::CategoryManga)
+            .subscribeToList()
     }
 
     override suspend fun insert(category: NewCategory) {

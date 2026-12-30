@@ -75,11 +75,14 @@ import eu.kanade.tachiyomi.extension.ExtensionManager
 import eu.kanade.tachiyomi.ui.base.activity.BaseActivity
 import eu.kanade.tachiyomi.ui.browse.source.browse.BrowseSourceScreen
 import eu.kanade.tachiyomi.ui.browse.source.globalsearch.GlobalSearchScreen
+import eu.kanade.tachiyomi.ui.category.LockedComicScreen
 import eu.kanade.tachiyomi.ui.deeplink.DeepLinkScreen
+import eu.kanade.tachiyomi.ui.deeplink.OpenComicScreen
 import eu.kanade.tachiyomi.ui.home.HomeScreen
 import eu.kanade.tachiyomi.ui.manga.MangaScreen
 import eu.kanade.tachiyomi.ui.more.NewUpdateScreen
 import eu.kanade.tachiyomi.ui.more.OnboardingScreen
+import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import eu.kanade.tachiyomi.ui.setting.SettingsScreen
 import eu.kanade.tachiyomi.util.system.dpToPx
 import eu.kanade.tachiyomi.util.system.isBenchmarkBuildType
@@ -98,6 +101,7 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import logcat.LogPriority
 import mihon.app.di.AppGraph
 import mihon.app.di.appGraph
@@ -106,6 +110,7 @@ import mihon.core.migration.Migrator
 import mihon.domain.database.repository.DatabaseRepository
 import tachiyomi.core.common.Constants
 import tachiyomi.core.common.util.system.logcat
+import tachiyomi.domain.history.interactor.GetNextChapters
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.release.interactor.GetApplicationRelease
 import tachiyomi.presentation.core.components.glass.LocalGlassTheme
@@ -138,6 +143,8 @@ class MainActivity : BaseActivity() {
 
     @Inject private lateinit var extensionManager: ExtensionManager
 
+    @Inject private lateinit var getNextChapters: GetNextChapters
+
     // To be checked by splash screen. If true then splash screen will be removed.
     var ready = false
 
@@ -166,6 +173,13 @@ class MainActivity : BaseActivity() {
 
         // Do not let the launcher create a new activity http://stackoverflow.com/questions/16283079
         if (!isTaskRoot) {
+            // A notification can open the reader without this screen behind it. Then the app starts over, because
+            // what the intent asks for would be lost
+            if (intent.action != null && intent.action != Intent.ACTION_MAIN) {
+                startActivity(
+                    Intent(intent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
+                )
+            }
             finish()
             return
         }
@@ -250,14 +264,20 @@ class MainActivity : BaseActivity() {
                         contentWindowInsets = scaffoldInsets,
                     ) { contentPadding ->
                         // Consume insets already used by app state banners
+                        val screenModifier = Modifier
+                            .padding(contentPadding)
+                            .consumeWindowInsets(contentPadding)
+                        val lockedIndex = lockedScreenIndex(navigator)
                         Box {
                             // Shows current screen
-                            DefaultNavigatorScreenTransition(
-                                navigator = navigator,
-                                modifier = Modifier
-                                    .padding(contentPadding)
-                                    .consumeWindowInsets(contentPadding),
-                            )
+                            if (lockedIndex >= 0) {
+                                LockedComicScreen(
+                                    onBack = { repeat(navigator.size - lockedIndex) { navigator.pop() } },
+                                    modifier = screenModifier,
+                                )
+                            } else {
+                                DefaultNavigatorScreenTransition(navigator = navigator, modifier = screenModifier)
+                            }
 
                             // Draw navigation bar scrim when needed
                             if (remember { isNavigationBarNeedsScrim() }) {
@@ -311,6 +331,16 @@ class MainActivity : BaseActivity() {
             lifecycleScope.launch(Dispatchers.IO) {
                 chapterCache.clear()
             }
+        }
+    }
+
+    /** The position of the first comic of a locked category among the open screens, or -1. */
+    @Composable
+    private fun lockedScreenIndex(navigator: Navigator): Int {
+        val lock = graph.categoryLock
+        val hidden by lock.hidden.collectAsState(null)
+        return navigator.items.indexOfFirst { screen ->
+            screen is MangaScreen && (hidden?.let { screen.mangaId in it.ids } ?: lock.isHidden(screen.mangaId))
         }
     }
 
@@ -506,6 +536,23 @@ class MainActivity : BaseActivity() {
                 }
                 null
             }
+            INTENT_OPEN_COMIC -> {
+                val file = intent.data
+                if (file != null && !intent.isRepeated()) {
+                    navigator.popUntilRoot()
+                    navigator.push(OpenComicScreen(file.toString()))
+                }
+                null
+            }
+            Constants.CONTINUE_READING -> {
+                val mangaId = intent.getLongExtra(Constants.MANGA_EXTRA, -1L)
+                if (mangaId != -1L && !intent.isRepeated()) {
+                    navigator.popUntilRoot()
+                    val chapterId = intent.getLongExtra(Constants.CHAPTER_EXTRA, -1L)
+                    lifecycleScope.launch { continueReading(mangaId, chapterId, navigator) }
+                }
+                null
+            }
             Intent.ACTION_VIEW -> {
                 // Handling opening of backup files
                 if (intent.data.toString().endsWith(".tachibk")) {
@@ -532,6 +579,22 @@ class MainActivity : BaseActivity() {
         return true
     }
 
+    /** Opens the chapter again if it isn't finished, else the next one. */
+    private suspend fun continueReading(mangaId: Long, chapterId: Long, navigator: Navigator) {
+        val chapter = withContext(Dispatchers.IO) {
+            getNextChapters.await(mangaId, chapterId, onlyUnread = false).firstOrNull()
+        }
+        // The page of a comic in a locked category asks for the fingerprint first
+        if (chapter != null && !graph.categoryLock.isHidden(mangaId)) {
+            startActivity(ReaderActivity.newIntent(this, mangaId, chapter.id))
+        } else {
+            navigator.push(MangaScreen(mangaId))
+        }
+    }
+
+    /** Coming back from the list of recent apps sends the intent that the app was started with once more. */
+    private fun Intent.isRepeated(): Boolean = flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+
     private fun Intent.isAddExtensionStoreIntent(): Boolean {
         return (scheme == "tachiyomi" && data?.host == "add-repo") ||
             (scheme == "mihon" && data?.host == "extension-store")
@@ -541,6 +604,7 @@ class MainActivity : BaseActivity() {
         const val INTENT_SEARCH = "eu.kanade.tachiyomi.SEARCH"
         const val INTENT_SEARCH_QUERY = "query"
         const val INTENT_SEARCH_FILTER = "filter"
+        const val INTENT_OPEN_COMIC = "id.yoruna.app.OPEN_COMIC"
     }
 }
 

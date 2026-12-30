@@ -14,4 +14,8 @@ data class Backup(
     @ProtoNumber(106) var backupExtensionStores: List<BackupExtensionStore> = emptyList(),
     // Yoruna values start here
     @ProtoNumber(200) var backupRemovedTitles: List<BackupRemovedTitle> = emptyList(),
+    // @ProtoNumber(201) is every BackupPicture
+    @ProtoNumber(202) var backupMarks: List<BackupMark> = emptyList(),
+    @ProtoNumber(203) var backupJournals: List<BackupJournal> = emptyList(),
+    @ProtoNumber(204) var backupJournalRemovals: List<BackupJournalRemoval> = emptyList(),
 )

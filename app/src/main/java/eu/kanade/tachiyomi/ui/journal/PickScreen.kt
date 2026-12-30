@@ -61,7 +61,7 @@ class PickScreen : Screen() {
             withContext(Dispatchers.IO) {
                 val pace = graph.readingPace.ofAll()
                 val statuses = graph.readingStatuses.get()
-                graph.getLibraryManga.await().distinctBy { it.id }
+                graph.categoryLock.visible(graph.getLibraryManga.await()) { it.id }.distinctBy { it.id }
                     .filter {
                         (statuses[ReadingStatuses.keyOf(it.manga)] ?: ReadingStatus.Reading) ==
                             ReadingStatus.Reading

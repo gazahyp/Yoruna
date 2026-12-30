@@ -1,8 +1,16 @@
 package eu.kanade.tachiyomi.ui.reader.viewer
 
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
+import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences.OneHandedMode
+import eu.kanade.tachiyomi.ui.reader.viewer.navigation.DisabledNavigation
+import eu.kanade.tachiyomi.ui.reader.viewer.navigation.EdgeNavigation
+import eu.kanade.tachiyomi.ui.reader.viewer.navigation.KindlishNavigation
+import eu.kanade.tachiyomi.ui.reader.viewer.navigation.LNavigation
+import eu.kanade.tachiyomi.ui.reader.viewer.navigation.RightAndLeftNavigation
+import eu.kanade.tachiyomi.ui.reader.viewer.navigation.ThumbNavigation
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import tachiyomi.core.common.preference.Preference
@@ -25,6 +33,7 @@ abstract class ViewerConfig(readerPreferences: ReaderPreferences, private val sc
     var alwaysShowChapterTransition = true
     var navigationMode = 0
         protected set
+    private var oneHandedMode = readerPreferences.oneHandedMode.get()
 
     var forceNavigationOverlay = false
 
@@ -79,6 +88,14 @@ abstract class ViewerConfig(readerPreferences: ReaderPreferences, private val sc
         readerPreferences.alwaysShowChapterTransition
             .register({ alwaysShowChapterTransition = it })
 
+        readerPreferences.oneHandedMode.changes()
+            .drop(1)
+            .onEach {
+                oneHandedMode = it
+                updateNavigation(navigationMode)
+            }
+            .launchIn(scope)
+
         forceNavigationOverlay = readerPreferences.showNavigationOverlayNewUser.get()
         if (forceNavigationOverlay) {
             readerPreferences.showNavigationOverlayNewUser.set(false)
@@ -90,7 +107,19 @@ abstract class ViewerConfig(readerPreferences: ReaderPreferences, private val sc
 
     protected abstract fun defaultNavigation(): ViewerNavigation
 
-    abstract fun updateNavigation(navigationMode: Int)
+    /** Uses the zones to tap of [navigationMode], or those for one hand unless there are none at all. */
+    fun updateNavigation(navigationMode: Int) {
+        navigator = when {
+            navigationMode == 5 -> DisabledNavigation()
+            oneHandedMode != OneHandedMode.OFF -> ThumbNavigation(isLeft = oneHandedMode == OneHandedMode.LEFT)
+            navigationMode == 1 -> LNavigation()
+            navigationMode == 2 -> KindlishNavigation()
+            navigationMode == 3 -> EdgeNavigation()
+            navigationMode == 4 -> RightAndLeftNavigation()
+            else -> defaultNavigation()
+        }
+        navigationModeChangedListener?.invoke()
+    }
 
     fun <T> Preference<T>.register(
         valueAssignment: (T) -> Unit,

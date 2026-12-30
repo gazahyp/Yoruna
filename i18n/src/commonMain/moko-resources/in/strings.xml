@@ -715,6 +715,7 @@
     <string name="action_apply">Terapkan</string>
     <string name="action_revert_to_default">Kembalikan ke default</string>
     <string name="last_auto_backup_info">Terakhir dicadangkan secara otomatis: %s</string>
+    <string name="backup_pictures_info">Galeri panel ikut dicadangkan. Cadangan otomatis memuat gambar terbaru sampai 50 MB, cadangan yang kamu buat sendiri memuat semuanya.</string>
     <string name="no_scanlators_found">Tidak ditemukan pemindai</string>
     <string name="scanlator">Pemindai</string>
     <string name="pref_flash_page">Perlihatkan kilatan saat halaman berubah</string>
@@ -1128,7 +1129,7 @@
     <string name="sync_done">HP sudah sinkron</string>
     <string name="sync_failed">Gagal sinkron. Cek koneksi atau pilih ulang filenya.</string>
     <string name="sync_file_unsupported">File ini tidak bisa dipakai untuk sinkron. Pilih tempat lain.</string>
-    <string name="sync_info">Pustaka, riwayat, dan kategori digabung. Judul yang kamu hapus juga dihapus di HP lain. Untuk itu semua HP perlu Yoruna 1.6.0 atau lebih baru.</string>
+    <string name="sync_info">Pustaka, riwayat, kategori, status, ulasanmu, komik rahasia, dan kalender baca digabung. Judul yang kamu hapus juga dihapus di HP lain. Untuk itu semua HP perlu Yoruna 1.9.0 atau lebih baru. Gambar galeri hanya ada di cadangan.</string>
     <string name="app_update_ready">Yoruna %s tersedia</string>
     <string name="app_update_ready_summary">Ketuk untuk memperbarui</string>
     <string name="app_update_downloading">Mengunduh Yoruna %s</string>
@@ -1367,4 +1368,58 @@
     <string name="digest_title">Satu notifikasi per hari</string>
     <string name="digest_summary">Bab baru dikumpulkan dan ditampilkan sekaligus</string>
     <string name="digest_hour">Jam notifikasi</string>
+    <string name="find_elsewhere">Cari di sumber lain</string>
+    <string name="find_elsewhere_hint">Progres bacamu tetap tersimpan di bab ini, dari mana pun halamannya.</string>
+    <string name="found_elsewhere">Dibuka dari %1$s: %2$s</string>
+    <string name="not_found_elsewhere">Bab ini tidak ada di sumber lain yang terpasang</string>
+    <string name="no_other_sources">Pasang sumber lain dulu supaya Yoruna bisa mencari di sana</string>
+    <string name="chapter_failed">Bab ini gagal dibuka</string>
+    <string name="pref_skip_promo_pages">Lewati halaman iklan</string>
+    <string name="pref_skip_promo_pages_summary">Gambar promosi yang sama di tiap bab tidak ditampilkan</string>
+    <string name="promo_pages_show">Tampilkan lagi</string>
+    <string name="promo_page_hide">Sembunyikan gambar seperti ini</string>
+    <string name="promo_page_hide_summary">Untuk halaman iklan. Tidak muncul lagi di semua bab</string>
+    <string name="promo_page_hidden">Disembunyikan di semua bab</string>
+    <string name="genre_modes">Mode baca per genre</string>
+    <string name="genre_modes_info">Untuk komik yang mode bacanya belum kamu pilih sendiri. Ketuk genre untuk mengganti modenya.</string>
+    <string name="genre_modes_genre">Genre</string>
+    <string name="genre_mode_used">Genre %1$s: %2$s</string>
+    <string name="one_handed">Mode satu tangan</string>
+    <string name="one_handed_summary">Tombol, judul, dan zona ketuk pindah ke sisi jempol</string>
+    <string name="one_handed_right">Tangan kanan</string>
+    <string name="one_handed_left">Tangan kiri</string>
+
+    <!-- Locked categories -->
+    <string name="locked_category">Kategori terkunci</string>
+    <string name="locked_categories">Kategori terkunci</string>
+    <string name="locked_categories_info">Komiknya disembunyikan di mana-mana, termasuk riwayat, widget, dan notifikasi, sampai kamu buka dengan sidik jari atau kunci layar. Terkunci lagi saat kamu keluar dari Yoruna. HP lain perlu dikunci sendiri.</string>
+    <string name="locked_category_info">Kategori ini dikunci. Komiknya disembunyikan di seluruh aplikasi sampai kamu buka.</string>
+    <string name="locked_comic">Komik terkunci</string>
+    <string name="locked_comic_info">Komik ini ada di kategori yang dikunci.</string>
+    <string name="locked_open">Buka</string>
+    <string name="locked_open_title">Buka kategori terkunci</string>
+    <string name="action_lock_category">Kunci kategori</string>
+    <string name="action_unlock_category">Lepas kunci kategori</string>
+    <string name="lock_needs_screen_lock">Pasang dulu kunci layar di HP-mu</string>
+
+    <!-- Waiting queue and space for downloads -->
+    <string name="pref_download_while_charging">Hanya saat dicas dan memakai Wi-Fi</string>
+    <string name="pref_download_while_charging_summary">Bab menunggu di antrean, misalnya sampai HP dicas malam hari. Yang kamu mulai sendiri tetap langsung diunduh.</string>
+    <string name="download_waiting">Unduhan menunggu</string>
+    <string name="download_waiting_for_charger">Antrean lanjut sendiri saat HP dicas dan tersambung Wi-Fi</string>
+    <string name="pref_download_space_limit">Batas ruang unduhan</string>
+    <string name="pref_download_space_limit_summary">%s. Kalau penuh, bab yang paling lama dibaca dihapus duluan.</string>
+    <string name="download_space_unlimited">Tanpa batas</string>
+    <string name="download_space_full">Ruang unduhan penuh. Baca atau hapus unduhan, atau naikkan batasnya di setelan unduhan.</string>
+    <string name="label_habits_section">Kebiasaan baca</string>
+    <string name="label_favorite_genres">Genre favorit</string>
+    <string name="label_reading_hours">Jam baca</string>
+    <string name="label_busiest_hour">Paling sering antara %1$s dan %2$s</string>
+    <string name="action_read_comic_file">Baca komik</string>
+    <string name="open_comic_title">Membuka komik</string>
+    <string name="open_comic_unsupported">Ini bukan berkas komik. Yang bisa dibuka: CBZ, CBR, CB7, ZIP, RAR, 7Z, EPUB, dan PDF.</string>
+    <string name="open_comic_no_storage">Pilih dulu folder penyimpanan: Pengaturan, lalu Data dan penyimpanan.</string>
+    <string name="open_comic_no_pages">Tidak ada halaman komik di berkas ini.</string>
+    <string name="open_comic_failed">Berkas ini tidak bisa dibuka. Pastikan ruang penyimpanan cukup, lalu coba lagi.</string>
+    <string name="appwidget_continue_reading_description">Langsung lanjut ke komik yang terakhir kamu baca</string>
 </resources>

@@ -72,7 +72,8 @@ class CalendarScreen : Screen() {
         var day by rememberSaveable { mutableStateOf(today) }
         LaunchedEffect(Unit) { journal.importHistory() }
 
-        val entries by remember(month) { journal.month(month).changes() }.collectAsState(emptyMap())
+        val entries by remember(month) { journal.changes(month) }.collectAsState(emptyMap())
+        val hidden by remember { graph.categoryLock.hidden }.collectAsState(null)
         val timesText by remember { graph.uiPreferences.readingDays.changes() }.collectAsState("")
         val times = remember(timesText) { ReadingGoal.parse(timesText) }
         val millisOf = { date: LocalDate ->
@@ -135,7 +136,9 @@ class CalendarScreen : Screen() {
                 item {
                     Heading(day.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL)))
                 }
-                val read = entries[day.dayOfMonth].orEmpty().sortedByDescending { it.millis }
+                val read = entries[day.dayOfMonth].orEmpty()
+                    .filter { hidden?.contains(it.source, it.url) == false }
+                    .sortedByDescending { it.millis }
                 if (read.isEmpty()) {
                     item { Info(stringResource(MR.strings.calendar_empty_day)) }
                 }

@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import logcat.LogPriority
 import tachiyomi.core.common.util.system.logcat
+import tachiyomi.domain.category.service.CategoryLock
 import tachiyomi.domain.chapter.interactor.GetChapter
 import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.history.interactor.GetHistory
@@ -30,11 +31,12 @@ import kotlin.time.Duration.Companion.seconds
 @ContributesIntoMap(AppScope::class)
 class ContinueReadingViewModel(
     getHistory: GetHistory,
+    categoryLock: CategoryLock,
     private val getChapter: GetChapter,
     private val getNextChapters: GetNextChapters,
 ) : ViewModel() {
 
-    val items: StateFlow<List<Item>> = getHistory.subscribe("")
+    val items: StateFlow<List<Item>> = categoryLock.visible(getHistory.subscribe("")) { it.mangaId }
         .map { history ->
             history.distinctBy { it.mangaId }
                 .take(MAX_ITEMS)

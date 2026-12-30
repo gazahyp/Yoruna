@@ -141,5 +141,18 @@ class WebtoonTransitionHolder(
 
         pagesContainer.addView(textView)
         pagesContainer.addView(retryBtn)
+        transition.to?.let(::addFindElsewhere)
+    }
+
+    /** Adds a button that looks for [chapter] in the other sources. */
+    private fun addFindElsewhere(chapter: ReaderChapter) {
+        val viewModel = viewer.activity.viewModel
+        if (!viewModel.canFindElsewhere(chapter)) return
+        val button = AppCompatButton(context).apply {
+            wrapContent()
+            text = context.stringResource(MR.strings.find_elsewhere)
+            setOnClickListener { viewModel.findElsewhere(chapter) }
+        }
+        pagesContainer.addView(button)
     }
 }

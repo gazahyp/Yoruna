@@ -69,4 +69,10 @@
     <plurals name="notification_update_error">
         <item quantity="other">%1$d update gagal</item>
     </plurals>
+    <plurals name="finding_elsewhere">
+        <item quantity="other">Mencari bab ini di %1$d sumber lain…</item>
+    </plurals>
+    <plurals name="promo_pages_hidden">
+        <item quantity="other">%1$d halaman disembunyikan</item>
+    </plurals>
 </resources>

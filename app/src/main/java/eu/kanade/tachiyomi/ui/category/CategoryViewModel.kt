@@ -22,12 +22,16 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import mihon.core.metro.AppCoroutineScope
+import tachiyomi.core.common.preference.minusAssign
+import tachiyomi.core.common.preference.plusAssign
 import tachiyomi.domain.category.interactor.CreateCategoryWithName
 import tachiyomi.domain.category.interactor.DeleteCategory
 import tachiyomi.domain.category.interactor.GetCategories
 import tachiyomi.domain.category.interactor.RenameCategory
 import tachiyomi.domain.category.interactor.ReorderCategory
 import tachiyomi.domain.category.model.Category
+import tachiyomi.domain.category.service.CategoryLock
+import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.i18n.MR
 import kotlin.time.Duration.Companion.seconds
 
@@ -41,6 +45,8 @@ class CategoryViewModel(
     private val deleteCategory: DeleteCategory,
     private val reorderCategory: ReorderCategory,
     private val renameCategory: RenameCategory,
+    private val libraryPreferences: LibraryPreferences,
+    private val categoryLock: CategoryLock,
 ) : ViewModel() {
 
     private val _events: Channel<CategoryEvent> = Channel()
@@ -50,10 +56,12 @@ class CategoryViewModel(
 
     val state: StateFlow<CategoryScreenState> = combine(
         getCategories.subscribe(),
+        libraryPreferences.lockedCategories.changes(),
         dialog,
-    ) { categories, dialog ->
+    ) { categories, lockedCategories, dialog ->
         CategoryScreenState.Success(
             categories = categories.filterNot(Category::isSystemCategory),
+            lockedCategories = lockedCategories.mapNotNull { it.toLongOrNull() }.toSet(),
             dialog = dialog,
         )
     }
@@ -75,6 +83,17 @@ class CategoryViewModel(
                 is DeleteCategory.Result.InternalError -> _events.send(CategoryEvent.InternalError)
                 else -> {}
             }
+        }
+    }
+
+    fun setLocked(category: Category, isLocked: Boolean) {
+        val id = category.id.toString()
+        if (isLocked) {
+            libraryPreferences.lockedCategories += id
+            // So that the user sees what the lock does
+            categoryLock.close()
+        } else {
+            libraryPreferences.lockedCategories -= id
         }
     }
 
@@ -124,6 +143,7 @@ sealed interface CategoryScreenState {
     @Immutable
     data class Success(
         val categories: List<Category>,
+        val lockedCategories: Set<Long> = emptySet(),
         val dialog: CategoryDialog? = null,
     ) : CategoryScreenState {
 

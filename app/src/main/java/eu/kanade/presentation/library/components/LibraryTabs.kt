@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -15,6 +16,7 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,15 +29,20 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.category.visualName
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Lock
 import tachiyomi.domain.category.model.Category
+import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.glass.glassCardColor
 import tachiyomi.presentation.core.components.glass.glassEdge
+import tachiyomi.presentation.core.i18n.stringResource
 
 /** Categories as a row of rounded pills. */
 @Composable
 internal fun LibraryTabs(
     categories: List<Category>,
     pagerState: PagerState,
+    isCategoryClosed: (Category) -> Boolean,
     getItemCountForCategory: (Category) -> Int?,
     onTabItemClick: (Int) -> Unit,
 ) {
@@ -56,6 +63,7 @@ internal fun LibraryTabs(
             CategoryPill(
                 name = category.visualName,
                 count = getItemCountForCategory(category),
+                isClosed = isCategoryClosed(category),
                 selected = currentPageIndex == index,
                 onClick = { onTabItemClick(index) },
             )
@@ -67,6 +75,7 @@ internal fun LibraryTabs(
 private fun CategoryPill(
     name: String,
     count: Int?,
+    isClosed: Boolean,
     selected: Boolean,
     onClick: () -> Unit,
 ) {
@@ -95,7 +104,14 @@ private fun CategoryPill(
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
             maxLines = 1,
         )
-        if (count != null) {
+        if (isClosed) {
+            Icon(
+                imageVector = MaterialSymbols.Rounded.Lock,
+                contentDescription = stringResource(MR.strings.locked_category),
+                modifier = Modifier.padding(start = 8.dp).size(16.dp),
+                tint = content.copy(alpha = 0.65f),
+            )
+        } else if (count != null) {
             Text(
                 text = "$count",
                 modifier = Modifier.padding(start = 8.dp),

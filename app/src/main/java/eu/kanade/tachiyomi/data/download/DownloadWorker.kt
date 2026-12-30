@@ -1,8 +1,13 @@
 package eu.kanade.tachiyomi.data.download
 
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ServiceInfo
+import android.os.BatteryManager
 import android.os.Build
+import androidx.annotation.StringRes
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.asFlow
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
@@ -15,6 +20,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import dev.zacsweers.metro.Inject
+import eu.kanade.tachiyomi.data.download.model.Download
 import eu.kanade.tachiyomi.data.notification.Notifications
 import eu.kanade.tachiyomi.util.system.activeNetworkState
 import eu.kanade.tachiyomi.util.system.notificationBuilder
@@ -32,7 +38,8 @@ import kotlin.time.Duration.Companion.seconds
 
 /**
  * This worker owns the lifecycle of the downloader: it starts the downloader and stops it when the
- * worker is stopped by the system or there's no suitable network available.
+ * worker is stopped by the system, there's no suitable network available, the queue has to wait for the charger or the
+ * space for downloads is used up.
  */
 class DownloadWorker(context: Context, workerParams: WorkerParameters) : CoroutineWorker(context, workerParams) {
 
@@ -41,6 +48,8 @@ class DownloadWorker(context: Context, workerParams: WorkerParameters) : Corouti
     @Inject private lateinit var downloader: Downloader
 
     @Inject private lateinit var downloadPreferences: DownloadPreferences
+
+    @Inject private lateinit var downloadSpace: DownloadSpace
 
     init {
         graph.inject(this)
@@ -63,60 +72,104 @@ class DownloadWorker(context: Context, workerParams: WorkerParameters) : Corouti
     }
 
     override suspend fun doWork(): Result {
-        var networkIssue = networkIssue()
-        if (networkIssue != null) {
-            if (inputData.getBoolean(IS_RESUMING, false)) return Result.retry()
-            downloader.stop(networkIssue)
-            resumeLater()
+        if (!downloader.hasPending()) return Result.failure()
+
+        var issue = findIssue() ?: Issue.Full.takeUnless { downloadSpace.makeRoom() }
+        if (issue != null) {
+            // Told and planned already when this wait began
+            if (inputData.getString(WAITS_FOR) == issue.name) return Result.retry()
+            stopDownloader(issue)
+            resumeLater(issue)
             return Result.success()
         }
 
         if (!downloader.start()) return Result.failure()
 
+        var queue = downloader.queueState.value
         try {
             setForegroundSafely()
 
-            while (networkIssue == null && downloader.isRunning) {
+            while (issue == null && downloader.isRunning) {
                 delay(1.seconds)
-                networkIssue = networkIssue()
+                val left = downloader.queueState.value
+                val finished = queue.filter { it.status == Download.State.DOWNLOADED && it !in left }
+                queue = left
+                issue = findIssue() ?: Issue.Full.takeUnless { finished.isEmpty() || downloadSpace.makeRoom(finished) }
             }
         } finally {
             // Stopped by WorkManager means already canceled, and taking the lock would then throw instead of stopping
-            if (downloader.isRunning && (networkIssue != null || isStopped)) {
-                withContext(NonCancellable) { downloader.stop(networkIssue) }
+            if (downloader.isRunning && (issue != null || isStopped)) {
+                withContext(NonCancellable) { stopDownloader(issue ?: findIssue()) }
             }
         }
 
-        if (networkIssue != null) resumeLater()
+        if (issue != null && downloader.hasPending()) resumeLater(issue)
         return Result.success()
     }
 
-    /** Goes on by itself once the connection is back. It waits behind this run, and any other start replaces it. */
-    private fun resumeLater() {
-        val isWifiOnly = downloadPreferences.downloadOnlyOverWifi.get()
-        val network = if (isWifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED
+    private suspend fun stopDownloader(issue: Issue?) {
+        when (issue) {
+            null -> downloader.stop()
+            Issue.Waiting -> downloader.postpone()
+            else -> downloader.stop(applicationContext.getString(issue.text))
+        }
+    }
+
+    /**
+     * Goes on by itself once the connection is back, or the phone charges. It waits behind this run, and any other
+     * start replaces it.
+     */
+    private fun resumeLater(issue: Issue) {
+        // Only the user can make more room
+        if (issue == Issue.Full) return
+
+        val isWifiOnly = issue == Issue.Waiting || downloadPreferences.downloadOnlyOverWifi.get()
+        val constraints = Constraints(
+            requiredNetworkType = if (isWifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED,
+            requiresCharging = issue == Issue.Waiting,
+        )
         val request = OneTimeWorkRequestBuilder<DownloadWorker>()
             .addTag(TAG)
-            .setInputData(workDataOf(IS_RESUMING to true))
-            .setConstraints(Constraints(requiredNetworkType = network))
+            .setInputData(workDataOf(WAITS_FOR to issue.name))
+            .setConstraints(constraints)
             .build()
         WorkManager.getInstance(applicationContext)
             .enqueueUniqueWork(TAG, ExistingWorkPolicy.APPEND_OR_REPLACE, request)
     }
 
-    private fun networkIssue(): String? {
+    private fun findIssue(): Issue? {
         val state = applicationContext.activeNetworkState()
+        val mustWait = downloadPreferences.downloadOnlyWhileCharging.get() && !(state.isWifi && isPluggedIn())
+        downloader.isUrgentOnly.value = mustWait
         return when {
-            !state.isOnline -> applicationContext.getString(R.string.download_notifier_no_network)
-            downloadPreferences.downloadOnlyOverWifi.get() && !state.isWifi ->
-                applicationContext.getString(R.string.download_notifier_text_only_wifi)
+            mustWait && !downloader.hasUrgent -> Issue.Waiting
+            !state.isOnline -> Issue.Offline
+            downloadPreferences.downloadOnlyOverWifi.get() && !state.isWifi -> Issue.NoWifi
             else -> null
         }
     }
 
+    private fun isPluggedIn(): Boolean {
+        val battery = ContextCompat.registerReceiver(
+            applicationContext,
+            null,
+            IntentFilter(Intent.ACTION_BATTERY_CHANGED),
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+        return battery != null && battery.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0
+    }
+
+    /** Why the downloader can't go on. */
+    private enum class Issue(@StringRes val text: Int) {
+        Waiting(R.string.download_waiting_for_charger),
+        Offline(R.string.download_notifier_no_network),
+        NoWifi(R.string.download_notifier_text_only_wifi),
+        Full(R.string.download_space_full),
+    }
+
     companion object {
         private const val TAG = "Downloader"
-        private const val IS_RESUMING = "is_resuming"
+        private const val WAITS_FOR = "waits_for"
 
         /** Also ends the wait for a connection. */
         fun cancel(context: Context) {
@@ -136,6 +189,16 @@ class DownloadWorker(context: Context, workerParams: WorkerParameters) : Corouti
                 .getWorkInfosForUniqueWorkLiveData(TAG)
                 .asFlow()
                 .map { list -> list.count { it.state == WorkInfo.State.RUNNING } == 1 }
+        }
+
+        /** Whether the next run waits until the phone charges. */
+        fun isWaitingFlow(context: Context): Flow<Boolean> {
+            return WorkManager.getInstance(context)
+                .getWorkInfosForUniqueWorkLiveData(TAG)
+                .asFlow()
+                .map { list ->
+                    list.any { it.state == WorkInfo.State.ENQUEUED && it.constraints.requiresCharging() }
+                }
         }
     }
 }

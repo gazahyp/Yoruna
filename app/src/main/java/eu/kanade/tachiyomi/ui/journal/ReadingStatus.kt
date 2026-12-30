@@ -36,9 +36,12 @@ class ReadingStatuses(preferenceStore: PreferenceStore) {
     fun get(): Map<String, ReadingStatus> = parse(all.get())
 
     /** @param status null when the comic has none anymore. */
+    fun set(manga: Manga, status: ReadingStatus?) = set(mapOf(keyOf(manga) to status))
+
+    /** @param changes by the key of each comic, see [keyOf]. */
     @Synchronized
-    fun set(manga: Manga, status: ReadingStatus?) {
-        all.getAndSet { changed(it, keyOf(manga), status) }
+    fun set(changes: Map<String, ReadingStatus?>) {
+        all.getAndSet { changes.entries.fold(it) { texts, (key, status) -> changed(texts, key, status) } }
     }
 
     companion object {

@@ -34,6 +34,7 @@ import tachiyomi.core.common.preference.getAndSet
 import tachiyomi.core.common.util.lang.SubscriberGate
 import tachiyomi.domain.category.interactor.GetCategories
 import tachiyomi.domain.category.model.Category
+import tachiyomi.domain.category.service.CategoryLock
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.upcoming.service.UpcomingPreferences
 import kotlin.time.Clock
@@ -46,6 +47,7 @@ class UpcomingViewModel(
     private val getUpcomingManga: GetUpcomingManga,
     val getCategories: GetCategories,
     val upcomingPreferences: UpcomingPreferences,
+    private val categoryLock: CategoryLock,
 ) : ViewModel() {
 
     private val subscriberGate = SubscriberGate()
@@ -75,10 +77,11 @@ class UpcomingViewModel(
     private val upcoming = getUpcomingItemPreferenceFlow()
         .distinctUntilChanged()
         .flatMapLatest {
-            getUpcomingManga.subscribe(
+            val upcoming = getUpcomingManga.subscribe(
                 excludedCategories = it.filterExcludedCategories,
                 includedCategories = it.filterIncludedCategories,
             )
+            categoryLock.visible(upcoming) { manga -> manga.id }
         }
         .distinctUntilChanged()
         .map { it.toUpcomingUIModels() }

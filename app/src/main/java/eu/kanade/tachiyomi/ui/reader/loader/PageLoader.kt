@@ -17,6 +17,10 @@ abstract class PageLoader {
 
     abstract var isLocal: Boolean
 
+    /** Whether every page can be read right away, without going through the ones before it. */
+    open val isQuick: Boolean
+        get() = false
+
     /**
      * Returns the list of pages of a chapter.
      */

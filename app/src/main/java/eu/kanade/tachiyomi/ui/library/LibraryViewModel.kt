@@ -44,7 +44,9 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -54,6 +56,7 @@ import mihon.core.common.utils.mutate
 import mihon.core.metro.AppCoroutineScope
 import mihon.domain.library.model.search.QueryNode
 import mihon.feature.library.matches
+import mihon.feature.library.toTypoSearch
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.preference.CheckboxState
 import tachiyomi.core.common.preference.TriState
@@ -63,6 +66,7 @@ import tachiyomi.core.common.util.lang.pausedWhileUnsubscribed
 import tachiyomi.domain.category.interactor.GetCategories
 import tachiyomi.domain.category.interactor.SetMangaCategories
 import tachiyomi.domain.category.model.Category
+import tachiyomi.domain.category.service.CategoryLock
 import tachiyomi.domain.chapter.interactor.GetBookmarkedChaptersByMangaId
 import tachiyomi.domain.chapter.interactor.GetChaptersByMangaId
 import tachiyomi.domain.chapter.model.Chapter
@@ -107,6 +111,7 @@ class LibraryViewModel(
     private val context: Context,
     private val uiPreferences: UiPreferences,
     private val readingStatuses: ReadingStatuses,
+    private val categoryLock: CategoryLock,
 ) : ViewModel() {
 
     private val subscriberGate = SubscriberGate()
@@ -160,11 +165,12 @@ class LibraryViewModel(
     // first query result
     private val library = combine(
         searchQuery.debounce(0.25.seconds),
-        combine(getCategories.subscribe(), shelfStatuses, ::Pair),
+        combine(getCategories.subscribe(), shelfStatuses, categoryLock.closedCategories, ::Triple),
         getFavoritesFlow(),
         combine(tracks, getTrackingFiltersFlow(), ::Pair),
         getLibraryItemPreferencesFlow(),
-    ) { searchQuery, (categories, shelfStatuses), favorites, (tracksMap, trackingFilters), itemPreferences ->
+    ) { searchQuery, categoryData, favorites, (tracksMap, trackingFilters), itemPreferences ->
+        val (categories, shelfStatuses, closedCategories) = categoryData
         val showSystemCategory = favorites.any { it.libraryManga.categories.contains(0) }
         val filteredFavorites = favorites
             .applyFilters(tracksMap, trackingFilters, itemPreferences)
@@ -173,7 +179,10 @@ class LibraryViewModel(
                     libraryItems
                 } else {
                     val queryNode = QueryNode.from(searchQuery)
-                    libraryItems.filter { queryNode.matches(it) }
+                    libraryItems.filter { queryNode.matches(it) }.ifEmpty {
+                        val typoSearch = queryNode.toTypoSearch() ?: return@ifEmpty emptyList()
+                        libraryItems.filter { typoSearch.matches(it.libraryManga.manga.title) }
+                    }
                 }
             }
 
@@ -186,6 +195,7 @@ class LibraryViewModel(
             loggedInTrackerIds = trackingFilters.keys,
             // A search shows every match once
             shelfStatuses = shelfStatuses.takeIf { searchQuery.isNullOrEmpty() },
+            closedCategories = closedCategories,
         )
     }
         .distinctUntilChanged()
@@ -221,6 +231,13 @@ class LibraryViewModel(
         )
     }
         .stateIn(viewModelScope + subscriberGate, subscriberGate.whileSubscribed(5.seconds), State())
+
+    init {
+        // Nothing may be done to comics that went back behind the lock
+        categoryLock.hidden
+            .onEach { hidden -> selection.update { it - hidden.ids } }
+            .launchIn(viewModelScope)
+    }
 
     private data class DisplayPreferences(
         val showCategoryTabs: Boolean,
@@ -448,7 +465,7 @@ class LibraryViewModel(
 
     private fun getFavoritesFlow(): Flow<List<LibraryItem>> {
         return combine(
-            getLibraryManga.subscribe(),
+            categoryLock.visible(getLibraryManga.subscribe()) { it.id },
             getLibraryItemPreferencesFlow(),
             downloadCache.changes.pausedWhileUnsubscribed(),
         ) { libraryManga, preferences, _ ->
@@ -753,8 +770,9 @@ class LibraryViewModel(
             // Create a copy of selected manga
             val mangaList = selectedManga
 
-            // Hide the default category because it has a different behavior than the ones from db.
-            val categories = state.value.displayedCategories.filter { it.id != 0L }
+            // Hide the default category because it has a different behavior than the ones from db, and the shelves
+            // that fill themselves.
+            val categories = state.value.displayedCategories.filter { it.id != 0L && AutoShelf.of(it.id) == null }
 
             val mangaCategoryIds = mangaList.map { getCategoryIds(it) }
             val common = mangaCategoryIds.reduceOrNull { set1, set2 -> set1 intersect set2 }.orEmpty()
@@ -816,6 +834,7 @@ class LibraryViewModel(
         val tracksMap: Map</* Manga */ Long, List<Track>> = emptyMap(),
         val loggedInTrackerIds: Set<Long> = emptySet(),
         val shelfStatuses: Map<String, ReadingStatus>? = null,
+        val closedCategories: Set<Long> = emptySet(),
     ) {
         val favoritesById by lazy { favorites.associateBy { it.id } }
     }
@@ -848,7 +867,7 @@ class LibraryViewModel(
         val activeRealCategory: Category?
             get() = activeCategory?.takeIf { AutoShelf.of(it.id) == null }
 
-        val isLibraryEmpty = libraryData.favorites.isEmpty()
+        val isLibraryEmpty = libraryData.favorites.isEmpty() && libraryData.categories.none(::isClosed)
 
         val selectionMode = selection.isNotEmpty()
 
@@ -864,7 +883,11 @@ class LibraryViewModel(
             return groupedFavorites[category].orEmpty().mapNotNull { libraryData.favoritesById[it] }
         }
 
+        /** Whether the user has to open the lock before the comics of [category] show up. */
+        fun isClosed(category: Category): Boolean = category.id in libraryData.closedCategories
+
         fun getItemCountForCategory(category: Category): Int? {
+            if (isClosed(category)) return null
             return if (showMangaCount || !searchQuery.isNullOrEmpty()) groupedFavorites[category]?.size else null
         }
 

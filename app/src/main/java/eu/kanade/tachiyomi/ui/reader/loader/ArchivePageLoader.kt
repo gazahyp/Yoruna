@@ -12,6 +12,9 @@ import tachiyomi.core.common.util.system.ImageUtil
 internal class ArchivePageLoader(private val reader: ArchiveReader) : PageLoader() {
     override var isLocal: Boolean = true
 
+    override val isQuick: Boolean
+        get() = reader.isQuick
+
     override suspend fun getPages(): List<ReaderPage> = reader.useEntries { entries ->
         entries
             .filter { it.isFile && ImageUtil.isImage(it.name) { reader.getInputStream(it.name)!! } }

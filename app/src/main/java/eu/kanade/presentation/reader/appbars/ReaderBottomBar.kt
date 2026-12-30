@@ -7,9 +7,12 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.dp
+import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences.OneHandedMode
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.BookmarkAdd
 import mihon.icons.materialsymbols.rounded.KeyboardDoubleArrowDown
@@ -19,9 +22,12 @@ import mihon.icons.materialsymbols.roundedfilled.Bookmark
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
 
+private val ButtonSpace = 12.dp
+
 /** Only what is used while reading. Reading mode, rotation and crop are in the settings sheet. */
 @Composable
 fun ReaderBottomBar(
+    oneHandedMode: OneHandedMode,
     onClickSettings: () -> Unit,
     autoScrolling: Boolean,
     onToggleAutoScroll: () -> Unit,
@@ -34,7 +40,11 @@ fun ReaderBottomBar(
     Row(
         modifier = modifier
             .pointerInput(Unit) {},
-        horizontalArrangement = Arrangement.SpaceEvenly,
+        horizontalArrangement = when (oneHandedMode) {
+            OneHandedMode.OFF -> Arrangement.SpaceEvenly
+            OneHandedMode.RIGHT -> Arrangement.Absolute.spacedBy(ButtonSpace, AbsoluteAlignment.Right)
+            OneHandedMode.LEFT -> Arrangement.Absolute.spacedBy(ButtonSpace, AbsoluteAlignment.Left)
+        },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(onClick = onToggleAutoScroll) {

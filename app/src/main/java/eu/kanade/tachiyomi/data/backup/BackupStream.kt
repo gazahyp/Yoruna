@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.data.backup
 
 import eu.kanade.tachiyomi.data.backup.models.Backup
 import eu.kanade.tachiyomi.data.backup.models.BackupManga
+import eu.kanade.tachiyomi.data.backup.models.BackupPicture
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.protobuf.ProtoBuf
@@ -22,7 +23,15 @@ class BackupWriter(
 
     fun writeEntry(entry: BackupManga) {
         val bytes = parser.encodeToByteArray(BackupManga.serializer(), entry)
-        sink.writeVarint(ENTRY_TAG)
+        write(ENTRY_TAG, bytes)
+    }
+
+    fun writePicture(picture: BackupPicture) {
+        write(PICTURE_TAG, parser.encodeToByteArray(BackupPicture.serializer(), picture))
+    }
+
+    private fun write(tag: Long, bytes: ByteArray) {
+        sink.writeVarint(tag)
         sink.writeVarint(bytes.size.toLong())
         sink.write(bytes)
         isEmpty = false
@@ -43,11 +52,18 @@ class BackupWriter(
  * appears.
  *
  * Malformed or truncated input throws an [IOException].
+ *
+ * @param onPicture gets every picture on the way. Without it they are skipped.
  */
 class BackupReader(
     private val source: BufferedSource,
     private val parser: ProtoBuf,
+    private val onPicture: ((BackupPicture) -> Unit)? = null,
 ) {
+    /** How many pictures there were so far. */
+    var pictureCount = 0
+        private set
+
     private val metadata = Buffer()
     private var entryLength = NO_ENTRY
 
@@ -67,6 +83,10 @@ class BackupReader(
             if (tag == ENTRY_TAG) {
                 entryLength = source.readLength()
                 return true
+            }
+            if (tag == PICTURE_TAG) {
+                readPicture()
+                continue
             }
 
             metadata.writeVarint(tag)
@@ -106,6 +126,16 @@ class BackupReader(
         if (entryLength != NO_ENTRY) skipEntry()
         while (nextEntry()) skipEntry()
         return decode(Backup.serializer(), metadata.readByteArray())
+    }
+
+    private fun readPicture() {
+        val length = source.readLength()
+        if (onPicture == null || length > MOST_PICTURE_BYTES) {
+            source.skip(length)
+        } else {
+            onPicture(decode(BackupPicture.serializer(), source.readByteArray(length)))
+        }
+        pictureCount++
     }
 
     private fun takeEntryLength(): Long {
@@ -154,5 +184,11 @@ private const val WIRE_TYPE_FIXED32 = 5
 
 // Backup.backupManga is field 1, and each entry is length-delimited
 private const val ENTRY_TAG = 1L shl 3 or WIRE_TYPE_LENGTH_DELIMITED.toLong()
+
+// Every BackupPicture is length-delimited too
+private const val PICTURE_TAG = 201L shl 3 or WIRE_TYPE_LENGTH_DELIMITED.toLong()
+
+// No page has this size, but a broken file can claim it
+private const val MOST_PICTURE_BYTES = 64L * 1024 * 1024
 
 private const val NO_ENTRY = -1L

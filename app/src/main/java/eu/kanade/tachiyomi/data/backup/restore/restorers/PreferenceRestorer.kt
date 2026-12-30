@@ -15,6 +15,8 @@ import eu.kanade.tachiyomi.data.backup.models.StringPreferenceValue
 import eu.kanade.tachiyomi.data.backup.models.StringSetPreferenceValue
 import eu.kanade.tachiyomi.data.library.LibraryUpdateWorker
 import eu.kanade.tachiyomi.source.sourcePreferences
+import eu.kanade.tachiyomi.ui.journal.PanelGallery
+import eu.kanade.tachiyomi.ui.journal.ReadingJournal
 import tachiyomi.core.common.preference.AndroidPreferenceStore
 import tachiyomi.core.common.preference.PreferenceStore
 import tachiyomi.core.common.preference.plusAssign
@@ -28,16 +30,28 @@ class PreferenceRestorer(
     private val context: Context,
     private val getCategories: GetCategories,
     private val preferenceStore: PreferenceStore,
+    private val readingJournal: ReadingJournal,
 ) {
     suspend fun restoreApp(
         preferences: List<BackupPreference>,
         backupCategories: List<BackupCategory>?,
     ) {
+        // Backups of Yoruna 1.8.0 have both among the settings. The list of the gallery needs its pictures.
+        val (journal, settings) = preferences.filter { it.key != PanelGallery.KEY }
+            .partition { ReadingJournal.isKey(it.key) }
         restorePreferences(
-            preferences,
+            settings,
             preferenceStore,
             backupCategories,
         )
+        try {
+            val months = journal.mapNotNull { (key, value) ->
+                (value as? StringPreferenceValue)?.let { key to it.value }
+            }
+            readingJournal.restoreOld(months.toMap())
+        } catch (e: Exception) {
+            Log.e("PreferenceRestorer", "Failed to restore the reading journal", e)
+        }
 
         LibraryUpdateWorker.setupTask(context)
         BackupCreateWorker.setupTask(context)

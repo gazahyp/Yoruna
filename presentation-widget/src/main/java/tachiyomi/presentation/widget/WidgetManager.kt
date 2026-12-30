@@ -9,6 +9,7 @@ import eu.kanade.tachiyomi.core.security.SecurityPreferences
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -22,59 +23,69 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import logcat.LogPriority
 import tachiyomi.core.common.util.system.logcat
+import tachiyomi.domain.category.service.CategoryLock
 import tachiyomi.domain.updates.interactor.GetUpdates
 
 @Inject
 class WidgetManager(
     private val getUpdates: GetUpdates,
     private val securityPreferences: SecurityPreferences,
+    private val categoryLock: CategoryLock,
+    private val continueReading: ContinueReading,
 ) {
 
-    @OptIn(ExperimentalCoroutinesApi::class)
+    /** @param isAppVisible whether the app is on the screen, where it covers the widgets. */
     context(context: Context)
-    fun init(scope: CoroutineScope) {
+    fun init(scope: CoroutineScope, isAppVisible: Flow<Boolean>) {
         scope.launch(Dispatchers.Default) {
             val manager = GlanceAppWidgetManager(context)
-            val placed = widgets.filter { manager.getGlanceIds(it.javaClass).isNotEmpty() }
+            val placed = (updatesWidgets + readingWidgets).filter { manager.getGlanceIds(it.javaClass).isNotEmpty() }
             placedWidgets.update { it + placed.map { widget -> widget.javaClass } }
         }
 
-        // Only watch updates while a widget is on the home screen
+        val updates = combine(
+            getUpdates.subscribe(read = false, after = BaseUpdatesGridGlanceWidget.DateLimit),
+            categoryLock.locked,
+        ) { updates, locked -> locked.visible(updates) { it.mangaId }.map { it.chapterId }.toSet() }
+        scope.keepUpdated(updatesWidgets, updates)
+
+        // Every page that is read changes this, so it waits until the reader is closed
+        val reading = isAppVisible.distinctUntilChanged()
+            .whileTrue(continueReading.subscribe(), isWanted = { isVisible -> !isVisible })
+        scope.keepUpdated(readingWidgets, reading)
+    }
+
+    /** Draws [widgets] again when [content] changes, but only watches it while one of them is on the home screen. */
+    context(context: Context)
+    private fun CoroutineScope.keepUpdated(widgets: List<GlanceAppWidget>, content: Flow<Any?>) {
+        val types = widgets.map { it.javaClass }
         placedWidgets
-            .map { it.isNotEmpty() }
+            .map { placed -> types.any { it in placed } }
             .distinctUntilChanged()
-            .flatMapLatest { hasWidgets ->
-                if (hasWidgets) {
-                    combine(
-                        getUpdates.subscribe(
-                            read = false,
-                            after = BaseUpdatesGridGlanceWidget.DateLimit,
-                        ),
-                        securityPreferences.useAuthenticator.changes(),
-                        transform = { a, b -> a to b },
-                    )
-                } else {
-                    emptyFlow()
-                }
-            }
-            .distinctUntilChanged { old, new ->
-                old.second == new.second &&
-                    old.first.map { it.chapterId }.toSet() == new.first.map { it.chapterId }.toSet()
-            }
+            .whileTrue(combine(content, securityPreferences.useAuthenticator.changes(), ::Pair))
+            .distinctUntilChanged()
             .onEach {
                 try {
                     widgets.forEach { it.updateAll(context) }
                 } catch (e: Exception) {
-                    this.logcat(LogPriority.ERROR, e) { "Failed to update widget" }
+                    this@WidgetManager.logcat(LogPriority.ERROR, e) { "Failed to update widget" }
                 }
             }
             .flowOn(Dispatchers.Default)
-            .launchIn(scope)
+            .launchIn(this)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun <T> Flow<Boolean>.whileTrue(content: Flow<T>, isWanted: (Boolean) -> Boolean = { it }): Flow<T> {
+        return flatMapLatest { if (isWanted(it)) content else emptyFlow() }
     }
 
     companion object {
-        private val widgets: List<GlanceAppWidget>
+        private val updatesWidgets: List<GlanceAppWidget>
             get() = listOf(UpdatesGridGlanceWidget(), UpdatesGridCoverScreenGlanceWidget())
+
+        private val readingWidgets: List<GlanceAppWidget>
+            get() = listOf(ContinueReadingGlanceWidget())
 
         private val placedWidgets = MutableStateFlow(emptySet<Class<out GlanceAppWidget>>())
 

@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.reader.components.ChapterNavigator
 import eu.kanade.presentation.reader.components.ChapterNavigatorType
+import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences.OneHandedMode
 import tachiyomi.presentation.core.components.glass.glassEdge
 import tachiyomi.presentation.core.components.material.padding
 
@@ -55,6 +56,7 @@ private val readerBarsFadeAnimationSpec = tween<Float>(150)
 @Composable
 fun ReaderAppBars(
     visible: Boolean,
+    oneHandedMode: OneHandedMode,
 
     mangaTitle: String?,
     chapterTitle: String?,
@@ -89,6 +91,27 @@ fun ReaderAppBars(
         .surfaceColorAtElevation(3.dp)
         .copy(alpha = 0.92f)
     val insets = WindowInsets.systemBars.union(WindowInsets.displayCutout)
+    val isTitleAtTop = oneHandedMode == OneHandedMode.OFF
+    val titleBar: @Composable () -> Unit = {
+        ReaderTopBar(
+            modifier = Modifier
+                .padding(horizontal = BarMargin)
+                .widthIn(max = BarMaxWidth)
+                .clip(BarShape)
+                .background(backgroundColor)
+                .glassEdge(BarShape)
+                .clickable(onClick = onClickTopAppBar)
+                .consumeWindowInsets(insets),
+            mangaTitle = mangaTitle,
+            chapterTitle = chapterTitle,
+            navigateUp = navigateUp,
+            bookmarked = bookmarked,
+            onToggleBookmarked = onToggleBookmarked,
+            onOpenInWebView = onOpenInWebView,
+            onOpenInBrowser = onOpenInBrowser,
+            onShare = onShare,
+        )
+    }
 
     Column(modifier = Modifier.fillMaxHeight()) {
         AnimatedVisibility(
@@ -99,28 +122,14 @@ fun ReaderAppBars(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .windowInsetsPadding(insets.only(WindowInsetsSides.Horizontal))
-                    .padding(horizontal = BarMargin),
+                    .windowInsetsPadding(insets.only(WindowInsetsSides.Horizontal)),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                ReaderStatusRow(backgroundColor = backgroundColor)
-                ReaderTopBar(
-                    modifier = Modifier
-                        .widthIn(max = BarMaxWidth)
-                        .clip(BarShape)
-                        .background(backgroundColor)
-                        .glassEdge(BarShape)
-                        .clickable(onClick = onClickTopAppBar)
-                        .consumeWindowInsets(insets),
-                    mangaTitle = mangaTitle,
-                    chapterTitle = chapterTitle,
-                    navigateUp = navigateUp,
-                    bookmarked = bookmarked,
-                    onToggleBookmarked = onToggleBookmarked,
-                    onOpenInWebView = onOpenInWebView,
-                    onOpenInBrowser = onOpenInBrowser,
-                    onShare = onShare,
+                ReaderStatusRow(
+                    modifier = Modifier.padding(horizontal = BarMargin),
+                    backgroundColor = backgroundColor,
                 )
+                if (isTitleAtTop) titleBar()
             }
         }
 
@@ -178,9 +187,11 @@ fun ReaderAppBars(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),
             ) {
+                if (!isTitleAtTop) titleBar()
                 if (chapterNavigatorType.isHorizontal()) {
                     ChapterNavigator(
                         type = chapterNavigatorType,
+                        oneHandedMode = oneHandedMode,
                         onNextChapter = onNextChapter,
                         enabledNext = enabledNext,
                         onPreviousChapter = onPreviousChapter,
@@ -200,6 +211,7 @@ fun ReaderAppBars(
                         .background(backgroundColor)
                         .glassEdge(BarShape)
                         .padding(horizontal = MaterialTheme.padding.small, vertical = 4.dp),
+                    oneHandedMode = oneHandedMode,
                     onClickSettings = onClickSettings,
                     autoScrolling = autoScrolling,
                     onToggleAutoScroll = onToggleAutoScroll,

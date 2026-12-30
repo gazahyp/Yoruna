@@ -281,6 +281,11 @@ class PagerPageHolder(
             errorLayout?.actionRetry?.setOnClickListener {
                 page.chapter.pageLoader?.retryPage(page)
             }
+            errorLayout?.actionFindElsewhere?.viewer = viewer
+            errorLayout?.actionFindElsewhere?.isVisible = viewer.activity.viewModel.canFindElsewhere(page.chapter)
+            errorLayout?.actionFindElsewhere?.setOnClickListener {
+                viewer.activity.viewModel.findElsewhere(page.chapter)
+            }
         }
 
         val imageUrl = page.imageUrl
@@ -289,7 +294,7 @@ class PagerPageHolder(
             if (imageUrl.startsWith("http", true)) {
                 errorLayout?.actionOpenInWebView?.viewer = viewer
                 errorLayout?.actionOpenInWebView?.setOnClickListener {
-                    val sourceId = viewer.activity.viewModel.manga?.source
+                    val sourceId = page.chapter.other?.source?.id ?: viewer.activity.viewModel.manga?.source
 
                     val intent = WebViewActivity.newIntent(context, imageUrl, sourceId)
                     context.startActivity(intent)

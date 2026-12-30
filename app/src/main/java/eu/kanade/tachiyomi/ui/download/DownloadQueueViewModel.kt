@@ -38,8 +38,11 @@ class DownloadQueueViewModel(
     val isDownloaderRunning = downloadManager.isDownloaderRunning
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds), false)
 
+    val isWaitingForCharger = downloadManager.isWaitingForCharger
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds), false)
+
     fun startDownloads() {
-        downloadManager.startDownloads()
+        downloadManager.startDownloads(isNow = true)
     }
 
     fun pauseDownloads() {

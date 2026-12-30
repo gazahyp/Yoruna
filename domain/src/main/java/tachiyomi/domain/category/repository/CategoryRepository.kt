@@ -2,6 +2,7 @@ package tachiyomi.domain.category.repository
 
 import kotlinx.coroutines.flow.Flow
 import tachiyomi.domain.category.model.Category
+import tachiyomi.domain.category.model.CategoryManga
 import tachiyomi.domain.category.model.NewCategory
 
 interface CategoryRepository {
@@ -17,6 +18,9 @@ interface CategoryRepository {
     fun getCategoriesByMangaIdAsFlow(mangaId: Long): Flow<List<Category>>
 
     suspend fun getCategoriesByMangaIds(mangaIds: List<Long>): Map<Long, List<Category>>
+
+    /** Every comic that is in at least one of these categories. */
+    fun getMangaByCategoryIdsAsFlow(categoryIds: Collection<Long>): Flow<List<CategoryManga>>
 
     suspend fun insert(category: NewCategory)
 

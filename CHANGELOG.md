@@ -2,6 +2,39 @@
 
 Riwayat sebelum Yoruna ada di [catatan perubahan Mihon](https://github.com/mihonapp/mihon/blob/main/CHANGELOG.md).
 
+## 1.9.0
+
+### ✨ NEW
+
+- Sambung sumber lain: kalau bab gagal dibuka, Yoruna mencarikan bab yang sama di sumber lain yang terpasang
+- Widget lanjut baca: sekali ketuk dari layar utama HP, langsung ke halaman terakhir
+- Buka berkas komik: CBZ atau PDF dari WhatsApp dan pengelola berkas langsung bisa dibaca
+- Kunci kategori: kategori pilihanmu baru terbuka dengan sidik jari atau kunci layar
+- Lewati halaman iklan: gambar promosi yang sama di tiap bab disembunyikan
+- Unduh malam hari: unduhan otomatis menunggu sampai HP dicas dan memakai Wi-Fi
+- Batas ruang unduhan: kalau penuh, bab yang sudah dibaca dihapus duluan
+- Mode baca per genre: manhwa gulir ke bawah, manga geser
+- Mode satu tangan: tombol baca pindah ke dekat jempol, kanan atau kiri
+
+### ⚡ IMPROVED
+
+- Pencarian pustaka tetap ketemu walau salah ketik
+- Statistik sekarang menampilkan genre favorit dan jam baca tersering
+
+### 🔧 FIXED
+
+- Gambar di Galeri panel sekarang ikut dicadangkan
+- Status, ulasan, dan kalender baca sekarang ikut tersinkron ke HP lain
+- Tombol status di halaman komik tidak kepotong lagi
+- Tombol bab berikutnya dan sebelumnya tidak lagi melempar ke halaman 1 kalau bab itu gagal dimuat
+- Rak otomatis tidak muncul lagi di pilihan Tentukan kategori
+
+### 📌 CATATAN
+
+- Versi ini lolos tes otomatis, tapi belum dicoba di HP asli
+- Supaya status, ulasan, dan kalender ikut tersinkron, semua HP perlu memakai 1.9.0
+- Nyalakan sendiri kalau perlu: unduh malam hari dan batas ruang di Pengaturan > Unduhan, mode satu tangan di Pengaturan > Pembaca, kunci kategori di Ubah kategori
+
 ## 1.8.0
 
 ### ✨ NEW

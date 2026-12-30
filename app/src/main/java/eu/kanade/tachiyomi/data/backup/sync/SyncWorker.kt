@@ -53,8 +53,9 @@ import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 /**
- * Keeps the library, the history and the categories of several phones the same through one file that they share, such
- * as in Google Drive: what the other phones wrote is merged into this phone, and the result is written back.
+ * Keeps the library, the history, the journal, the categories, and the status and review of each comic the same on
+ * several phones through one file that they share, such as in Google Drive: what the other phones wrote is merged into
+ * this phone, and the result is written back.
  */
 class SyncWorker(private val context: Context, workerParams: WorkerParameters) :
     CoroutineWorker(context, workerParams) {
@@ -74,6 +75,8 @@ class SyncWorker(private val context: Context, workerParams: WorkerParameters) :
     @Inject private lateinit var getFavorites: GetFavorites
 
     @Inject private lateinit var updateManga: UpdateManga
+
+    @Inject private lateinit var comicMarks: ComicMarks
 
     override suspend fun doWork(): Result {
         graph.inject(this)
@@ -102,7 +105,10 @@ class SyncWorker(private val context: Context, workerParams: WorkerParameters) :
 
     private suspend fun sync(shared: Uri) {
         val now = System.currentTimeMillis()
-        var removed = SyncedLibrary.load(context).removedUntil(now, getFavorites.await())
+        val last = SyncedLibrary.load(context)
+        var removed = last.removedUntil(now, getFavorites.await())
+        val ownMarks = comicMarks.get()
+        var marks = SyncedMarks(last.marks).changedUntil(now, ownMarks)
         val folder = File(context.cacheDir, "sync").apply { mkdirs() }
         val received = File(folder, "received.tachibk")
         val merged = File(folder, "merged.tachibk")
@@ -125,6 +131,9 @@ class SyncWorker(private val context: Context, workerParams: WorkerParameters) :
                     restorerFactory.create(notifier, isSync = true)
                         .restore(received.toUri(), RESTORED) { removed.includes(it) }
                     context.cancelNotification(Notifications.ID_RESTORE_COMPLETE)
+                    // A clock that goes wrong on one phone must not win forever
+                    marks += metadata.backup.backupMarks.map { it.copy(time = it.time.coerceAtMost(now)) }
+                    comicMarks.set(marks, before = ownMarks)
                 }
             }
 
@@ -132,9 +141,11 @@ class SyncWorker(private val context: Context, workerParams: WorkerParameters) :
             merged.createNewFile()
             val favorites = getFavorites.await()
             removed = removed.cleaned(now, favorites)
-            creatorFactory.create(isAutoBackup = false).backup(merged.toUri(), WRITTEN, removed.toList())
+            marks = marks.cleaned(now)
+            creatorFactory.create(isAutoBackup = false)
+                .backup(merged.toUri(), WRITTEN, removed.toList(), marks.toList())
 
-            if (write(merged, shared)) SyncedLibrary.of(favorites, removed).save(context)
+            if (write(merged, shared)) SyncedLibrary.of(favorites, removed, marks).save(context)
         } finally {
             folder.deleteRecursively()
         }
@@ -171,9 +182,9 @@ class SyncWorker(private val context: Context, workerParams: WorkerParameters) :
     companion object {
         private val lock = Mutex()
 
-        // The settings of a phone stay its own
-        private val RESTORED = RestoreOptions(appSettings = false, sourceSettings = false)
-        private val WRITTEN = BackupOptions(appSettings = false, sourceSettings = false)
+        // The settings of a phone stay its own, and its pictures would make every sync slow
+        private val RESTORED = RestoreOptions(appSettings = false, sourceSettings = false, pictures = false)
+        private val WRITTEN = BackupOptions(appSettings = false, sourceSettings = false, pictures = false)
 
         /** Starts to sync with [file], which the user just picked, or stops when it is null. */
         fun setFile(context: Context, file: Uri?) {

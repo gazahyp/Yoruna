@@ -37,7 +37,7 @@ abstract class ViewerNavigation {
     protected abstract var regionList: List<Region>
 
     /** Returns regions with applied inversion. */
-    fun getRegions(): List<Region> {
+    open fun getRegions(): List<Region> {
         return regionList.map { it.invert(invertMode) }
     }
 

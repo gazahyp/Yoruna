@@ -1,16 +1,20 @@
 package eu.kanade.presentation.reader.settings
 
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
 import eu.kanade.domain.manga.model.readerOrientation
 import eu.kanade.domain.manga.model.readingMode
+import eu.kanade.tachiyomi.ui.reader.setting.GenreModes
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderOrientation
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
+import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences.OneHandedMode
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderSettingsViewModel
 import eu.kanade.tachiyomi.ui.reader.setting.ReadingMode
 import eu.kanade.tachiyomi.ui.reader.viewer.webtoon.WebtoonViewer
@@ -18,6 +22,7 @@ import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.CheckboxItem
 import tachiyomi.presentation.core.components.HeadingItem
 import tachiyomi.presentation.core.components.SettingsChipRow
+import tachiyomi.presentation.core.components.SettingsItemsPaddings
 import tachiyomi.presentation.core.components.SliderItem
 import tachiyomi.presentation.core.components.material.FilterChip
 import tachiyomi.presentation.core.i18n.stringResource
@@ -39,6 +44,7 @@ internal fun ColumnScope.ReadingModePage(viewModel: ReaderSettingsViewModel) {
             )
         }
     }
+    if (readingMode == ReadingMode.DEFAULT) GenreMode(viewModel)
 
     val orientation = remember(manga) { ReaderOrientation.fromPreference(manga?.readerOrientation?.toInt()) }
     SettingsChipRow(MR.strings.rotation_type) {
@@ -59,6 +65,28 @@ internal fun ColumnScope.ReadingModePage(viewModel: ReaderSettingsViewModel) {
     }
 }
 
+/** Tells why a comic opens in another mode than the default one. */
+@Composable
+private fun GenreMode(viewModel: ReaderSettingsViewModel) {
+    val manga by viewModel.mangaFlow.collectAsState()
+    val genre = remember(manga) { viewModel.getReadingModeGenre() } ?: return
+    val modes by viewModel.preferences.genreModes.collectAsState()
+    val default by viewModel.preferences.defaultReadingMode.collectAsState()
+    val mode = GenreModes.modeFor(modes, genre, default)
+    Text(
+        text = stringResource(
+            MR.strings.genre_mode_used,
+            genre,
+            stringResource(ReadingMode.fromPreference(mode).stringRes),
+        ),
+        modifier = Modifier
+            .padding(horizontal = SettingsItemsPaddings.Horizontal)
+            .padding(bottom = SettingsItemsPaddings.Vertical),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
 @Composable
 private fun ColumnScope.PagerViewerSettings(viewModel: ReaderSettingsViewModel) {
     HeadingItem(MR.strings.pager_viewer)
@@ -66,6 +94,7 @@ private fun ColumnScope.PagerViewerSettings(viewModel: ReaderSettingsViewModel) 
     val navigationModePager by viewModel.preferences.navigationModePager.collectAsState()
     val pagerNavInverted by viewModel.preferences.pagerNavInverted.collectAsState()
     TapZonesItems(
+        viewModel = viewModel,
         selected = navigationModePager,
         onSelect = viewModel.preferences.navigationModePager::set,
         invertMode = pagerNavInverted,
@@ -145,6 +174,7 @@ private fun ColumnScope.WebtoonViewerSettings(viewModel: ReaderSettingsViewModel
     val navigationModeWebtoon by viewModel.preferences.navigationModeWebtoon.collectAsState()
     val webtoonNavInverted by viewModel.preferences.webtoonNavInverted.collectAsState()
     TapZonesItems(
+        viewModel = viewModel,
         selected = navigationModeWebtoon,
         onSelect = viewModel.preferences.navigationModeWebtoon::set,
         invertMode = webtoonNavInverted,
@@ -206,22 +236,24 @@ private fun ColumnScope.WebtoonViewerSettings(viewModel: ReaderSettingsViewModel
 
 @Composable
 private fun ColumnScope.TapZonesItems(
+    viewModel: ReaderSettingsViewModel,
     selected: Int,
     onSelect: (Int) -> Unit,
     invertMode: ReaderPreferences.TappingInvertMode,
     onSelectInvertMode: (ReaderPreferences.TappingInvertMode) -> Unit,
 ) {
+    val oneHandedMode by viewModel.preferences.oneHandedMode.collectAsState()
     SettingsChipRow(MR.strings.pref_viewer_nav) {
-        ReaderPreferences.TapZones.mapIndexed { index, it ->
+        ReaderPreferences.tapZones(selected, oneHandedMode).forEach { (index, name) ->
             FilterChip(
                 selected = selected == index,
                 onClick = { onSelect(index) },
-                label = { Text(stringResource(it)) },
+                label = { Text(stringResource(name)) },
             )
         }
     }
 
-    if (selected != 5) {
+    if (selected != 5 && oneHandedMode == OneHandedMode.OFF) {
         SettingsChipRow(MR.strings.pref_read_with_tapping_inverted) {
             ReaderPreferences.TappingInvertMode.entries.map {
                 FilterChip(

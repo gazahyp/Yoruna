@@ -5,6 +5,7 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import eu.kanade.tachiyomi.ui.manga.Recommendations
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
@@ -43,7 +44,23 @@ class MyReviews(preferenceStore: PreferenceStore) {
     @Synchronized
     fun remove(title: String) = all.set(all.get() - key(title))
 
+    /** @param changes by [key], null for a review that is gone. */
+    @Synchronized
+    fun set(changes: Map<String, MyReview?>) {
+        val gone = changes.filterValues { it == null }.keys
+        all.set(all.get() - gone + changes.mapNotNull { (key, review) -> review?.let { key to it } })
+    }
+
     companion object {
+        fun toText(review: MyReview): String = json.encodeToString(MyReview.serializer(), review)
+
+        /** Null when a newer version of the app wrote something else. */
+        fun fromText(text: String): MyReview? = try {
+            json.decodeFromString(MyReview.serializer(), text)
+        } catch (_: SerializationException) {
+            null
+        }
+
         private val json = Json { ignoreUnknownKeys = true }
         private val serializer = MapSerializer(String.serializer(), MyReview.serializer())
 

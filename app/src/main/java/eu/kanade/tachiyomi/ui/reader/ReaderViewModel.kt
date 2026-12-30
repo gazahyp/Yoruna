@@ -47,6 +47,7 @@ import eu.kanade.tachiyomi.ui.bookmark.PageBookmarkStore
 import eu.kanade.tachiyomi.ui.journal.PanelGallery
 import eu.kanade.tachiyomi.ui.journal.ReadingJournal
 import eu.kanade.tachiyomi.ui.journal.StorySoFar
+import eu.kanade.tachiyomi.ui.reader.autoscroll.AutoScrollTimer
 import eu.kanade.tachiyomi.ui.reader.loader.ChapterLoader
 import eu.kanade.tachiyomi.ui.reader.loader.DataSaver
 import eu.kanade.tachiyomi.ui.reader.loader.DownloadPageLoader
@@ -289,14 +290,18 @@ class ReaderViewModel(
         val selectedChapter = chapters.find { it.id == chapterId }
             ?: error("Requested chapter of id $chapterId not found in chapter list")
 
+        // Someone who opens a chapter they have read reads the comic again, and needs the other read ones too
+        val isRereading = selectedChapter.read
+        val skipsRead = readerPreferences.skipRead.get() && !isRereading
+
         val chaptersForReader = when {
-            (readerPreferences.skipRead.get() || readerPreferences.skipFiltered.get()) -> {
+            (skipsRead || readerPreferences.skipFiltered.get()) -> {
                 val filteredChapters = chapters.filterNot {
                     when {
-                        readerPreferences.skipRead.get() && it.read -> true
+                        skipsRead && it.read -> true
                         readerPreferences.skipFiltered.get() -> {
                             (manga.unreadFilterRaw == Manga.CHAPTER_SHOW_READ && !it.read) ||
-                                (manga.unreadFilterRaw == Manga.CHAPTER_SHOW_UNREAD && it.read) ||
+                                (manga.unreadFilterRaw == Manga.CHAPTER_SHOW_UNREAD && it.read && !isRereading) ||
                                 (
                                     manga.downloadedFilterRaw == Manga.CHAPTER_SHOW_DOWNLOADED &&
                                         !downloadManager.isChapterDownloaded(
@@ -1175,7 +1180,24 @@ class ReaderViewModel(
     }
 
     fun setAutoScroll(enabled: Boolean) {
-        mutableState.update { it.copy(autoScroll = enabled) }
+        // A timer belongs to one session of automatic reading
+        mutableState.update { it.copy(autoScroll = enabled, autoScrollTimer = null) }
+    }
+
+    /** @param minutes null to stop after the current chapter. */
+    fun startAutoScrollTimer(minutes: Int?) {
+        val timer = if (minutes != null) {
+            AutoScrollTimer.After(minutes, SystemClock.elapsedRealtime() + minutes * 60_000L)
+        } else {
+            val id = state.value.currentChapter?.chapter?.id ?: return
+            val later = chapterList.dropWhile { it.chapter.id != id }.drop(1).mapTo(HashSet()) { it.chapter.id }
+            AutoScrollTimer.EndOfChapter(id, later)
+        }
+        mutableState.update { it.copy(autoScrollTimer = timer) }
+    }
+
+    fun cancelAutoScrollTimer() {
+        mutableState.update { it.copy(autoScrollTimer = null) }
     }
 
     /** Returns the reading mode of this comic, or the one for its genre, or the default one. */
@@ -1741,6 +1763,7 @@ class ReaderViewModel(
         val dialog: Dialog? = null,
         val menuVisible: Boolean = false,
         val autoScroll: Boolean = false,
+        val autoScrollTimer: AutoScrollTimer? = null,
         val chapterTranslation: ChapterTranslations.Progress? = null,
         @IntRange(from = -100, to = 100) val brightnessOverlayValue: Int = 0,
     ) {

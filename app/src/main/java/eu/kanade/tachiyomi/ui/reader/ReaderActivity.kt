@@ -170,6 +170,9 @@ class ReaderActivity : BaseActivity() {
     private val displayRefreshHost = DisplayRefreshHost()
     private val touchState = ReaderTouchState()
 
+    /** True from the end of the sleep timer until the next touch or key. */
+    private var isAsleep = false
+
     private val windowInsetsController by lazy { WindowInsetsControllerCompat(window, window.decorView) }
 
     private var loadingIndicator: ReaderProgressIndicator? = null
@@ -570,6 +573,8 @@ class ReaderActivity : BaseActivity() {
                 speed = speed,
                 paused = paused || state.menuVisible || state.dialog != null,
                 touchState = touchState,
+                timer = state.autoScrollTimer,
+                onTimerDue = ::fallAsleep,
                 onStop = { viewModel.setAutoScroll(false) },
             )
             DisposableEffect(paused) {
@@ -585,9 +590,29 @@ class ReaderActivity : BaseActivity() {
             onTogglePause = { paused = !paused },
             onSpeedChange = { readerPreferences.autoScrollSpeed.set(AutoScroll.coerceSpeed(it)) },
             onStop = { viewModel.setAutoScroll(false) },
+            timer = state.autoScrollTimer,
+            onTimerSelect = viewModel::startAutoScrollTimer,
+            onTimerCancel = viewModel::cancelAutoScrollTimer,
             touchState = touchState,
             modifier = modifier,
         )
+    }
+
+    /** The sleep timer is over: the page stays where it is and the screen may turn off. */
+    private fun fallAsleep() {
+        viewModel.setAutoScroll(false)
+        toast(MR.strings.auto_scroll_sleep_done)
+        isAsleep = true
+        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
+
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        if (!isAsleep) return
+        isAsleep = false
+        if (readerPreferences.keepScreenOn.get()) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
     }
 
     private fun toggleAutoScroll() {

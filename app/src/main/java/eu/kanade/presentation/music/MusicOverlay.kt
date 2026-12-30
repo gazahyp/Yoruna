@@ -44,7 +44,6 @@ import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.systemGestureExclusion
@@ -104,6 +103,8 @@ import androidx.core.net.toUri
 import androidx.core.view.isVisible
 import coil3.compose.AsyncImage
 import dev.icerock.moko.resources.StringResource
+import eu.kanade.presentation.components.SleepTimerChoices
+import eu.kanade.presentation.components.rememberTimerClock
 import eu.kanade.presentation.webview.WebStatusCover
 import eu.kanade.tachiyomi.ui.music.Lyrics
 import eu.kanade.tachiyomi.ui.music.LyricsState
@@ -691,63 +692,26 @@ private fun CardToggle(icon: ImageVector, label: StringResource, isOn: Boolean, 
 /** @param onSelect gets the minutes, or null for the end of the song. */
 @Composable
 private fun SleepPanel(timer: SleepTimer?, onSelect: (Int?) -> Unit, onCancel: () -> Unit) {
-    val now by produceState(SystemClock.elapsedRealtime(), timer) {
-        while (true) {
-            value = SystemClock.elapsedRealtime()
-            delay(1.seconds)
-        }
-    }
-    Column(modifier = Modifier.padding(horizontal = 12.dp)) {
-        Text(
-            text = when (timer) {
-                null -> stringResource(MR.strings.music_sleep_info)
-                is SleepTimer.After -> stringResource(MR.strings.music_sleep_left, timer.minutesLeft(now))
-                is SleepTimer.EndOfSong -> stringResource(MR.strings.music_sleep_after_song)
-            },
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-        )
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            (SLEEP_MINUTES + null).forEach { minutes ->
-                val isSelected = when (timer) {
-                    null -> false
-                    is SleepTimer.After -> timer.minutes == minutes
-                    is SleepTimer.EndOfSong -> minutes == null
-                }
-                Text(
-                    text = minutes?.toString() ?: stringResource(MR.strings.music_sleep_end_of_song),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = if (isSelected) {
-                        MaterialTheme.colorScheme.onPrimary
-                    } else {
-                        MaterialTheme.colorScheme.onSurface
-                    },
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    modifier = Modifier
-                        .weight(if (minutes == null) 1.7f else 1f)
-                        .clip(CircleShape)
-                        .background(
-                            if (isSelected) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.surfaceContainerHighest
-                            },
-                        )
-                        .selectable(selected = isSelected, role = Role.RadioButton) {
-                            if (isSelected) onCancel() else onSelect(minutes)
-                        }
-                        .padding(vertical = 7.dp),
-                )
+    val now by rememberTimerClock(timer)
+    SleepTimerChoices(
+        label = when (timer) {
+            null -> stringResource(MR.strings.music_sleep_info)
+            is SleepTimer.After -> stringResource(MR.strings.music_sleep_left, timer.minutesLeft(now))
+            is SleepTimer.EndOfSong -> stringResource(MR.strings.music_sleep_after_song)
+        },
+        minutes = SLEEP_MINUTES,
+        endText = stringResource(MR.strings.music_sleep_end_of_song),
+        isSelected = { minutes ->
+            when (timer) {
+                null -> false
+                is SleepTimer.After -> timer.minutes == minutes
+                is SleepTimer.EndOfSong -> minutes == null
             }
-        }
-    }
+        },
+        onSelect = onSelect,
+        onCancel = onCancel,
+        modifier = Modifier.padding(horizontal = 12.dp),
+    )
 }
 
 @Composable

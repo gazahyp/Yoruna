@@ -51,6 +51,7 @@ fun ComicJournal(manga: Manga, chapters: List<Chapter>, next: Chapter?, onRead: 
     }
     var isStoryOpen by remember { mutableStateOf(false) }
     val progress = remember(chapters) { ComicProgress.of(chapters) }
+    val isAllRead = remember(chapters) { chapters.all { it.read } }
 
     Column(
         modifier = Modifier
@@ -86,12 +87,16 @@ fun ComicJournal(manga: Manga, chapters: List<Chapter>, next: Chapter?, onRead: 
                     )
                 }
             }
-            if (next != null) {
+            if (next != null || isAllRead) {
                 Button(onClick = onRead) {
                     Icon(MaterialSymbols.RoundedFilled.PlayArrow, contentDescription = null)
                     Text(
                         stringResource(
-                            if (progress.isStarted) MR.strings.action_resume else MR.strings.action_start,
+                            when {
+                                isAllRead -> MR.strings.action_read_again
+                                progress.isStarted -> MR.strings.action_resume
+                                else -> MR.strings.action_start
+                            },
                         ),
                     )
                 }

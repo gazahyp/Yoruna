@@ -2,6 +2,24 @@
 
 Riwayat sebelum Yoruna ada di [catatan perubahan Mihon](https://github.com/mihonapp/mihon/blob/main/CHANGELOG.md).
 
+## 1.10.0
+
+### ✨ NEW
+
+- Timer tidur gulir otomatis: gulir berhenti sendiri setelah 15, 30, atau 60 menit, atau begitu bab ini habis. Buka lewat ikon bulan di panel gulir
+- Layar boleh mati sendiri setelah timer tidur selesai, jadi baterai aman kalau ketiduran
+- Stel ulang bab dibaca: semua bab jadi belum dibaca lagi lewat titik tiga di halaman komik, dan bisa dikembalikan kalau salah pencet
+- Tombol Baca lagi: komik yang sudah tamat bisa dimulai lagi dari bab pertama
+
+### 🔧 FIXED
+
+- Tombol bab berikutnya sekarang jalan di komik yang sudah dibaca, walau filter Belum dibaca atau Lewati bab yang sudah dibaca menyala
+
+### 📌 CATATAN
+
+- Sudah dicoba di HP virtual, tapi belum di HP asli
+- Timer 15, 30, dan 60 menit baru lolos tes otomatis, belum ditunggu sampai habis
+
 ## 1.9.0
 
 ### ✨ NEW

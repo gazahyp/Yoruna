@@ -46,12 +46,14 @@ import eu.kanade.tachiyomi.data.track.EnhancedTracker
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.source.Source
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
+import eu.kanade.tachiyomi.util.chapter.getFirstIfAllRead
 import eu.kanade.tachiyomi.util.chapter.getNextUnread
 import eu.kanade.tachiyomi.util.removeCovers
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
@@ -701,6 +703,12 @@ class MangaViewModel(
         return successState.chapters.getNextUnread(successState.manga)
     }
 
+    /** The next unread chapter, or the first one when everything is read. */
+    fun getChapterToRead(): Chapter? {
+        val successState = successState ?: return null
+        return getNextUnreadChapter() ?: successState.chapters.getFirstIfAllRead(successState.manga)
+    }
+
     private fun getUnreadChapters(): List<Chapter> {
         val chapterItems = if (skipFiltered) filteredChapters.orEmpty() else allChapters.orEmpty()
         return chapterItems
@@ -852,6 +860,36 @@ class MangaViewModel(
 
             if (result == SnackbarResult.ActionPerformed) {
                 trackChapter.await(context, mangaId, maxChapterNumber)
+            }
+        }
+    }
+
+    /** Makes [chapters] unread again, from their first page. */
+    fun resetReadChapters(chapters: List<Chapter>) {
+        viewModelScope.launch {
+            // Written even if the screen closes
+            val result = appScope.async {
+                setReadStatus.await(read = false, chapters = chapters.toTypedArray())
+            }.await()
+            if (result is SetReadStatus.Result.InternalError) context.toast(MR.strings.internal_error)
+            if (result != SetReadStatus.Result.Success) return@launch
+
+            val choice = snackbarHostState.showSnackbar(
+                message = context.stringResource(MR.strings.reset_read_done),
+                actionLabel = context.stringResource(MR.strings.action_undo),
+                duration = SnackbarDuration.Long,
+                withDismissAction = true,
+            )
+            if (choice != SnackbarResult.ActionPerformed) return@launch
+            appScope.launch {
+                updateChapter.awaitAll(
+                    chapters.map { chapter ->
+                        ChapterUpdate(chapter.id) {
+                            read = chapter.read
+                            lastPageRead = chapter.lastPageRead
+                        }
+                    },
+                )
             }
         }
     }
@@ -1098,6 +1136,7 @@ class MangaViewModel(
             val initialSelection: List<CheckboxState<Category>>,
         ) : Dialog
         data class DeleteChapters(val chapters: List<Chapter>) : Dialog
+        data class ResetRead(val chapters: List<Chapter>) : Dialog
         data class DuplicateManga(val manga: Manga, val duplicates: List<MangaWithChapterCount>) : Dialog
         data class Migrate(val target: Manga, val current: Manga) : Dialog
         data class SetFetchInterval(val manga: Manga) : Dialog
@@ -1115,6 +1154,11 @@ class MangaViewModel(
 
     fun showDeleteChapterDialog(chapters: List<Chapter>) {
         dialog.value = Dialog.DeleteChapters(chapters)
+    }
+
+    fun showResetReadDialog() {
+        val chapters = successState?.startedChapters.orEmpty()
+        if (chapters.isNotEmpty()) dialog.value = Dialog.ResetRead(chapters)
     }
 
     fun showSettingsDialog() {
@@ -1186,6 +1230,15 @@ class MangaViewModel(
 
             val hasReadChapters by lazy {
                 chapters.fastAny { it.chapter.read }
+            }
+
+            val isAllRead by lazy {
+                chapters.isNotEmpty() && chapters.all { it.chapter.read }
+            }
+
+            /** Read, or at least begun. */
+            val startedChapters by lazy {
+                chapters.map { it.chapter }.filter { it.read || it.lastPageRead > 0 }
             }
 
             val missingChapterCount by lazy {

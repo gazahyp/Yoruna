@@ -1,5 +1,6 @@
 package eu.kanade.presentation.reader
 
+import android.os.SystemClock
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -17,6 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,13 +39,17 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import eu.kanade.presentation.components.SleepTimerChoices
+import eu.kanade.presentation.components.rememberTimerClock
 import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.ui.reader.autoscroll.AutoScroll
+import eu.kanade.tachiyomi.ui.reader.autoscroll.AutoScrollTimer
 import eu.kanade.tachiyomi.ui.reader.model.ReaderPage
 import eu.kanade.tachiyomi.ui.reader.viewer.Viewer
 import kotlinx.coroutines.delay
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Add
+import mihon.icons.materialsymbols.rounded.Bedtime
 import mihon.icons.materialsymbols.rounded.Close
 import mihon.icons.materialsymbols.rounded.Remove
 import mihon.icons.materialsymbols.roundedfilled.Pause
@@ -57,6 +63,9 @@ import kotlin.time.Duration.Companion.seconds
 
 private const val RESUME_AFTER_TOUCH_NANOS = 600_000_000L
 private val ControlsVisibleTime = 3.seconds
+
+// Choosing a time takes longer than a glance at the panel
+private val ChoicesVisibleTime = 8.seconds
 private val PanelShape = RoundedCornerShape(28.dp)
 
 // Nobody is reading, or the next chapter never loads: let the screen turn off again
@@ -92,11 +101,15 @@ fun AutoScrollEffect(
     speed: Int,
     paused: Boolean,
     touchState: ReaderTouchState,
+    timer: AutoScrollTimer?,
+    onTimerDue: () -> Unit,
     onStop: () -> Unit,
 ) {
     val density = LocalDensity.current.density
     val currentSpeed by rememberUpdatedState(speed)
     val currentPaused by rememberUpdatedState(paused)
+    val currentTimer by rememberUpdatedState(timer)
+    val currentOnTimerDue by rememberUpdatedState(onTimerDue)
     val currentOnStop by rememberUpdatedState(onStop)
 
     LaunchedEffect(viewer, density) {
@@ -107,6 +120,10 @@ fun AutoScrollEffect(
         while (true) {
             val elapsed = withFrameNanos { now ->
                 AutoScroll.frameNanos(previousFrame, now).also { previousFrame = now }
+            }
+            if (currentTimer?.isDue(viewer.activeItem, SystemClock.elapsedRealtime()) == true) {
+                currentOnTimerDue()
+                break
             }
             if (currentPaused) continue
             if (viewer.activeItem !== item) {
@@ -157,21 +174,29 @@ fun AutoScrollControls(
     onTogglePause: () -> Unit,
     onSpeedChange: (Int) -> Unit,
     onStop: () -> Unit,
+    timer: AutoScrollTimer?,
+    onTimerSelect: (Int?) -> Unit,
+    onTimerCancel: () -> Unit,
     touchState: ReaderTouchState,
     modifier: Modifier = Modifier,
 ) {
     var recentlyTouched by remember { mutableStateOf(false) }
-    LaunchedEffect(active, paused, touchState.touches) {
+    var showsTimer by remember { mutableStateOf(false) }
+    LaunchedEffect(active, paused, touchState.touches, showsTimer) {
         recentlyTouched = true
         // A finger that still drags the slider keeps the panel open
         do {
-            delay(ControlsVisibleTime)
+            delay(if (showsTimer) ChoicesVisibleTime else ControlsVisibleTime)
         } while (touchState.isHolding())
         recentlyTouched = false
     }
+    val isVisible = active && (paused || recentlyTouched)
+    LaunchedEffect(isVisible) {
+        if (!isVisible) showsTimer = false
+    }
 
     AnimatedVisibility(
-        visible = active && (paused || recentlyTouched),
+        visible = isVisible,
         modifier = modifier,
         enter = fadeIn() + slideInVertically { it / 3 },
         exit = fadeOut() + slideOutVertically { it / 3 },
@@ -183,6 +208,11 @@ fun AutoScrollControls(
             onTogglePause = onTogglePause,
             onSpeedChange = onSpeedChange,
             onStop = onStop,
+            showsTimer = showsTimer,
+            onShowsTimerChange = { showsTimer = it },
+            timer = timer,
+            onTimerSelect = onTimerSelect,
+            onTimerCancel = onTimerCancel,
         )
     }
 }
@@ -195,6 +225,11 @@ private fun AutoScrollPanel(
     onTogglePause: () -> Unit,
     onSpeedChange: (Int) -> Unit,
     onStop: () -> Unit,
+    showsTimer: Boolean,
+    onShowsTimerChange: (Boolean) -> Unit,
+    timer: AutoScrollTimer?,
+    onTimerSelect: (Int?) -> Unit,
+    onTimerCancel: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     Column(
@@ -249,6 +284,13 @@ private fun AutoScrollPanel(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+            IconToggleButton(checked = showsTimer, onCheckedChange = onShowsTimerChange) {
+                Icon(
+                    imageVector = MaterialSymbols.Rounded.Bedtime,
+                    contentDescription = stringResource(MR.strings.music_sleep),
+                    tint = if (showsTimer || timer != null) colors.primary else colors.onSurfaceVariant,
+                )
+            }
             IconButton(onClick = onStop) {
                 Icon(
                     imageVector = MaterialSymbols.Rounded.Close,
@@ -277,7 +319,32 @@ private fun AutoScrollPanel(
                 Icon(MaterialSymbols.Rounded.Add, stringResource(MR.strings.auto_scroll_faster))
             }
         }
+        if (showsTimer) TimerChoices(timer, onTimerSelect, onTimerCancel)
     }
+}
+
+@Composable
+private fun TimerChoices(timer: AutoScrollTimer?, onSelect: (Int?) -> Unit, onCancel: () -> Unit) {
+    val now by rememberTimerClock(timer)
+    SleepTimerChoices(
+        label = when (timer) {
+            null -> stringResource(MR.strings.auto_scroll_sleep_info)
+            is AutoScrollTimer.After -> stringResource(MR.strings.music_sleep_left, timer.minutesLeft(now))
+            is AutoScrollTimer.EndOfChapter -> stringResource(MR.strings.auto_scroll_sleep_after_chapter)
+        },
+        minutes = AutoScrollTimer.MINUTES,
+        endText = stringResource(MR.strings.auto_scroll_sleep_chapter),
+        isSelected = { minutes ->
+            when (timer) {
+                null -> false
+                is AutoScrollTimer.After -> timer.minutes == minutes
+                is AutoScrollTimer.EndOfChapter -> minutes == null
+            }
+        },
+        onSelect = onSelect,
+        onCancel = onCancel,
+        modifier = Modifier.padding(start = 4.dp, end = 8.dp, bottom = 8.dp),
+    )
 }
 
 private fun paceName(pace: AutoScroll.Pace) = when (pace) {

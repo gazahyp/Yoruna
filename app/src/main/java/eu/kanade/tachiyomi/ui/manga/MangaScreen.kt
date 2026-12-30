@@ -32,6 +32,7 @@ import eu.kanade.presentation.manga.EditCoverAction
 import eu.kanade.presentation.manga.MangaScreen
 import eu.kanade.presentation.manga.components.DeleteChaptersDialog
 import eu.kanade.presentation.manga.components.MangaCoverDialog
+import eu.kanade.presentation.manga.components.ResetReadDialog
 import eu.kanade.presentation.manga.components.ScanlatorFilterDialog
 import eu.kanade.presentation.manga.components.SetIntervalDialog
 import eu.kanade.presentation.util.AssistContentScreen
@@ -128,7 +129,7 @@ class MangaScreen(
                     manga = successState.manga,
                     chapters = remember(successState.chapters) { successState.chapters.map { it.chapter } },
                     next = next,
-                    onRead = { continueReading(context, next) },
+                    onRead = { continueReading(context, viewModel.getChapterToRead()) },
                 )
             },
             snackbarHostState = viewModel.snackbarHostState,
@@ -172,7 +173,7 @@ class MangaScreen(
             onTagSearch = { scope.launch { performGenreSearch(navigator, it, viewModel.source!!) } },
             onFilterButtonClicked = viewModel::showSettingsDialog,
             onRefresh = viewModel::fetchAllFromSource,
-            onContinueReading = { continueReading(context, viewModel.getNextUnreadChapter()) },
+            onContinueReading = { continueReading(context, viewModel.getChapterToRead()) },
             onSearch = { query, global -> scope.launch { performSearch(navigator, query, global) } },
             onCoverClicked = viewModel::showCoverDialog,
             onShareClicked = viewModel::showShareDialog,
@@ -185,6 +186,7 @@ class MangaScreen(
                 navigator.push(MigrationConfigScreen(successState.manga.id))
             }.takeIf { successState.manga.favorite },
             onEditNotesClicked = { navigator.push(MangaNotesScreen(manga = successState.manga)) },
+            onResetReadClicked = viewModel::showResetReadDialog.takeIf { successState.startedChapters.isNotEmpty() },
             onMultiBookmarkClicked = viewModel::bookmarkChapters,
             onMultiMarkAsReadClicked = viewModel::markChaptersRead,
             onMarkPreviousAsReadClicked = viewModel::markPreviousChapterRead,
@@ -226,6 +228,14 @@ class MangaScreen(
                         viewModel.toggleAllSelection(false)
                         viewModel.deleteChapters(dialog.chapters)
                     },
+                )
+            }
+
+            is MangaViewModel.Dialog.ResetRead -> {
+                ResetReadDialog(
+                    chapterCount = dialog.chapters.size,
+                    onDismissRequest = onDismissRequest,
+                    onConfirm = { viewModel.resetReadChapters(dialog.chapters) },
                 )
             }
 

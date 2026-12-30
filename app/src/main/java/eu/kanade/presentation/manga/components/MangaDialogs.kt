@@ -64,6 +64,43 @@ fun DeleteChaptersDialog(
 }
 
 @Composable
+fun ResetReadDialog(
+    chapterCount: Int,
+    onDismissRequest: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismissRequest,
+        dismissButton = {
+            TextButton(onClick = onDismissRequest) {
+                Text(text = stringResource(MR.strings.action_cancel))
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    onDismissRequest()
+                    onConfirm()
+                },
+            ) {
+                Text(text = stringResource(MR.strings.action_reset))
+            }
+        },
+        title = {
+            Text(text = stringResource(MR.strings.reset_read_title))
+        },
+        text = {
+            Text(
+                text = stringResource(
+                    MR.strings.reset_read_info,
+                    pluralStringResource(MR.plurals.manga_num_chapters, count = chapterCount, chapterCount),
+                ),
+            )
+        },
+    )
+}
+
+@Composable
 fun SetIntervalDialog(
     interval: Int,
     nextUpdate: Instant?,

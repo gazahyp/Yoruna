@@ -993,6 +993,10 @@
     <string name="auto_scroll_pace_normal">Sedang</string>
     <string name="auto_scroll_pace_fast">Cepat</string>
     <string name="auto_scroll_pace_very_fast">Sangat cepat</string>
+    <string name="auto_scroll_sleep_info">Hentikan gulir setelah (menit)</string>
+    <string name="auto_scroll_sleep_after_chapter">Berhenti setelah bab ini</string>
+    <string name="auto_scroll_sleep_chapter">Bab ini</string>
+    <string name="auto_scroll_sleep_done">Timer tidur: gulir otomatis dihentikan</string>
     <string name="pref_category_dns">DNS</string>
     <string name="pref_dns_summary">Kecepatan, blokir iklan, server sendiri</string>
     <string name="dns_info">DNS lain bisa lebih cepat atau membuka situs yang diblokir jaringan. Langsung berlaku.</string>
@@ -1292,6 +1296,11 @@
     <string name="journal_title">Bacaan saya</string>
     <string name="journal_summary">Pilihan hari ini, kalender, rangkuman, status, galeri, paket perjalanan</string>
     <string name="journal_all_read">Semua bab sudah dibaca</string>
+    <string name="action_read_again">Baca lagi</string>
+    <string name="action_reset_read">Stel ulang bab dibaca</string>
+    <string name="reset_read_title">Stel ulang bab yang sudah dibaca?</string>
+    <string name="reset_read_info">%1$s jadi belum dibaca lagi. Unduhan, penanda, dan riwayat tetap ada.</string>
+    <string name="reset_read_done">Bab sudah disetel ulang</string>
     <string name="journal_left">Sisa %1$s, sekitar %2$s</string>
     <string name="own_status_title">Status bacaan</string>
     <string name="own_status_summary">Daftar buatanmu sendiri, tanpa akun</string>

@@ -1124,6 +1124,10 @@
     <string name="auto_scroll_pace_normal">Normal</string>
     <string name="auto_scroll_pace_fast">Fast</string>
     <string name="auto_scroll_pace_very_fast">Very fast</string>
+    <string name="auto_scroll_sleep_info">Stop scrolling after (minutes)</string>
+    <string name="auto_scroll_sleep_after_chapter">Stops after this chapter</string>
+    <string name="auto_scroll_sleep_chapter">This chapter</string>
+    <string name="auto_scroll_sleep_done">Sleep timer: auto scroll stopped</string>
     <string name="pref_category_dns">DNS</string>
     <string name="pref_dns_summary">Speed, ad blocking, your own server</string>
     <string name="dns_info">DNS turns a site name into its address. Another one can be faster or open sites your network cannot find. It works right away, also in web pages opened inside the app.</string>
@@ -1423,6 +1427,11 @@
     <string name="journal_title">My reading</string>
     <string name="journal_summary">Picks, calendar, recap, status, gallery, trips</string>
     <string name="journal_all_read">Everything is read</string>
+    <string name="action_read_again">Read again</string>
+    <string name="action_reset_read">Reset read chapters</string>
+    <string name="reset_read_title">Reset read chapters?</string>
+    <string name="reset_read_info">%1$s will be unread again. Downloads, bookmarks and history stay.</string>
+    <string name="reset_read_done">Chapters are unread again</string>
     <string name="journal_left">%1$s left, about %2$s</string>
     <string name="own_status_title">Reading status</string>
     <string name="own_status_summary">Your own list, without an account</string>

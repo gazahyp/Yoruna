@@ -39,6 +39,7 @@ import eu.kanade.tachiyomi.data.library.LibraryUpdateWorker
 import eu.kanade.tachiyomi.ui.browse.source.globalsearch.GlobalSearchScreen
 import eu.kanade.tachiyomi.ui.category.CategoryScreen
 import eu.kanade.tachiyomi.ui.home.HomeScreen
+import eu.kanade.tachiyomi.ui.journal.DiceScreen
 import eu.kanade.tachiyomi.ui.journal.PickScreen
 import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.manga.MangaScreen
@@ -154,6 +155,7 @@ data object LibraryTab : Tab {
                     onClickDisplay = { viewModel.showSettingsDialog(showDisplay = true) },
                     onClickRefresh = { scope.launch { onClickRefresh(state.activeRealCategory) } },
                     onClickGlobalUpdate = { scope.launch { onClickRefresh(null) } },
+                    onClickDice = { navigator.push(DiceScreen()) },
                     onClickPickForMe = { navigator.push(PickScreen()) },
                     onClickOpenRandomManga = {
                         scope.launch {

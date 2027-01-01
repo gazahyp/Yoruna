@@ -28,6 +28,7 @@ import eu.kanade.presentation.util.Screen
 import eu.kanade.tachiyomi.ui.bookmark.BookmarksScreen
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.CalendarMonth
+import mihon.icons.materialsymbols.rounded.Casino
 import mihon.icons.materialsymbols.rounded.Download
 import mihon.icons.materialsymbols.rounded.Explore
 import mihon.icons.materialsymbols.rounded.Favorite
@@ -45,6 +46,7 @@ class JournalScreen : Screen() {
     override fun Content() {
         val navigator = LocalNavigator.currentOrThrow
         val entries = listOf(
+            Entry(MR.strings.dice_title, MR.strings.dice_summary, MaterialSymbols.Rounded.Casino) { DiceScreen() },
             Entry(MR.strings.pick_title, MR.strings.pick_summary, MaterialSymbols.Rounded.Explore) { PickScreen() },
             Entry(MR.strings.calendar_title, MR.strings.calendar_summary, MaterialSymbols.Rounded.CalendarMonth) {
                 CalendarScreen()

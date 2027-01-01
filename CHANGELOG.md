@@ -2,6 +2,29 @@
 
 Riwayat sebelum Yoruna ada di [catatan perubahan Mihon](https://github.com/mihonapp/mihon/blob/main/CHANGELOG.md).
 
+## 1.11.0
+
+### ✨ NEW
+
+- Dadu komik: lempar dadu, lalu dapat komik acak yang cocok dengan bacaan harianmu. Bisa komik baru atau dari pustaka
+- Rekomendasi buat kamu: daftar komik yang mirip bacaanmu, lengkap dengan ekstensi yang paling cocok. Ada di bawah dadu
+- Halaman komik dan halaman baca menampilkan kamu di bab ke berapa dari berapa bab
+
+### ⚡ IMPROVED
+
+- Terjemahan lebih cepat dan lebih pas untuk ungkapan khas komik
+
+### 🔧 FIXED
+
+- Aplikasi tidak tertutup lagi saat menerjemahkan halaman yang terlalu besar
+- Komik tidak lagi dibilang sudah dibaca semua kalau bab sisanya cuma tersembunyi oleh filter
+- Bolak-balik di halaman terakhir tidak lagi dihitung sebagai bab baru di catatan baca
+
+### 📌 CATATAN
+
+- Sudah dicoba di HP virtual, tapi belum di HP asli
+- Ketiga perbaikan bug belum dicoba langsung satu per satu
+
 ## 1.10.0
 
 ### ✨ NEW

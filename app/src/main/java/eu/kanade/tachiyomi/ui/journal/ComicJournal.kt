@@ -51,7 +51,10 @@ fun ComicJournal(manga: Manga, chapters: List<Chapter>, next: Chapter?, onRead: 
     }
     var isStoryOpen by remember { mutableStateOf(false) }
     val progress = remember(chapters) { ComicProgress.of(chapters) }
+    val positions = remember(chapters) { ComicProgress.positions(chapters) }
     val isAllRead = remember(chapters) { chapters.all { it.read } }
+    // A filter can hide what is left, but that does not mean that everything is read
+    val current = next ?: remember(chapters) { chapters.filter { !it.read }.minByOrNull { positions.getValue(it.id) } }
 
     Column(
         modifier = Modifier
@@ -67,17 +70,24 @@ fun ComicJournal(manga: Manga, chapters: List<Chapter>, next: Chapter?, onRead: 
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = next?.name ?: stringResource(MR.strings.journal_all_read),
+                    text = current?.name ?: stringResource(MR.strings.journal_all_read),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                Detail(
+                    stringResource(
+                        MR.strings.chapter_position,
+                        current?.let { positions[it.id] } ?: progress.total,
+                        progress.total,
+                    ),
+                )
                 if (next != null && next.lastPageRead > 0) {
                     Detail(stringResource(MR.strings.bookmark_page_number, (next.lastPageRead + 1).toInt()))
                 }
                 val millis = chapterMillis
-                if (next != null && millis != null) {
+                if (next != null && millis != null && progress.left > 0) {
                     Detail(
                         stringResource(
                             MR.strings.journal_left,

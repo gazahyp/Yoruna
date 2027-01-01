@@ -201,4 +201,49 @@ class JournalTest {
         PanelGallery.sampleFor(1000, 30_000) shouldBe 2
         PanelGallery.sampleFor(-1, -1) shouldBe 1
     }
+
+    @Test
+    fun `Every chapter knows its place, also with two groups or without numbers`() {
+        val chapter = Chapter.create().copy(id = 1, chapterNumber = 1.0, sourceOrder = 3)
+        val chapters = listOf(
+            chapter.copy(id = 4, chapterNumber = 2.0, sourceOrder = 0),
+            chapter.copy(id = 3, chapterNumber = 1.5, sourceOrder = 1),
+            chapter.copy(id = 2, sourceOrder = 2),
+            chapter,
+        )
+        ComicProgress.positions(chapters) shouldBe mapOf(1L to 1, 2L to 1, 3L to 2, 4L to 3)
+        val extra = chapter.copy(id = 5, chapterNumber = -1.0, sourceOrder = -1)
+        ComicProgress.positions(chapters + extra)[5L] shouldBe 4
+        ComicProgress.positions(emptyList()) shouldBe emptyMap()
+    }
+
+    @Test
+    fun `The dice goes by what is read most, without secrets`() {
+        val weights = ComicDice.weights(listOf(one, two, one, two)) { it == two.key }
+        weights.map { it.first.title } shouldContainExactly listOf("A")
+        ComicDice.weights(listOf(one, two)).map { it.first.title } shouldContainExactly listOf("B", "A")
+        ComicDice.weights(emptyList()) shouldBe emptyList()
+
+        val shares = ComicDice.genreShares(
+            listOf(listOf("Action", "Drama") to 30L, listOf("action ") to 10L, null to 5L),
+        )
+        shares shouldBe mapOf("action" to 1.0, "drama" to 0.75)
+        ComicDice.fit(listOf("ACTION"), shares) shouldBe 3.0
+        ComicDice.fit(null, shares) shouldBe 1.0
+    }
+
+    @Test
+    fun `The dice leaves a chance to all, and more to the favourites`() {
+        val random = Random(1)
+        val rolls = List(1000) {
+            ComicDice.choose(listOf("a", "b", "never"), random) {
+                mapOf("a" to 3.0, "b" to 1.0)[it]
+                    ?: 0.0
+            }
+        }
+        rolls.toSet() shouldBe setOf("a", "b")
+        (rolls.count { it == "a" } in 650..850) shouldBe true
+        ComicDice.choose(emptyList<String>(), random) { 1.0 } shouldBe null
+        ComicDice.inTurns(listOf(listOf(1, 2, 3), emptyList(), listOf(4))) shouldContainExactly listOf(1, 4, 2, 3)
+    }
 }

@@ -708,7 +708,11 @@ class ReaderActivity : BaseActivity() {
 
             mangaTitle = state.manga?.title,
             chapterTitle = state.currentChapter?.let { chapter ->
-                listOfNotNull(chapter.chapter.name, chapter.other?.source?.name).joinToString(" · ")
+                listOfNotNull(
+                    viewModel.positionOf(chapter),
+                    chapter.chapter.name,
+                    chapter.other?.source?.name,
+                ).joinToString(" · ")
             },
             navigateUp = onBackPressedDispatcher::onBackPressed,
             onClickTopAppBar = ::openMangaScreen,

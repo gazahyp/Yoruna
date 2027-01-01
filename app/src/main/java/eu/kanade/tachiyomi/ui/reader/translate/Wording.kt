@@ -30,7 +30,11 @@ object Wording {
             text = looseLetter(source, text)
             // A surprised "eh?" is taken for a greeting
             if (EH.containsMatchIn(source)) text = text.replace(HI_ID) { it.value.replaceCaseOf("hah") }
-            if (OLDER_KO.containsMatchIn(source)) text = text.replace(BROTHER_ID) { it.value.replaceCaseOf("kak") }
+            if (OLDER_KO.containsMatchIn(source) ||
+                OLDER_JA.containsMatchIn(source)
+            ) {
+                text = text.replace(BROTHER_ID) { it.value.replaceCaseOf("kak") }
+            }
             text = SMOOTH_ID.fold(text) { result, (stiff, natural) ->
                 result.replace(stiff) { match ->
                     val word = natural.replace(GROUP) { match.groupValues[it.value.drop(1).toInt()] }
@@ -42,8 +46,20 @@ object Wording {
                     result.replace(word) { it.value.replaceCaseOf(spoken) }
                 }
             }
+            text = largeStart(source, text)
         }
         return text
+    }
+
+    /** The translator starts short sentences like "aku pulang!" with a small letter. */
+    private fun largeStart(source: String, translation: String): String {
+        val first = source.firstOrNull { it.isLetter() } ?: return translation
+        val isSentence = !first.isLowerCase() && source.trimEnd().last() in SENTENCE_ENDS
+        // What goes on from another bubble starts with dots
+        if (!isSentence || translation.startsWith('.') || translation.startsWith('…')) return translation
+        val start = translation.indexOfFirst { it.isLetter() }
+        if (start < 0) return translation
+        return translation.replaceRange(start, start + 1, translation[start].uppercase())
     }
 
     /** The translator writes "peringkatc" for "RANKED C" at times. */
@@ -93,10 +109,14 @@ object Wording {
         """(?<!\p{L} |\p{L}, )\bapakah (kamu|kau|kalian|dia|mereka|kita|aku|ini|itu)\b""",
         RegexOption.IGNORE_CASE,
     )
+    private const val SENTENCE_ENDS = ".!?…。！？\"”"
     private val GROUP = Regex("""\$\d""")
 
     /** What a younger one calls an older one in Korean. The translator takes it for a brother or sister. */
     private val OLDER_KO = Regex("""(?<![가-힣])(형|오빠|누나|언니)(?!제)""")
+
+    /** The same in Japanese, but only when it calls someone. "お兄ちゃんが" talks about a brother. */
+    private val OLDER_JA = Regex("""(兄|姉|にい|ねえ)(ちゃん|さん|様|貴)?(?=\s*([、,！!？?…。.]|$))""")
     private val BROTHER_ID =
         Regex("""\b(saudaraku|saudariku|saudara laki-laki|saudara perempuan)\b""", RegexOption.IGNORE_CASE)
 
@@ -111,6 +131,9 @@ object Wording {
         """\bmembayar untuk (ini|itu|semua ini)\b""" to "membayar $1",
         """\bhentikan itu(?=\s*([.!?,]|$))""" to "hentikan",
         """\btelah\b""" to "sudah",
+        """\bdimana\b""" to "di mana",
+        """\bharap (tunggu|berhenti|tenang|hentikan|dengarkan)\b""" to "tolong $1",
+        """\blakukan dengan cepat\b""" to "cepat selesaikan",
         """\bdi mana kamu berada\b""" to "kamu di mana",
         """\bapa yang salah dengan(mu| kamu)(?=\s*[?!])""" to "kamu kenapa",
         """\b((?!mereka|memang|menjadi|meski)me\p{L}{3,}|untuk|kepada|dengan|pada|tentang) kamu(?=\s*([.!?,]|$))""" to

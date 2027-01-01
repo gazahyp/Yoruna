@@ -84,6 +84,32 @@ object Phrases {
         Kamu menang = you got me | you win
         Aku mendukungmu = i've got your back | i got your back
         Dia bukan levelmu = she's out of your league | he's out of your league | she's way out of your league | he's way out of your league
+        Kamu sudah mati = お前はもう死んでいる
+        Mati saja kau = drop dead | go die | 死ね | 죽어 | 去死
+        Tamat riwayatmu = you're dead meat | you're dead | you're finished | 넌 끝났어 | 넌 죽었어
+        Merepotkan saja = what a pain | what a hassle | how annoying | how troublesome | 面倒くさい | 面倒くさいな | めんどくさい | めんどくさいな | めんどくせえ | 귀찮아 | 귀찮네 | 麻烦死了 | 真麻烦
+        Sepertinya kita kedatangan tamu = looks like we have company | looks like we've got company | we have company | we've got company
+        Biar aku yang traktir = my treat | it's my treat | 내가 쏠게 | 俺のおごりだ | 我请客
+        Sadarlah = get a grip | snap out of it | get a hold of yourself | 정신 차려 | しっかりしろ
+        Entahlah = beats me | who knows | 글쎄 | 글쎄요 | さあな | 谁知道呢
+        Biar aku saja = i got this | i've got this | let me handle this | i'll handle this | i'll handle it | 내가 할게 | 내가 처리할게 | 제가 하겠습니다 | 俺がやる | 私がやる | 我来吧
+        Jangan bercanda = quit joking | stop joking around | 농담하지 마 | ふざけるなよ | ふざけんな | 冗談じゃない | 别开玩笑了
+        Sudah cukup = that's enough | enough is enough | 적당히 해 | いい加減にしろ | いい加減にして | 够了
+        Awas kau nanti = just you wait | you'll pay for this | 두고 보자 | 두고 봐 | 가만 안 둬 | 가만 안 둘 거야 | 覚えてろ | 覚えてろよ | 覚えておけ | 你给我等着
+        Gawat = oh no | oh crap | uh oh | this is bad | 큰일 났다 | 큰일이다 | しまった | やばい | ヤバい | まずい | 糟了 | 糟糕 | 不好
+        Memang hebat = さすが | さすがだ | さすがだな | 역시 대단해 | 不愧是你
+        Harusnya aku yang bilang begitu = that's my line | 내가 할 소리야 | こっちのセリフだ | それはこっちのセリフだ
+        Siapa kamu sebenarnya = who the hell are you | who the heck are you | just who are you | 정체가 뭐야 | 대체 정체가 뭐야 | 너 정체가 뭐야 | 何者だ | お前は何者だ | 你到底是谁
+        Aku hampir mati, tahu = 죽을 뻔했잖아 | 죽는 줄 알았잖아 | 死ぬかと思った
+        Jangan ganggu aku = don't bother me | leave me alone | 귀찮게 하지 마 | 방해하지 마 | 邪魔するな | ほっといて | ほっといてくれ | 别烦我
+        Enyahlah = get lost | beat it | piss off | 꺼져 | 꺼져버려 | 失せろ | 消えろ | 滚 | 滚开
+        Jangan besar kepala = don't get cocky | don't push your luck | 잘난 척하지 마 | 調子に乗るな
+        Jangan sok jago = 까불고 있네
+        Konyol sekali = this is ridiculous | 어이가 없네 | 어이없네 | 기가 막히네 | 馬鹿馬鹿しい
+        Mana mungkin = that can't be | there's no way | そんなわけない | そんなわけないだろ | そんなはずはない | 그럴 리가 없잖아
+        Mungkin cuma perasaanku = must be my imagination | must've been my imagination | 기분 탓인가 | 내 착각인가 | 気のせいか | 気のせいかな
+        Dia tidak datang menemuiku = she stood me up | he stood me up
+        Orang itu berbahaya = that guy's bad news | that guy is bad news
         Benarkah = really | is that true | is that so | 真的吗 | 真的嗎
     """.trimIndent().lines().flatMap { line ->
         val (saying, sources) = line.split(" = ")

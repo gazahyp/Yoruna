@@ -65,4 +65,22 @@ class WordingTest {
         Wording.polish("x", "Yang Mulia, aku tidak tahu.", "id", casual = true) shouldBe "Yang Mulia, aku tidak tahu."
         Wording.polish("x", "Aku tidak tahu.", "id") shouldBe "Aku tidak tahu."
     }
+
+    @Test
+    fun `Comic talk keeps its meaning`() {
+        Wording.polish("DROP DEAD!", "Jatuh mati!", "id") shouldBe "Mati saja kau!"
+        Wording.polish("いい加減にしろ！", "Jangan khawatir!", "id") shouldBe "Sudah cukup!"
+        Wording.polish("가만 안 둬!", "Jangan tinggalkan aku sendiri!", "id") shouldBe "Awas kau nanti!"
+        Wording.polish("お兄ちゃん、起きて！", "Saudaraku, bangun!", "id") shouldBe "Kak, bangun!"
+        Wording.polish("お兄ちゃんが来た。", "Saudaraku datang.", "id") shouldBe "Saudaraku datang."
+        Wording.polish("Where is he?", "Dimana dia?", "id") shouldBe "Di mana dia?"
+    }
+
+    @Test
+    fun `A sentence starts with a large letter`() {
+        Wording.polish("I WILL GO!", "aku akan pergi!", "id") shouldBe "Aku akan pergi!"
+        Wording.polish("「行く。」".trim('「', '」'), "aku pergi.", "id") shouldBe "Aku pergi."
+        Wording.polish("...and then?", "...lalu?", "id") shouldBe "...lalu?"
+        Wording.polish("and then.", "lalu.", "id") shouldBe "lalu."
+    }
 }

@@ -44,6 +44,7 @@ import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.ui.bookmark.PageBookmark
 import eu.kanade.tachiyomi.ui.bookmark.PageBookmarkStore
+import eu.kanade.tachiyomi.ui.journal.ComicProgress
 import eu.kanade.tachiyomi.ui.journal.PanelGallery
 import eu.kanade.tachiyomi.ui.journal.ReadingJournal
 import eu.kanade.tachiyomi.ui.journal.StorySoFar
@@ -276,6 +277,15 @@ class ReaderViewModel(
      */
     private lateinit var chapterList: List<ReaderChapter>
 
+    private var chapterPositions = emptyMap<Long, Int>()
+    private var chapterCount = 0
+
+    /** Such as "12/80", where chapters that are skipped count too. */
+    fun positionOf(chapter: ReaderChapter): String? = chapterPositions[chapter.chapter.id]?.let { "$it/$chapterCount" }
+
+    /** Going back and forth on the last page does not finish a chapter again. */
+    private val finishedChapters = HashSet<Long>()
+
     private suspend fun loadChapterList(): List<ReaderChapter> {
         val manga = manga!!
         val chapters = getChaptersByMangaId.await(manga.id, applyScanlatorFilter = true)
@@ -286,6 +296,9 @@ class ReaderViewModel(
                     filtered + getUnfilteredChapterList().filter { it.id == chapterId }
                 }
             }
+
+        chapterPositions = ComicProgress.positions(chapters)
+        chapterCount = ComicProgress.of(chapters).total
 
         val selectedChapter = chapters.find { it.id == chapterId }
             ?: error("Requested chapter of id $chapterId not found in chapter list")
@@ -1015,7 +1028,7 @@ class ReaderViewModel(
     }
 
     private suspend fun updateChapterProgressOnComplete(readerChapter: ReaderChapter) {
-        manga?.let { readingJournal.add(it, chapters = 1) }
+        if (finishedChapters.add(readerChapter.chapter.id)) manga?.let { readingJournal.add(it, chapters = 1) }
         updateTrackChapterRead(readerChapter)
         deleteChapterIfNeeded(readerChapter)
 

@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.os.SystemClock
@@ -63,6 +64,7 @@ import okio.ByteString
 import tachiyomi.core.common.util.system.ImageUtil
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.decoder.ImageDecoder
+import java.io.IOException
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
@@ -107,6 +109,10 @@ class PageTranslator(
 
     // The second look at a page runs next to the first one
     private val secondRecognizers = ConcurrentHashMap<Script, TextRecognizer>()
+
+    /** As many as there are readers. */
+    private val looksAtOnce = Semaphore(2)
+    private val turn = AtomicInteger()
 
     /** Languages of chapters that had to be guessed. */
     private val guessed = ConcurrentHashMap<Long, String>()
@@ -168,7 +174,14 @@ class PageTranslator(
 
     private suspend fun render(page: ByteString, origin: PageOrigin, key: String): TranslatedPage {
         val before = standIns.get()
-        val result = render(page, origin) ?: TranslatedPage.NOTHING
+        val start = SystemClock.elapsedRealtime()
+        val result = try {
+            render(page, origin) ?: TranslatedPage.NOTHING
+        } catch (e: OutOfMemoryError) {
+            // The page can still be read without a translation
+            throw IOException("The page is too large to translate", e)
+        }
+        logcat { "Translated a page in ${SystemClock.elapsedRealtime() - start} ms" }
         done.put(key, result)
         if (standIns.get() == before) withContext(Dispatchers.IO) { saved.put(key, result) }
         return result
@@ -321,7 +334,7 @@ class PageTranslator(
         }
         fun merge(lines: List<TextRegion>): List<TextRegion> {
             // Drawn sounds and scribbles are read as nonsense. Inside of a bubble there is hardly any of that.
-            val inBubbles = lines.map { it.copy(bubble = finder.find(it)) }
+            val inBubbles = lines.map { it.copy(bubble = synchronized(finder) { finder.find(it) }) }
                 .filter { it.confidence >= if (it.bubble != null) MIN_BUBBLE_CONFIDENCE else MIN_CONFIDENCE }
             val sentences = if (script == Script.JAPANESE) TextRegion.withoutReadings(inBubbles) else inBubbles
             return TextRegion.merge(sentences, isRightToLeft = script.hasColumns)
@@ -331,45 +344,58 @@ class PageTranslator(
 
         fun letters(regions: List<TextRegion>) = regions.sumOf { region -> region.text.count { it.isLetter() } }
 
-        var unsure = MAX_SECOND_READINGS
-        var looks = MAX_LOOKS
-        val sentences = merge(lines)
-            .map { region ->
-                // Capital letters like R and B get mixed up when they are small
-                val sureness = region.sureness()
-                if (script != Script.LATIN || region.bubble == null || sureness >= SURE || unsure-- <= 0) {
-                    return@map region
-                }
-                val size = (CLEAR_LETTERS * 1.5f / region.lineHeight).coerceAtLeast(1.5f)
-                suspend fun read(size: Float) =
-                    merge(lookAgain(bitmap, script, region.box.grown(region.lineHeight / 2), size))
-                        .singleOrNull { it.bubble === region.bubble }
-                val again = read(size) ?: return@map region
-                val third = if (SecondReading.isInDoubt(region.text, again.text)) read(size * THIRD_SIZE) else null
-                val text = SecondReading.merge(region.text, again.text, third?.text)
-                if (text != region.text) logcat { "Read again: ${region.text} -> $text" }
-                when (text) {
-                    region.text -> region
-                    again.text -> again
-                    else -> region.copy(text = text)
-                }
-            }.flatMap { region ->
-                val missing = region.bubble?.missing(region).orEmpty()
-                if (missing.isEmpty() || looks-- <= 0) return@flatMap listOf(region)
-                val area = missing.fold(region.box, Box::plus).grown(region.lineHeight)
-                val again = merge(lookAgain(bitmap, script, area, CLEAR_LETTERS / region.lineHeight))
-                    .filter { it.bubble === region.bubble }
-                val best = if (letters(again) > letters(listOf(region))) again else listOf(region)
+        val looks = AtomicInteger(MAX_LOOKS)
 
-                // A short word that is still not found gets a look by itself
-                val rest = best.singleOrNull()?.let { it.bubble?.missing(it) }.orEmpty()
-                if (rest.isEmpty() || looks-- <= 0) return@flatMap best
-                val found = best.flatMap { part -> part.lines.ifEmpty { listOf(part) } }
-                val word = rest.reduce(Box::plus).grown(region.lineHeight)
-                val extra = lookAgain(bitmap, script, word, CLEAR_LETTERS * 1.5f / region.lineHeight)
-                    .filter { line -> line.confidence >= MIN_CONFIDENCE && found.none { it.touches(line) } }
-                if (extra.isEmpty()) best else merge(found + extra.map { it.copy(block = -1) })
+        /** Capital letters like R and B get mixed up when they are small. */
+        suspend fun readAgain(region: TextRegion, looker: Together<Look, List<TextRegion>>): TextRegion {
+            val size = (CLEAR_LETTERS * 1.5f / region.lineHeight).coerceAtLeast(1.5f)
+            suspend fun read(size: Float) =
+                merge(looker.ask(Look(region.box.grown(region.lineHeight / 2), size)))
+                    .singleOrNull { it.bubble === region.bubble }
+            val again = read(size) ?: return region
+            val third = if (SecondReading.isInDoubt(region.text, again.text)) read(size * THIRD_SIZE) else null
+            val text = SecondReading.merge(region.text, again.text, third?.text)
+            if (text != region.text) logcat { "Read again: ${region.text} -> $text" }
+            return when (text) {
+                region.text -> region
+                again.text -> again
+                else -> region.copy(text = text)
             }
+        }
+
+        suspend fun complete(region: TextRegion, looker: Together<Look, List<TextRegion>>): List<TextRegion> {
+            val missing = region.bubble?.missing(region).orEmpty()
+            if (missing.isEmpty() || looks.getAndDecrement() <= 0) return listOf(region)
+            val area = missing.fold(region.box, Box::plus).grown(region.lineHeight)
+            val again = merge(looker.ask(Look(area, CLEAR_LETTERS / region.lineHeight)))
+                .filter { it.bubble === region.bubble }
+            val best = if (letters(again) > letters(listOf(region))) again else listOf(region)
+
+            // A short word that is still not found gets a look by itself
+            val rest = best.singleOrNull()?.let { it.bubble?.missing(it) }.orEmpty()
+            if (rest.isEmpty() || looks.getAndDecrement() <= 0) return best
+            val found = best.flatMap { part -> part.lines.ifEmpty { listOf(part) } }
+            val word = rest.reduce(Box::plus).grown(region.lineHeight)
+            val extra = looker.ask(Look(word, CLEAR_LETTERS * 1.5f / region.lineHeight))
+                .filter { line -> line.confidence >= MIN_CONFIDENCE && found.none { it.touches(line) } }
+            return if (extra.isEmpty()) best else merge(found + extra.map { it.copy(block = -1) })
+        }
+
+        val merged = merge(lines)
+        val unsure = merged.indices
+            .filter { script == Script.LATIN && merged[it].bubble != null && merged[it].sureness() < SURE }
+            .take(MAX_SECOND_READINGS)
+            .toSet()
+        // The bubbles do not need each other, so they are read together
+        val looker = Together<Look, List<TextRegion>>(merged.size) { lookAgain(bitmap, script, it) }
+        val readings = coroutineScope {
+            merged.mapIndexed { index, region ->
+                async {
+                    complete(if (index in unsure) readAgain(region, looker) else region, looker).also { looker.leave() }
+                }
+            }.awaitAll()
+        }
+        val sentences = readings.flatten()
             .map { region ->
                 TextRegion.split(region, isRightToLeft = script.hasColumns)
                     .map { it.copy(text = TextRegion.clean(it.text, hasSpaces = script.hasSpaces)) }
@@ -385,47 +411,91 @@ class PageTranslator(
             .filter { it.isNotEmpty() }
     }
 
-    /** Reads [box] by itself, [size] times larger, which finds words that were overlooked on the whole page. */
-    private suspend fun lookAgain(
-        bitmap: Bitmap,
-        script: Script,
-        box: Box,
-        size: Float,
-    ): List<TextRegion> {
+    /** A part of the page to read by itself, [size] times larger. */
+    private class Look(val box: Box, val size: Float)
+
+    /** A [picture] of a part of the page that starts at [left] and [top], and is [scale] times larger. */
+    private class Part(val picture: Bitmap, val left: Int, val top: Int, val scale: Float)
+
+    /** Reads parts of the page by themselves, which finds words that were overlooked on the whole page. */
+    private suspend fun lookAgain(bitmap: Bitmap, script: Script, looks: List<Look>): List<List<TextRegion>> {
         currentCoroutineContext().ensureActive()
-        val left = box.left.coerceAtLeast(0)
-        val top = box.top.coerceAtLeast(0)
-        val width = box.right.coerceAtMost(bitmap.width) - left
-        val height = box.bottom.coerceAtMost(bitmap.height) - top
-        val scale = size.coerceIn(1f, 4f)
-            .coerceAtMost(MAX_PART.toFloat() / maxOf(width, height))
-        if (minOf(width, height) * scale < MIN_SIZE) return emptyList()
-        val part = Bitmap.createBitmap(
-            bitmap,
-            left,
-            top,
-            width,
-            height,
-            Matrix().apply { setScale(scale, scale) },
-            true,
-        )
+        val found = MutableList(looks.size) { emptyList<TextRegion>() }
+        val parts = mutableMapOf<Int, Part>()
         try {
-            val picture = if (part.config ==
-                Bitmap.Config.ARGB_8888
-            ) {
-                part
-            } else {
-                part.copy(Bitmap.Config.ARGB_8888, false)
-            }
-            val text = withContext(NonCancellable) {
-                recognizers.computeIfAbsent(script, ::open).process(InputImage.fromBitmap(picture, 0)).await()
-            }
-            return text.textBlocks.flatMapIndexed { index, block ->
-                block.lines.mapNotNull { it.toRegion(script, left, top, scale, bitmap, index) }
+            looks.forEachIndexed { index, look -> cut(bitmap, look)?.let { parts[index] = it } }
+            val places = Sheet.pack(parts.values.map { it.picture.width to it.picture.height })
+            coroutineScope {
+                parts.entries.zip(places).groupBy { it.second.sheet }.values.map { sheet ->
+                    async {
+                        val pictures = sheet.map { (entry, place) -> entry.value to place }
+                        sheet.zip(readSheet(bitmap, script, pictures)) { (entry, _), lines -> found[entry.key] = lines }
+                    }
+                }.awaitAll()
             }
         } finally {
-            if (part !== bitmap) part.recycle()
+            parts.values.forEach { if (it.picture !== bitmap) it.picture.recycle() }
         }
+        return found
+    }
+
+    private fun cut(bitmap: Bitmap, look: Look): Part? {
+        val left = look.box.left.coerceAtLeast(0)
+        val top = look.box.top.coerceAtLeast(0)
+        val width = look.box.right.coerceAtMost(bitmap.width) - left
+        val height = look.box.bottom.coerceAtMost(bitmap.height) - top
+        val scale = look.size.coerceIn(1f, 4f)
+            .coerceAtMost(MAX_PART.toFloat() / maxOf(width, height))
+        if (minOf(width, height) * scale < MIN_SIZE) return null
+        val matrix = Matrix().apply { setScale(scale, scale) }
+        return Part(Bitmap.createBitmap(bitmap, left, top, width, height, matrix, true), left, top, scale)
+    }
+
+    /** The lines of each of the [parts], which are read as one picture. */
+    private suspend fun readSheet(
+        bitmap: Bitmap,
+        script: Script,
+        parts: List<Pair<Part, Sheet.Place>>,
+    ): List<List<TextRegion>> = looksAtOnce.withPermit {
+        val sheet = Bitmap.createBitmap(
+            parts.maxOf { (part, place) -> place.left + part.picture.width },
+            parts.maxOf { (part, place) -> place.top + part.picture.height },
+            Bitmap.Config.ARGB_8888,
+        )
+        val text = try {
+            val canvas = Canvas(sheet)
+            canvas.drawColor(Color.WHITE)
+            parts.forEach { (part, place) ->
+                canvas.drawBitmap(part.picture, place.left.toFloat(), place.top.toFloat(), null)
+            }
+            val readers = if (turn.getAndIncrement() % 2 == 0) recognizers else secondRecognizers
+            withContext(NonCancellable) {
+                readers.computeIfAbsent(script, ::open).process(InputImage.fromBitmap(sheet, 0)).await()
+            }
+        } finally {
+            sheet.recycle()
+        }
+        val areas = parts.map { (part, place) ->
+            val picture = part.picture
+            Rect(place.left, place.top, place.left + picture.width, place.top + picture.height)
+                .apply { inset(-Sheet.GAP / 2, -Sheet.GAP / 2) }
+        }
+        val lines = text.textBlocks.flatMapIndexed { index, block -> block.lines.map { index to it } }
+        // Words of two bubbles that were taken for one line are of no use, so those are read one by one
+        val isMixed = areas.map { area ->
+            lines.any { (_, line) -> line.boundingBox?.let { Rect.intersects(it, area) && !area.contains(it) } == true }
+        }
+        parts.mapIndexed { number, (part, place) ->
+            if (isMixed[number] && parts.size > 1) return@mapIndexed null
+            lines.filter { (_, line) -> line.boundingBox?.let(areas[number]::contains) == true }
+                .mapNotNull { (index, line) ->
+                    val x = part.left - place.left / part.scale
+                    val y = part.top - place.top / part.scale
+                    line.toRegion(script, x, y, part.scale, bitmap, index)
+                }
+        }
+    }.mapIndexed { number, lines ->
+        lines ?: readSheet(bitmap, script, listOf(parts[number].first to Sheet.Place(0, 0, 0))).single()
     }
 
     /** @param known the letters of the comic, or null to find out. */
@@ -437,11 +507,22 @@ class PageTranslator(
         // Long strips are read in overlapping parts, because small letters get lost when they are read at once
         val step = (bitmap.width * 2).coerceIn(MIN_PART, MAX_PART)
         var scripts = found.keys
-        for (top in 0 until bitmap.height step step) {
+        var top = 0
+        while (top < bitmap.height) {
             currentCoroutineContext().ensureActive()
+            // Latin letters need only one look, so the second reader can take the next part
+            val tops = listOf(top, top + step)
+                .filter { it < bitmap.height }
+                .take(if (scripts.singleOrNull() == Script.LATIN) 2 else 1)
+            val now = scripts
             // The picture has to stay until the reading ends, even when nobody waits for it any more
-            val texts = withContext(NonCancellable) { read(bitmap, top, step, scripts) }
-            texts.forEach { (script, regions) -> found.getValue(script) += regions }
+            val texts = withContext(NonCancellable) {
+                tops.mapIndexed { index, start ->
+                    async { read(bitmap, start, step, now, if (index == 0) recognizers else secondRecognizers) }
+                }.awaitAll()
+            }
+            texts.forEach { part -> part.forEach { (script, regions) -> found.getValue(script) += regions } }
+            top += step * tops.size
             if (scripts.size > 1) {
                 // Once there is enough text to know the script, the rest of the strip needs only that one
                 val best = scripts.maxBy(::score)
@@ -454,7 +535,13 @@ class PageTranslator(
         return best to found.getValue(best)
     }
 
-    private suspend fun read(bitmap: Bitmap, top: Int, step: Int, scripts: Set<Script>): Map<Script, List<TextRegion>> {
+    private suspend fun read(
+        bitmap: Bitmap,
+        top: Int,
+        step: Int,
+        scripts: Set<Script>,
+        readers: ConcurrentHashMap<Script, TextRecognizer>,
+    ): Map<Script, List<TextRegion>> {
         val overlap = step / 4
         val from = (top - overlap).coerceAtLeast(0)
         val to = (top + step + overlap).coerceAtMost(bitmap.height)
@@ -481,7 +568,7 @@ class PageTranslator(
                 }
                 // They all start at once, which is faster than one after the other
                 val first = scripts.map { script ->
-                    async { script to look(part, script, scale, recognizers, bitmap, from, top / step * 2 * BLOCKS) }
+                    async { script to look(part, script, scale, readers, bitmap, from, top / step * 2 * BLOCKS) }
                 }.awaitAll().toMap()
                 val extra = second?.await().orEmpty()
                 first.mapValues { (_, lines) ->
@@ -520,7 +607,7 @@ class PageTranslator(
             val text = readers.computeIfAbsent(script, ::open).process(InputImage.fromBitmap(picture, 0)).await()
             val size = picture.width.toFloat() / part.width
             return text.textBlocks.flatMapIndexed { index, found ->
-                found.lines.mapNotNull { it.toRegion(script, 0, offset, size, bitmap, block + index) }
+                found.lines.mapNotNull { it.toRegion(script, 0f, offset.toFloat(), size, bitmap, block + index) }
             }
         } finally {
             if (picture !== part) picture.recycle()
@@ -530,8 +617,8 @@ class PageTranslator(
     /** @param x and [y] are where the picture that was read starts on the page, and [scale] is how much larger it is. */
     private fun Text.Line.toRegion(
         script: Script,
-        x: Int,
-        y: Int,
+        x: Float,
+        y: Float,
         scale: Float,
         bitmap: Bitmap,
         block: Int,
@@ -820,7 +907,7 @@ class PageTranslator(
         const val MIN_TEXT = 9f
         const val MAX_TEXT = 96f
         const val DOWNLOAD_TIME = 180_000L
-        const val ONLINE_PAUSE = 60_000L
+        const val ONLINE_PAUSE = 20_000L
 
         /** Parts of the height of the old text to start from, as round bubbles have more room in the middle. */
         val ROOM_PARTS = listOf(1f, 0.85f, 0.7f, 0.55f)

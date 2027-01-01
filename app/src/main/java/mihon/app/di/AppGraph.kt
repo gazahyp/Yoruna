@@ -41,6 +41,7 @@ import eu.kanade.tachiyomi.network.JavaScriptEngine
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.network.NetworkPreferences
 import eu.kanade.tachiyomi.ui.base.delegate.SecureActivityDelegateImpl
+import eu.kanade.tachiyomi.ui.journal.ComicDice
 import eu.kanade.tachiyomi.ui.journal.ReadingJournal
 import eu.kanade.tachiyomi.ui.journal.ReadingPace
 import eu.kanade.tachiyomi.ui.journal.ReadingStatuses
@@ -155,6 +156,7 @@ interface AppGraph : ViewModelGraph {
     val onlineTranslator: OnlineTranslator
     val secretManga: SecretManga
     val categoryLock: CategoryLock
+    val comicDice: ComicDice
     val readingJournal: ReadingJournal
     val readingPace: ReadingPace
     val readingStatuses: ReadingStatuses

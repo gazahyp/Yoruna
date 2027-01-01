@@ -7,12 +7,15 @@ import eu.kanade.tachiyomi.network.awaitSuccess
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 import okhttp3.CookieJar
 import okhttp3.FormBody
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.OkHttpClient
 import tachiyomi.core.common.util.system.logcat
 import java.io.IOException
 import java.util.concurrent.TimeUnit
@@ -27,6 +30,9 @@ class OnlineTranslator(network: NetworkHelper) {
             .callTimeout(15, TimeUnit.SECONDS)
             .build()
     }
+
+    /** Most answers take less than a second. One that hangs is asked for again instead of waited for. */
+    private val quickClient by lazy { client.newBuilder().callTimeout(5, TimeUnit.SECONDS).build() }
 
     /**
      * All bubbles of a page go in one request, which is much faster than one by one.
@@ -56,7 +62,15 @@ class OnlineTranslator(network: NetworkHelper) {
             .addQueryParameter("tl", code(to))
             .build()
         val body = FormBody.Builder().apply { texts.forEach { add("q", it) } }.build()
-        val answers = parse(client.newCall(POST(url.toString(), body = body)).awaitSuccess().use { it.body.string() })
+        suspend fun ask(client: OkHttpClient) =
+            client.newCall(POST(url.toString(), body = body)).awaitSuccess().use { it.body.string() }
+        val answer = try {
+            ask(quickClient)
+        } catch (e: IOException) {
+            currentCoroutineContext().ensureActive()
+            ask(client)
+        }
+        val answers = parse(answer)
         if (answers.size != texts.size) throw IOException("Got ${answers.size} of ${texts.size} texts")
         return answers
     }

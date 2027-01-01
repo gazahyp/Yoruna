@@ -22,16 +22,19 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.WhileSubscribed
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import logcat.LogPriority
 import okhttp3.HttpUrl
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.source.model.Pin
 import tachiyomi.domain.source.model.Source
+import tachiyomi.domain.source.service.SourceManager
 import java.util.TreeMap
 import kotlin.time.Duration.Companion.seconds
 
@@ -43,6 +46,7 @@ class SourcesViewModel(
     private val toggleSource: ToggleSource,
     private val toggleSourcePin: ToggleSourcePin,
     private val websiteStore: WebsiteStore,
+    private val sourceManager: SourceManager,
 ) : ViewModel() {
 
     private val _events = Channel<Event>(Int.MAX_VALUE)
@@ -117,12 +121,19 @@ class SourcesViewModel(
         dialog.update { websiteStore.websites.get().find { it.id == source.id }?.let(Dialog::EditWebsite) }
     }
 
-    /** Saves [website], or a new one when null. Returns the id of the new one. */
-    fun saveWebsite(website: Website?, name: String, url: HttpUrl): Long? {
+    /** Saves [website], or a new one when null. */
+    fun saveWebsite(website: Website?, name: String, url: HttpUrl) {
         closeDialog()
-        if (website == null) return websiteStore.add(name, url).id
-        websiteStore.update(website.id, name, url)
-        return null
+        if (website != null) {
+            websiteStore.update(website.id, name, url)
+            return
+        }
+        viewModelScope.launch {
+            val id = websiteStore.add(name, url).id
+            // Opened any sooner, it would show up as a source that is not installed
+            sourceManager.sources.first { sources -> sources.any { it.id == id } }
+            _events.send(Event.WebsiteAdded(id))
+        }
     }
 
     fun removeWebsite(source: Source) {
@@ -136,6 +147,7 @@ class SourcesViewModel(
 
     sealed interface Event {
         data object FailedFetchingSources : Event
+        data class WebsiteAdded(val id: Long) : Event
     }
 
     sealed interface Dialog {

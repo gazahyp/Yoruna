@@ -1,8 +1,8 @@
 package tachiyomi.core.common
 
 object Constants {
-    const val URL_HELP = "https://github.com/gazahyp/Yoruna#bantuan"
-    const val URL_HELP_UPCOMING = "https://github.com/gazahyp/Yoruna#bantuan"
+    const val URL_HELP = "https://github.com/gazahyp/Yoruna#help"
+    const val URL_HELP_UPCOMING = "https://github.com/gazahyp/Yoruna#help"
 
     const val MANGA_EXTRA = "manga"
     const val CHAPTER_EXTRA = "chapter"

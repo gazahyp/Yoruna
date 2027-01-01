@@ -5,6 +5,7 @@ import android.content.pm.ServiceInfo
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.os.Build
+import android.os.SystemClock
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
@@ -20,6 +21,7 @@ import androidx.work.WorkQuery
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import dev.zacsweers.metro.Inject
+import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.data.notification.Notifications
 import eu.kanade.tachiyomi.source.model.SManga
@@ -32,12 +34,15 @@ import eu.kanade.tachiyomi.util.system.setForegroundSafely
 import eu.kanade.tachiyomi.util.system.workManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.TimeZone
@@ -71,6 +76,8 @@ import tachiyomi.domain.source.model.SourceNotInstalledException
 import tachiyomi.domain.source.service.SourceManager
 import tachiyomi.i18n.MR
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.atomics.AtomicBoolean
@@ -89,6 +96,8 @@ class LibraryUpdateWorker(private val context: Context, workerParams: WorkerPara
     @Inject private lateinit var sourceManager: SourceManager
 
     @Inject private lateinit var libraryPreferences: LibraryPreferences
+
+    @Inject private lateinit var uiPreferences: UiPreferences
 
     @Inject private lateinit var downloadManager: DownloadManager
 
@@ -226,6 +235,7 @@ class LibraryUpdateWorker(private val context: Context, workerParams: WorkerPara
                 }
             }
             .sortedBy { it.manga.title }
+            .let { uncheckedFirst(it, libraryPreferences.checkedInCutUpdate.get()) { item -> item.id } }
 
         notifier.showQueueSizeWarningNotificationIfNeeded(mangaToUpdate)
 
@@ -249,83 +259,101 @@ class LibraryUpdateWorker(private val context: Context, workerParams: WorkerPara
      * @return an observable delivering the progress of each update.
      */
     private suspend fun updateChapterList() {
-        val semaphore = Semaphore(5)
+        val semaphore = Semaphore(if (uiPreferences.lightMode.get()) 2 else 5)
+        val checked = ConcurrentHashMap.newKeySet<String>()
+        val announcer = Announcer()
         val progressCount = AtomicInt(0)
         val currentlyUpdatingManga = CopyOnWriteArrayList<Manga>()
-        val newUpdates = CopyOnWriteArrayList<Pair<Manga, Array<Chapter>>>()
         val failedUpdates = CopyOnWriteArrayList<Pair<Manga, String?>>()
         val hasDownloads = AtomicBoolean(false)
         val timeZone = TimeZone.currentSystemDefault()
         val fetchWindow = fetchInterval.getWindow(Clock.System.now().toLocalDateTime(timeZone).date, timeZone)
 
-        coroutineScope {
-            mangaToUpdate.groupBy { it.manga.source }.values
-                .sortedByDescending { it.size }
-                .map { mangaInSource ->
-                    async {
-                        semaphore.withPermit {
-                            mangaInSource.forEach { libraryManga ->
-                                val manga = libraryManga.manga
-                                ensureActive()
+        var isComplete = false
+        try {
+            coroutineScope {
+                mangaToUpdate.groupBy { it.manga.source }.values
+                    .sortedByDescending { it.size }
+                    .map { mangaInSource ->
+                        async {
+                            semaphore.withPermit {
+                                mangaInSource.forEach { libraryManga ->
+                                    val manga = libraryManga.manga
+                                    ensureActive()
 
-                                // Don't continue to update if manga is not in library
-                                if (getManga.await(manga.id)?.favorite != true) {
-                                    return@forEach
-                                }
+                                    // Don't continue to update if manga is not in library
+                                    if (getManga.await(manga.id)?.favorite != true) {
+                                        return@forEach
+                                    }
 
-                                withUpdateNotification(
-                                    currentlyUpdatingManga,
-                                    progressCount,
-                                    manga,
-                                ) {
-                                    try {
-                                        val newChapters = updateManga(manga, fetchWindow)
-                                            .sortedByDescending { it.sourceOrder }
+                                    withUpdateNotification(
+                                        currentlyUpdatingManga,
+                                        progressCount,
+                                        manga,
+                                    ) {
+                                        try {
+                                            val newChapters = updateManga(manga, fetchWindow)
+                                                .sortedByDescending { it.sourceOrder }
 
-                                        if (newChapters.isNotEmpty()) {
-                                            val chaptersToDownload = filterChaptersForDownload.await(manga, newChapters)
+                                            if (newChapters.isNotEmpty()) {
+                                                // Before anything that can stop, since the chapters are not new next time
+                                                announcer.add(manga to newChapters.toTypedArray())
 
-                                            if (chaptersToDownload.isNotEmpty()) {
-                                                downloadChapters(manga, chaptersToDownload)
-                                                hasDownloads.store(true)
+                                                // Sources update concurrently, and getAndSet is a separate read and write
+                                                synchronized(libraryPreferences.newUpdatesCount) {
+                                                    libraryPreferences.newUpdatesCount
+                                                        .getAndSet { it + newChapters.size }
+                                                }
+
+                                                val chaptersToDownload =
+                                                    filterChaptersForDownload.await(manga, newChapters)
+
+                                                if (chaptersToDownload.isNotEmpty()) {
+                                                    downloadChapters(manga, chaptersToDownload)
+                                                    hasDownloads.store(true)
+                                                }
                                             }
-
-                                            // Sources update concurrently, and getAndSet is a separate read and write
-                                            synchronized(libraryPreferences.newUpdatesCount) {
-                                                libraryPreferences.newUpdatesCount.getAndSet { it + newChapters.size }
+                                        } catch (e: Throwable) {
+                                            // Stopped, which is not a failure of this entry
+                                            ensureActive()
+                                            val errorMessage = when (e) {
+                                                is NoChaptersException -> context.stringResource(
+                                                    MR.strings.no_chapters_error,
+                                                )
+                                                // failedUpdates will already have the source, don't need to copy it into the message
+                                                is SourceNotInstalledException -> context.stringResource(
+                                                    MR.strings.loader_not_implemented_error,
+                                                )
+                                                else -> e.message
                                             }
-
-                                            // Convert to the manga that contains new chapters
-                                            newUpdates.add(manga to newChapters.toTypedArray())
+                                            failedUpdates.add(manga to errorMessage)
                                         }
-                                    } catch (e: Throwable) {
-                                        val errorMessage = when (e) {
-                                            is NoChaptersException -> context.stringResource(
-                                                MR.strings.no_chapters_error,
-                                            )
-                                            // failedUpdates will already have the source, don't need to copy it into the message
-                                            is SourceNotInstalledException -> context.stringResource(
-                                                MR.strings.loader_not_implemented_error,
-                                            )
-                                            else -> e.message
-                                        }
-                                        failedUpdates.add(manga to errorMessage)
+                                        checked += manga.id.toString()
+                                        announcer.showIfDue()
                                     }
                                 }
                             }
                         }
                     }
+                    .awaitAll()
+            }
+            isComplete = true
+        } finally {
+            withContext(NonCancellable) {
+                if (isComplete) {
+                    libraryPreferences.checkedInCutUpdate.delete()
+                } else {
+                    libraryPreferences.checkedInCutUpdate.getAndSet { before ->
+                        rememberChecked(before, checked, mangaToUpdate.map { it.id.toString() })
+                    }
                 }
-                .awaitAll()
+                notifier.cancelProgressNotification()
+                announcer.showRest()
+            }
         }
 
-        notifier.cancelProgressNotification()
-
-        if (newUpdates.isNotEmpty()) {
-            notifier.showUpdateNotifications(newUpdates)
-            if (hasDownloads.load()) {
-                downloadManager.startDownloads()
-            }
+        if (hasDownloads.load()) {
+            downloadManager.startDownloads()
         }
 
         if (failedUpdates.isNotEmpty()) {
@@ -334,6 +362,43 @@ class LibraryUpdateWorker(private val context: Context, workerParams: WorkerPara
                 failedUpdates.size,
                 errorFile.getUriCompat(context),
             )
+        }
+    }
+
+    /**
+     * Shows new chapters while the update still runs. A big library takes minutes, and the system may stop the update
+     * before its end. Waits a little between two notifications, since each of them replaces the one before.
+     */
+    private inner class Announcer {
+        private val waiting = ConcurrentLinkedQueue<Pair<Manga, Array<Chapter>>>()
+        private val shown = mutableListOf<Pair<Manga, Array<Chapter>>>()
+        private val lock = Mutex()
+        private var lastShown = 0L
+
+        fun add(update: Pair<Manga, Array<Chapter>>) {
+            waiting.add(update)
+        }
+
+        suspend fun showIfDue() {
+            if (waiting.isEmpty() || !lock.tryLock()) return
+            try {
+                val waited = SystemClock.elapsedRealtime() - lastShown
+                if (shown.isEmpty() || waited >= ANNOUNCE_INTERVAL_MS) show()
+            } finally {
+                lock.unlock()
+            }
+        }
+
+        suspend fun showRest() = lock.withLock { show() }
+
+        private suspend fun show() {
+            // Kept until they are shown, for the case that the update stops right here
+            val found = waiting.toList()
+            if (found.isEmpty()) return
+            notifier.showUpdateNotifications(found, before = shown)
+            waiting.removeAll(found.toSet())
+            shown += found
+            lastShown = SystemClock.elapsedRealtime()
         }
     }
 
@@ -427,9 +492,11 @@ class LibraryUpdateWorker(private val context: Context, workerParams: WorkerPara
         private const val WORK_NAME_AUTO = "LibraryUpdate-auto"
         private const val WORK_NAME_MANUAL = "LibraryUpdate-manual"
 
-        private const val ERROR_LOG_HELP_URL = "https://github.com/gazahyp/Yoruna#bantuan"
+        private const val ERROR_LOG_HELP_URL = "https://github.com/gazahyp/Yoruna#help"
 
         private const val MANGA_PER_SOURCE_QUEUE_WARNING_THRESHOLD = 60
+
+        private const val ANNOUNCE_INTERVAL_MS = 10_000L
 
         /**
          * Key for category to update.
@@ -439,6 +506,7 @@ class LibraryUpdateWorker(private val context: Context, workerParams: WorkerPara
         fun setupTask(
             context: Context,
             prefInterval: Int? = null,
+            isOverdue: Boolean = false,
         ) {
             val preferences = context.appGraph.libraryPreferences
             val interval = prefInterval ?: preferences.autoUpdateInterval.get()
@@ -469,23 +537,54 @@ class LibraryUpdateWorker(private val context: Context, workerParams: WorkerPara
                 val request = PeriodicWorkRequestBuilder<LibraryUpdateWorker>(
                     interval.toLong(),
                     TimeUnit.HOURS,
-                    10,
-                    TimeUnit.MINUTES,
                 )
                     .addTag(TAG)
                     .addTag(WORK_NAME_AUTO)
                     .setConstraints(constraints)
                     .setBackoffCriteria(BackoffPolicy.LINEAR, 10, TimeUnit.MINUTES)
+                    // The app is busy enough while it opens
+                    .apply { if (isOverdue) setInitialDelay(15, TimeUnit.SECONDS) }
                     .build()
 
                 context.workManager.enqueueUniquePeriodicWork(
                     WORK_NAME_AUTO,
-                    ExistingPeriodicWorkPolicy.UPDATE,
+                    if (isOverdue) {
+                        ExistingPeriodicWorkPolicy.CANCEL_AND_REENQUEUE
+                    } else {
+                        ExistingPeriodicWorkPolicy.UPDATE
+                    },
                     request,
                 )
             } else {
                 context.workManager.cancelUniqueWork(WORK_NAME_AUTO)
             }
+        }
+
+        /** Some phones stop all work of an app in the background, so what they left out is done now. */
+        fun onAppOpened(context: Context) {
+            val preferences = context.appGraph.libraryPreferences
+            val isOverdue = isOverdue(
+                last = preferences.lastUpdatedTimestamp.get(),
+                intervalHours = preferences.autoUpdateInterval.get(),
+                now = System.currentTimeMillis(),
+            )
+            if (isOverdue) setupTask(context, isOverdue = true)
+        }
+
+        /** A time in the future comes from a clock that was wrong. */
+        internal fun isOverdue(last: Long, intervalHours: Int, now: Long): Boolean {
+            return intervalHours > 0 && (last > now || now - last > TimeUnit.HOURS.toMillis(intervalHours.toLong()))
+        }
+
+        /** Keeps the order otherwise. */
+        internal fun <T> uncheckedFirst(items: List<T>, checked: Set<String>, id: (T) -> Long): List<T> {
+            return if (checked.isEmpty()) items else items.sortedBy { id(it).toString() in checked }
+        }
+
+        /** Starts over after the last entry had its turn. Otherwise the ones at the end would never have one again. */
+        internal fun rememberChecked(before: Set<String>, checked: Set<String>, all: List<String>): Set<String> {
+            val both = before + checked
+            return if (both.containsAll(all)) checked.toSet() else both
         }
 
         suspend fun startNow(

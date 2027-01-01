@@ -41,6 +41,7 @@ import mihon.icons.materialsymbols.rounded.Explore
 import mihon.icons.materialsymbols.rounded.Info
 import mihon.icons.materialsymbols.rounded.Palette
 import mihon.icons.materialsymbols.rounded.Public
+import mihon.icons.materialsymbols.rounded.RocketLaunch
 import mihon.icons.materialsymbols.rounded.Search
 import mihon.icons.materialsymbols.rounded.Security
 import mihon.icons.materialsymbols.rounded.Storage
@@ -182,6 +183,12 @@ object SettingsMainScreen : Screen() {
             subtitleRes = MR.strings.pref_appearance_summary,
             icon = MaterialSymbols.Rounded.Palette,
             screen = SettingsAppearanceScreen,
+        ),
+        Item(
+            titleRes = MR.strings.pref_category_light,
+            subtitleRes = MR.strings.pref_light_summary,
+            icon = MaterialSymbols.Rounded.RocketLaunch,
+            screen = SettingsLightScreen,
         ),
         Item(
             titleRes = MR.strings.pref_category_library,

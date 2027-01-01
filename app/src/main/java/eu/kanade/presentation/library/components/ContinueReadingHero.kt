@@ -30,7 +30,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -47,6 +46,7 @@ import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.roundedfilled.PlayArrow
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.glass.bouncyPress
+import tachiyomi.presentation.core.components.glass.glassBlur
 import tachiyomi.presentation.core.components.glass.glassEdge
 import tachiyomi.presentation.core.i18n.stringResource
 
@@ -123,7 +123,7 @@ private fun HeroCard(
             modifier = Modifier
                 .fillMaxSize()
                 .alpha(0.75f)
-                .blur(26.dp),
+                .glassBlur(26.dp),
         )
         Box(
             modifier = Modifier

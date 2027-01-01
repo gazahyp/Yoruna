@@ -26,9 +26,11 @@ import eu.kanade.presentation.theme.colorscheme.SakuraColorScheme
 import eu.kanade.presentation.theme.colorscheme.SnowColorScheme
 import eu.kanade.presentation.theme.colorscheme.SunsetColorScheme
 import mihon.app.di.appGraph
+import tachiyomi.presentation.core.components.glass.LocalGlassBlur
 import tachiyomi.presentation.core.components.glass.LocalGlassScene
 import tachiyomi.presentation.core.components.glass.LocalGlassSceneMotion
 import tachiyomi.presentation.core.components.glass.LocalGlassTheme
+import tachiyomi.presentation.core.components.glass.LocalLightMode
 import tachiyomi.presentation.core.util.collectAsState
 
 @Composable
@@ -39,11 +41,15 @@ fun TachiyomiTheme(
 ) {
     val context = LocalContext.current
     val uiPreferences = remember { context.appGraph.uiPreferences }
+    val isLight by uiPreferences.lightMode.collectAsState()
     val isMoving by uiPreferences.themeSceneMotion.collectAsState()
+    val isBlurred by uiPreferences.themeBlur.collectAsState()
     BaseTachiyomiTheme(
         appTheme = appTheme ?: uiPreferences.appTheme.get(),
         isAmoled = amoled ?: uiPreferences.themeDarkAmoled.get(),
-        isMoving = isMoving,
+        isMoving = isMoving && !isLight,
+        isBlurred = isBlurred && !isLight,
+        isLight = isLight,
         content = content,
     )
 }
@@ -53,13 +59,15 @@ fun TachiyomiPreviewTheme(
     appTheme: AppTheme = AppTheme.KACA_MALAM,
     isAmoled: Boolean = false,
     content: @Composable () -> Unit,
-) = BaseTachiyomiTheme(appTheme, isAmoled, isMoving = false, content)
+) = BaseTachiyomiTheme(appTheme, isAmoled, isMoving = false, isBlurred = true, isLight = false, content)
 
 @Composable
 private fun BaseTachiyomiTheme(
     appTheme: AppTheme,
     isAmoled: Boolean,
     isMoving: Boolean,
+    isBlurred: Boolean,
+    isLight: Boolean,
     content: @Composable () -> Unit,
 ) {
     val isDark = isSystemInDarkTheme()
@@ -77,6 +85,8 @@ private fun BaseTachiyomiTheme(
             LocalGlassTheme provides true,
             LocalGlassScene provides appTheme.scene,
             LocalGlassSceneMotion provides isMoving,
+            LocalGlassBlur provides isBlurred,
+            LocalLightMode provides isLight,
             content = content,
         )
     }

@@ -20,6 +20,10 @@ object WebsiteParser {
         Regex("""(?:^|[^a-z])(?:chapter|chap|ch|bab|episode|eps|ep|issue)[\s._\-#:]*\d+""", RegexOption.IGNORE_CASE)
     private val numberSignRegex = Regex("""^#\s*\d+""")
     private val numberRegex = Regex("""\d+(?:[.\-]\d+)?""")
+    private val dateRegex = Regex(
+        """\s+(?:\d{1,4}[/.\-]\d{1,2}[/.\-]\d{2,4}|\d+ \w+ (?:ago|yang lalu|lalu))$""",
+        RegexOption.IGNORE_CASE,
+    )
     private val decorationRegex =
         Regex("""logo|avatar|gravatar|banner|favicon|sprite|spinner|loading|icon""", RegexOption.IGNORE_CASE)
     private val imageUrlRegex = Regex("""\.(?:jpe?g|png|webp|avif|gif)(?:\?|$)""", RegexOption.IGNORE_CASE)
@@ -34,6 +38,7 @@ object WebsiteParser {
     )
     private const val PAGE_FRAME = "header, nav, footer, aside, [id*=comment], [class*=comment]"
     private const val HEADINGS = "h1, h2, h3, h4, h5, h6"
+    private const val LABELS = "[class*=title], [class*=name]"
 
     fun titles(document: Document): List<Title> {
         val here = document.location().toHttpUrlOrNull()
@@ -56,10 +61,38 @@ object WebsiteParser {
         val headings = links.flatMap { link ->
             if (link.closest(HEADINGS) != null) listOf(link.text()) else link.select(HEADINGS).eachText()
         }
-        val labels = links.flatMap { it.select("[class*=title], [class*=name]").eachText() }
+        val labels = links.flatMap { link ->
+            // The innermost ones, since wrappers hold the genre and the number of readers too
+            link.select(LABELS).filter { it != link && it.select(LABELS).size == 1 }.map { it.text() }
+        }
         return (headings + labels + links.map { it.attr("title") } + image.attr("alt") + links.map { it.text() })
             .map { it.trim() }
             .firstOrNull { it.length > 1 && !isChapterName(it) }
+    }
+
+    /**
+     * Where the titles are when [document] is only the front door of a site, such as example.com for v8.example.net.
+     */
+    fun portalTarget(document: Document): String? {
+        val here = document.location().toHttpUrlOrNull() ?: return null
+        val name = here.siteName() ?: return null
+        return document.select("a[href]")
+            .filter { it.closest(PAGE_FRAME) == null && it.selectFirst("img") != null }
+            .mapNotNull { it.absUrl("href").toHttpUrlOrNull() }
+            .filter { it.host != here.host && it.siteName() == name && it.encodedPath != "/" }
+            .distinct()
+            .groupBy { it.host }
+            .values
+            .maxByOrNull { it.size }
+            ?.takeIf { it.size >= MIN_PORTAL_TITLES }
+            ?.first()
+            ?.resolve("/")
+            ?.toString()
+    }
+
+    /** "example" for both v8.example.net and example.com. */
+    private fun HttpUrl.siteName(): String? {
+        return host.split('.').let { it.getOrNull(it.size - 2) }?.takeIf { it.length > MIN_SLUG_LENGTH }
     }
 
     /** The address of the page after this one, when it's a list with more pages. */
@@ -108,6 +141,20 @@ object WebsiteParser {
         )
     }
 
+    /** Addresses of the icons of the site, the best one first. */
+    fun icons(document: Document): List<String> {
+        return document.select("link[rel~=(?i)^(shortcut )?icon$], link[rel^=apple-touch-icon]")
+            .filterNot { it.attr("type").contains("svg") || it.attr("href").substringBefore('?').endsWith(".svg") }
+            .sortedByDescending { link ->
+                val size = numberRegex.find(link.attr("sizes"))?.value?.toIntOrNull()
+                // The ones for a home screen are large
+                size ?: if (link.attr("rel").startsWith("apple")) LARGE_ICON else 0
+            }
+            .map { it.absUrl("href") }
+            .filter { it.startsWith("http") }
+            .distinct()
+    }
+
     /** Newest first. */
     fun chapters(document: Document): List<Chapter> {
         val here = document.location().toHttpUrlOrNull()
@@ -122,7 +169,10 @@ object WebsiteParser {
                 val name = names.firstOrNull(::isChapterName)
                 if (name == null && !url.isChapter()) return@mapNotNull null
                 // Buttons such as "Read first" say nothing about which chapter it is
-                Chapter(url.path(), name ?: chapterNameFromUrl(url) ?: names.firstOrNull() ?: return@mapNotNull null)
+                Chapter(
+                    url.path(),
+                    name?.withoutDate() ?: chapterNameFromUrl(url) ?: names.firstOrNull() ?: return@mapNotNull null,
+                )
             }
         // Side lists show chapters of other titles. The ones of this title mostly share its address.
         val slug = here?.pathSegments?.lastOrNull { it.isNotEmpty() }?.substringBeforeLast(".html").orEmpty()
@@ -132,6 +182,8 @@ object WebsiteParser {
         val last = chapters.asReversed().firstNotNullOf { it.number() }
         return if (first < last) chapters.reversed() else chapters
     }
+
+    private fun String.withoutDate(): String = replace(dateRegex, "").ifBlank { this }
 
     private fun chapterNameFromUrl(url: HttpUrl): String? {
         return url.pathSegments.lastOrNull { it.isNotEmpty() }
@@ -186,9 +238,16 @@ object WebsiteParser {
                     .filterNot(decorationRegex::containsMatchIn)
                     .distinct()
                     .toList()
+                    .let(::sameFolder)
             }
             .maxByOrNull { it.size }
             .orEmpty()
+    }
+
+    /** Leaves out the covers and logos a script lists next to the pages. */
+    private fun sameFolder(images: List<String>): List<String> {
+        val largest = images.groupBy { it.substringBeforeLast('/') }.values.maxByOrNull { it.size }.orEmpty()
+        return if (largest.size * 2 > images.size) largest else images
     }
 
     private fun isChapterName(text: String): Boolean {
@@ -240,6 +299,8 @@ object WebsiteParser {
         return Elements(this).eachText().map { it.trim() }.filter { it.isNotEmpty() }.distinct()
     }
 
+    private const val MIN_PORTAL_TITLES = 3
+    private const val LARGE_ICON = 180
     private const val MAX_GENRES = 15
     private const val MIN_SLUG_LENGTH = 4
     private const val MAX_WRAPPERS = 4

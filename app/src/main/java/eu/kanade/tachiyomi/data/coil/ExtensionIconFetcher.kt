@@ -13,6 +13,8 @@ import coil3.key.Keyer
 import coil3.request.Options
 import eu.kanade.tachiyomi.extension.ExtensionManager
 import eu.kanade.tachiyomi.extension.util.ExtensionLoader
+import eu.kanade.tachiyomi.network.NetworkHelper
+import eu.kanade.tachiyomi.source.website.WebsiteStore
 
 /**
  * The icon of an installed extension, drawn at [density].
@@ -24,7 +26,7 @@ data class InstalledExtensionIcon(
 )
 
 /**
- * The icon of the installed extension that provides the source with [sourceId].
+ * The icon of the source with [sourceId]: that of its installed extension, or of the site the user added.
  */
 data class InstalledSourceIcon(val sourceId: Long)
 
@@ -62,8 +64,13 @@ class ExtensionIconFetcher(
     class SourceFactory(
         private val context: Context,
         private val extensionManager: Lazy<ExtensionManager>,
+        private val websiteStore: Lazy<WebsiteStore>,
+        private val networkHelper: Lazy<NetworkHelper>,
     ) : Fetcher.Factory<InstalledSourceIcon> {
         override fun create(data: InstalledSourceIcon, options: Options, imageLoader: ImageLoader): Fetcher {
+            websiteStore.value.find(data.sourceId)?.let {
+                return WebsiteIconFetcher(context, it, networkHelper.value)
+            }
             return ExtensionIconFetcher(
                 context = context,
                 getPkgName = { extensionManager.value.getExtensionPackage(data.sourceId) },
@@ -79,8 +86,9 @@ class InstalledExtensionIconKeyer : Keyer<InstalledExtensionIcon> {
     }
 }
 
-class InstalledSourceIconKeyer : Keyer<InstalledSourceIcon> {
+class InstalledSourceIconKeyer(private val websiteStore: Lazy<WebsiteStore>) : Keyer<InstalledSourceIcon> {
     override fun key(data: InstalledSourceIcon, options: Options): String {
-        return "source;${data.sourceId}"
+        // The address of a site can change
+        return "source;${data.sourceId};${websiteStore.value.find(data.sourceId)?.url.orEmpty()}"
     }
 }

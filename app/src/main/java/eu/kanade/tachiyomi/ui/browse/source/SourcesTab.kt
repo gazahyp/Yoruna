@@ -82,11 +82,7 @@ fun Screen.sourcesTab(): TabContent {
                 is SourcesViewModel.Dialog.EditWebsite -> {
                     WebsiteDialog(
                         website = dialog.website,
-                        onSave = { name, url ->
-                            viewModel.saveWebsite(dialog.website, name, url)?.let {
-                                navigator.push(BrowseSourceScreen(it, BrowseSourceViewModel.Listing.Popular.query))
-                            }
-                        },
+                        onSave = { name, url -> viewModel.saveWebsite(dialog.website, name, url) },
                         onDismiss = viewModel::closeDialog,
                     )
                 }
@@ -98,6 +94,9 @@ fun Screen.sourcesTab(): TabContent {
                     when (event) {
                         SourcesViewModel.Event.FailedFetchingSources -> {
                             launch { snackbarHostState.showSnackbar(internalErrString) }
+                        }
+                        is SourcesViewModel.Event.WebsiteAdded -> {
+                            navigator.push(BrowseSourceScreen(event.id, BrowseSourceViewModel.Listing.Popular.query))
                         }
                     }
                 }

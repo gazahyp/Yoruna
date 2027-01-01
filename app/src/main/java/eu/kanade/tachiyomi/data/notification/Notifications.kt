@@ -78,6 +78,9 @@ object Notifications {
     const val ID_APP_UPDATE_PROGRESS = -403
     const val ID_APP_UPDATE_RESULT = -404
 
+    const val CHANNEL_APP_UPDATE = "app_update_available_channel"
+    const val ID_APP_UPDATE_AVAILABLE = -405
+
     private val deprecatedChannels = listOf(
         "downloader_channel",
         "downloader_complete_channel",
@@ -165,6 +168,10 @@ object Notifications {
                 buildNotificationChannel(CHANNEL_EXTENSIONS_UPDATE, IMPORTANCE_DEFAULT) {
                     setGroup(GROUP_APK_UPDATES)
                     setName(context.stringResource(MR.strings.channel_ext_updates))
+                },
+                buildNotificationChannel(CHANNEL_APP_UPDATE, IMPORTANCE_DEFAULT) {
+                    setGroup(GROUP_APK_UPDATES)
+                    setName(context.stringResource(MR.strings.channel_app_updates))
                 },
             ),
         )

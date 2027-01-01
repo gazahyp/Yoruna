@@ -45,7 +45,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlendMode
@@ -104,6 +103,7 @@ import org.intellij.markdown.ast.findChildOfType
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.glass.LocalGlassTheme
+import tachiyomi.presentation.core.components.glass.glassBlur
 import tachiyomi.presentation.core.components.glass.glassCard
 import tachiyomi.presentation.core.components.glass.glassEdge
 import tachiyomi.presentation.core.components.material.DISABLED_ALPHA
@@ -168,7 +168,7 @@ fun MangaInfoBox(
                         )
                     }
                 }
-                .blur(if (isGlass) 14.dp else 4.dp)
+                .glassBlur(if (isGlass) 14.dp else 4.dp)
                 .alpha(if (isGlass) 0.4f else 0.2f),
         )
 

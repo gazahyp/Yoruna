@@ -179,18 +179,25 @@ class LibraryUpdateNotifier(
     }
 
     /**
-     * Shows the notification containing the result of the update done by the service.
+     * Shows what the update done by the service found. It can find more afterwards, so this may be called several
+     * times while it runs.
      *
-     * @param updates a list of manga with new updates.
+     * @param found a list of manga with new updates.
+     * @param before what was already shown during the same update. Only the first call makes a sound.
      */
-    suspend fun showUpdateNotifications(updates: List<Pair<Manga, Array<Chapter>>>) {
-        if (chapterDigest.collect(updates.associate { (manga, chapters) -> manga.id to chapters.size })) return
+    suspend fun showUpdateNotifications(
+        found: List<Pair<Manga, Array<Chapter>>>,
+        before: List<Pair<Manga, Array<Chapter>>> = emptyList(),
+    ) {
+        if (chapterDigest.collect(found.associate { (manga, chapters) -> manga.id to chapters.size })) return
 
         // The others only count
-        val named = when {
+        fun List<Pair<Manga, Array<Chapter>>>.named() = when {
             securityPreferences.hideNotificationContent.get() -> emptyList()
-            else -> updates.filterNot { (manga, _) -> categoryLock.isLocked(manga.id) }
+            else -> filterNot { (manga, _) -> categoryLock.isLocked(manga.id) }
         }
+        val updates = before + found
+        val named = updates.named()
 
         // Parent group notification
         context.notify(
@@ -226,6 +233,7 @@ class LibraryUpdateNotifier(
             setGroup(Notifications.GROUP_NEW_CHAPTERS)
             setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_SUMMARY)
             setGroupSummary(true)
+            setOnlyAlertOnce(before.isNotEmpty())
             priority = NotificationCompat.PRIORITY_HIGH
 
             setContentIntent(getNotificationIntent())
@@ -233,9 +241,10 @@ class LibraryUpdateNotifier(
         }
 
         // Per-manga notification
-        if (named.isNotEmpty()) {
+        val foundNamed = found.named()
+        if (foundNamed.isNotEmpty()) {
             context.notify(
-                named.map { (manga, chapters) ->
+                foundNamed.map { (manga, chapters) ->
                     NotificationManagerCompat.NotificationWithIdAndTag(
                         manga.id.hashCode(),
                         createNewChaptersNotification(manga, chapters),
@@ -430,7 +439,7 @@ class LibraryUpdateNotifier(
 
     companion object {
         const val HELP_WARNING_URL =
-            "https://github.com/gazahyp/Yoruna#bantuan"
+            "https://github.com/gazahyp/Yoruna#help"
     }
 }
 

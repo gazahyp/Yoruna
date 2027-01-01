@@ -76,6 +76,7 @@ Want the original, simple experience? [Mihon](https://github.com/mihonapp/mihon)
 **Look**
 - 12 themes with moving scenery: Night glass, Halloween, Snow, Ocean, Sakura, Aurora, Sunset, Galaxy, Forest, Christmas, Lava, Coffee
 - Choose how many covers fit in a row (also by pinching), and their shape, corners and spacing
+- Lite mode: one switch that makes the app lighter on the phone
 
 **Reading**
 - Auto scroll with adjustable speed
@@ -118,6 +119,7 @@ This app does not store any comics. The extension list is made by others and can
 - **Adding extensions:** open **Browse > Extensions** and install the ones you want. Other lists can be added in **More > Settings > Browse > Extension stores**.
 - **Adding a website:** open **Browse > Sources**, tap **+** and enter the address of the site. Not every site can be read this way.
 - **A site does not open or asks for verification:** open it with the web icon in the app, finish the verification and reload. You can also try another DNS in **More > Settings > DNS**.
+- **New chapter alerts are late or missing:** open **More > Settings > Lite mode and notifications**, allow notifications and let the app run in the background. There you also choose how often it checks.
 - **Your own files:** put every title in its own folder, inside the `local` folder of the app's storage location. Fill the title's folder with chapter folders, CBZ, ZIP or EPUB files.
 - **Moving to another source:** open **Browse > Migrate**, choose the old source, then the titles you want to move.
 - **Tracking:** log in under **More > Settings > Tracking**, then add a tracker on the comic page.

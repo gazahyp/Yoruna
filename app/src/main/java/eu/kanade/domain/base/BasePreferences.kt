@@ -49,6 +49,14 @@ class BasePreferences(
 
     val autoDownloadAppUpdate: Preference<Boolean> = preferenceStore.getBoolean("auto_download_app_update", false)
 
+    val notifyAppUpdate: Preference<Boolean> = preferenceStore.getBoolean("notify_app_update", true)
+
+    /** The version that the last notification was about, to tell the user only once. */
+    val notifiedAppUpdate: Preference<String> = preferenceStore.getString(
+        Preference.appStateKey("notified_app_update"),
+        "",
+    )
+
     val skippedAppUpdate: Preference<String> = preferenceStore.getString(
         Preference.appStateKey("skipped_app_update"),
         "",

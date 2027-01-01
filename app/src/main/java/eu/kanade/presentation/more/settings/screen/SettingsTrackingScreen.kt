@@ -75,7 +75,7 @@ object SettingsTrackingScreen : SearchableSettings {
     @Composable
     override fun RowScope.AppBarAction() {
         val uriHandler = LocalUriHandler.current
-        IconButton(onClick = { uriHandler.openUri("https://github.com/gazahyp/Yoruna#bantuan") }) {
+        IconButton(onClick = { uriHandler.openUri("https://github.com/gazahyp/Yoruna#help") }) {
             Icon(
                 imageVector = MaterialSymbols.AutoMirroredRounded.Help,
                 contentDescription = stringResource(MR.strings.tracking_guide),

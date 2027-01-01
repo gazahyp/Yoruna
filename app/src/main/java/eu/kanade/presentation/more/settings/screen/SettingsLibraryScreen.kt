@@ -114,13 +114,10 @@ object SettingsLibraryScreen : SearchableSettings {
     ): Preference.PreferenceGroup {
         val context = LocalContext.current
 
-        val uiPreferences = context.appGraph.uiPreferences
-        val isDigest by uiPreferences.chapterDigest.collectAsState()
-        val autoUpdateIntervalPref = libraryPreferences.autoUpdateInterval
         val autoUpdateCategoriesPref = libraryPreferences.updateCategories
         val autoUpdateCategoriesExcludePref = libraryPreferences.updateCategoriesExclude
 
-        val autoUpdateInterval by autoUpdateIntervalPref.collectAsState()
+        val autoUpdateInterval by libraryPreferences.autoUpdateInterval.collectAsState()
 
         val included by autoUpdateCategoriesPref.collectAsState()
         val excluded by autoUpdateCategoriesExcludePref.collectAsState()
@@ -145,22 +142,7 @@ object SettingsLibraryScreen : SearchableSettings {
         return Preference.PreferenceGroup(
             title = stringResource(MR.strings.pref_category_library_update),
             preferenceItems = listOf(
-                Preference.PreferenceItem.ListPreference(
-                    preference = autoUpdateIntervalPref,
-                    entries = mapOf(
-                        0 to stringResource(MR.strings.update_never),
-                        12 to stringResource(MR.strings.update_12hour),
-                        24 to stringResource(MR.strings.update_24hour),
-                        48 to stringResource(MR.strings.update_48hour),
-                        72 to stringResource(MR.strings.update_72hour),
-                        168 to stringResource(MR.strings.update_weekly),
-                    ),
-                    title = stringResource(MR.strings.pref_library_update_interval),
-                    onValueChanged = {
-                        LibraryUpdateWorker.setupTask(context, it)
-                        true
-                    },
-                ),
+                getUpdateIntervalPreference(libraryPreferences),
                 Preference.PreferenceItem.MultiSelectListPreference(
                     preference = libraryPreferences.autoUpdateDeviceRestrictions,
                     entries = mapOf(
@@ -203,29 +185,67 @@ object SettingsLibraryScreen : SearchableSettings {
                     ),
                     title = stringResource(MR.strings.pref_library_update_smart_update),
                 ),
-                Preference.PreferenceItem.SwitchPreference(
-                    preference = uiPreferences.chapterDigest,
-                    title = stringResource(MR.strings.digest_title),
-                    subtitle = stringResource(MR.strings.digest_summary),
-                    onValueChanged = {
-                        context.appGraph.chapterDigest.onSettingsChanged(it, uiPreferences.chapterDigestHour.get())
-                        true
-                    },
-                ),
-                Preference.PreferenceItem.ListPreference(
-                    preference = uiPreferences.chapterDigestHour,
-                    entries = listOf(7, 9, 12, 15, 17, 19, 21).associateWith { "%02d:00".format(it) },
-                    title = stringResource(MR.strings.digest_hour),
-                    visible = isDigest,
-                    onValueChanged = {
-                        context.appGraph.chapterDigest.onSettingsChanged(true, it)
-                        true
-                    },
-                ),
+                *getDigestPreferences().toTypedArray(),
                 Preference.PreferenceItem.SwitchPreference(
                     preference = libraryPreferences.newShowUpdatesCount,
                     title = stringResource(MR.strings.pref_library_update_show_tab_badge),
                 ),
+            ),
+        )
+    }
+
+    /** Also on the page about notifications. */
+    @Composable
+    internal fun getUpdateIntervalPreference(
+        libraryPreferences: LibraryPreferences,
+    ): Preference.PreferenceItem<Int, Boolean> {
+        val context = LocalContext.current
+        return Preference.PreferenceItem.ListPreference(
+            preference = libraryPreferences.autoUpdateInterval,
+            entries = mapOf(
+                0 to stringResource(MR.strings.update_never),
+                1 to stringResource(MR.strings.update_1hour),
+                3 to stringResource(MR.strings.update_3hour),
+                6 to stringResource(MR.strings.update_6hour),
+                12 to stringResource(MR.strings.update_12hour),
+                24 to stringResource(MR.strings.update_24hour),
+                48 to stringResource(MR.strings.update_48hour),
+                72 to stringResource(MR.strings.update_72hour),
+                168 to stringResource(MR.strings.update_weekly),
+            ),
+            title = stringResource(MR.strings.pref_library_update_interval),
+            onValueChanged = {
+                LibraryUpdateWorker.setupTask(context, it)
+                true
+            },
+        )
+    }
+
+    /** Also on the page about notifications. */
+    @Composable
+    internal fun getDigestPreferences(): List<Preference.PreferenceItem<out Any, out Any>> {
+        val graph = LocalContext.current.appGraph
+        val uiPreferences = graph.uiPreferences
+        val isDigest by uiPreferences.chapterDigest.collectAsState()
+        return listOf(
+            Preference.PreferenceItem.SwitchPreference(
+                preference = uiPreferences.chapterDigest,
+                title = stringResource(MR.strings.digest_title),
+                subtitle = stringResource(MR.strings.digest_summary),
+                onValueChanged = {
+                    graph.chapterDigest.onSettingsChanged(it, uiPreferences.chapterDigestHour.get())
+                    true
+                },
+            ),
+            Preference.PreferenceItem.ListPreference(
+                preference = uiPreferences.chapterDigestHour,
+                entries = listOf(7, 9, 12, 15, 17, 19, 21).associateWith { "%02d:00".format(it) },
+                title = stringResource(MR.strings.digest_hour),
+                visible = isDigest,
+                onValueChanged = {
+                    graph.chapterDigest.onSettingsChanged(true, it)
+                    true
+                },
             ),
         )
     }

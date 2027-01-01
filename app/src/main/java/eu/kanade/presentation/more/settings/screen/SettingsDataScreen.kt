@@ -78,7 +78,7 @@ import tachiyomi.presentation.core.util.collectAsState
 object SettingsDataScreen : SearchableSettings {
 
     val restorePreferenceKeyString = MR.strings.label_backup
-    const val HELP_URL = "https://github.com/gazahyp/Yoruna#bantuan"
+    const val HELP_URL = "https://github.com/gazahyp/Yoruna#help"
 
     @ReadOnlyComposable
     @Composable

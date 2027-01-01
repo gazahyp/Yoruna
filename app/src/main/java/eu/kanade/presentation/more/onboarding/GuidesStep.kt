@@ -56,7 +56,7 @@ internal class GuidesStep(
     }
 }
 
-const val GETTING_STARTED_URL = "https://github.com/gazahyp/Yoruna#bantuan"
+const val GETTING_STARTED_URL = "https://github.com/gazahyp/Yoruna#help"
 
 @PreviewLightDark
 @Composable

@@ -410,7 +410,7 @@ class LocalSource(
 
     companion object {
         const val ID = 0L
-        const val HELP_URL = "https://github.com/gazahyp/Yoruna#bantuan"
+        const val HELP_URL = "https://github.com/gazahyp/Yoruna#help"
 
         private val LATEST_THRESHOLD = 7.days.inWholeMilliseconds
     }

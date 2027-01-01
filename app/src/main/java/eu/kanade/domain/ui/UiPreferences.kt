@@ -32,6 +32,11 @@ class UiPreferences(
 
     val themeSceneMotion: Preference<Boolean> = preferenceStore.getBoolean("theme_scene_motion", true)
 
+    val themeBlur: Preference<Boolean> = preferenceStore.getBoolean("theme_blur", true)
+
+    /** Leaves out what only looks nice and costs work: moving scenery, blur, bounces and sharper covers. */
+    val lightMode: Preference<Boolean> = preferenceStore.getBoolean("light_mode", false)
+
     val relativeTime: Preference<Boolean> = preferenceStore.getBoolean("relative_time_v2", true)
 
     val dateFormat: Preference<String> = preferenceStore.getString("app_date_format", "")

@@ -41,10 +41,13 @@ import eu.kanade.tachiyomi.data.coil.InstalledSourceIconKeyer
 import eu.kanade.tachiyomi.data.coil.MangaCoverFetcher
 import eu.kanade.tachiyomi.data.coil.MangaCoverKeyer
 import eu.kanade.tachiyomi.data.coil.MangaKeyer
+import eu.kanade.tachiyomi.data.library.LibraryUpdateWorker
 import eu.kanade.tachiyomi.data.notification.Notifications
+import eu.kanade.tachiyomi.data.updater.AppUpdateCheckWorker
 import eu.kanade.tachiyomi.extension.ExtensionManager
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.network.NetworkPreferences
+import eu.kanade.tachiyomi.source.website.WebsiteStore
 import eu.kanade.tachiyomi.ui.base.delegate.SecureActivityDelegate
 import eu.kanade.tachiyomi.util.system.DeviceUtil
 import eu.kanade.tachiyomi.util.system.GLUtil
@@ -107,6 +110,8 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
     @Inject private lateinit var sourceManager: Lazy<SourceManager>
 
     @Inject private lateinit var extensionManager: Lazy<ExtensionManager>
+
+    @Inject private lateinit var websiteStore: Lazy<WebsiteStore>
 
     @Inject private lateinit var widgetManager: WidgetManager
 
@@ -247,24 +252,25 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
                 add(MangaCoverFetcher.MangaCoverFactory(callFactoryLazy, coverCache, sourceManager))
                 add(MangaCoverFetcher.MangaFactory(callFactoryLazy, coverCache, sourceManager))
                 add(ExtensionIconFetcher.ExtensionFactory(context))
-                add(ExtensionIconFetcher.SourceFactory(context, extensionManager))
+                add(ExtensionIconFetcher.SourceFactory(context, extensionManager, websiteStore, networkHelper))
                 // Keyer
                 add(MangaCoverKeyer(coverCache))
                 add(MangaKeyer())
                 add(InstalledExtensionIconKeyer())
-                add(InstalledSourceIconKeyer())
+                add(InstalledSourceIconKeyer(websiteStore))
                 // Interceptor
                 add(CoverRequestInterceptor())
             }
 
+            val isLight = uiPreferences.lightMode.get()
             memoryCache(
                 MemoryCache.Builder()
-                    .maxSizePercent(context)
+                    .apply { if (isLight) maxSizePercent(context, 0.12) else maxSizePercent(context) }
                     .build(),
             )
 
-            crossfade((300 * this@App.animatorDurationScale).toInt())
-            allowRgb565(DeviceUtil.isLowRamDevice(this@App))
+            crossfade(if (isLight) 0 else (300 * this@App.animatorDurationScale).toInt())
+            allowRgb565(isLight || DeviceUtil.isLowRamDevice(this@App))
             if (networkPreferences.verboseLogging.get()) logger(DebugLogger())
 
             // Coil spawns a new thread for every image load by default
@@ -277,6 +283,8 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
     override fun onStart(owner: LifecycleOwner) {
         SecureActivityDelegate.onApplicationStart(this)
         SyncWorker.onAppOpened(this)
+        LibraryUpdateWorker.onAppOpened(this)
+        AppUpdateCheckWorker.setupTask(this)
         graph.musicPlayer.onAppShown()
     }
 

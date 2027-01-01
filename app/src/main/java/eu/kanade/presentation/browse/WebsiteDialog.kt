@@ -46,6 +46,11 @@ fun WebsiteDialog(
                     label = { Text(stringResource(MR.strings.website_address)) },
                     placeholder = { Text("https://") },
                     isError = address.isNotBlank() && url == null,
+                    supportingText = if (address.isNotBlank() && url == null) {
+                        { Text(stringResource(MR.strings.website_address_invalid)) }
+                    } else {
+                        null
+                    },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                 )

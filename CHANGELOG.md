@@ -2,6 +2,36 @@
 
 Riwayat sebelum Yoruna ada di [catatan perubahan Mihon](https://github.com/mihonapp/mihon/blob/main/CHANGELOG.md).
 
+## 1.12.0
+
+### ✨ NEW
+
+- Ikon otomatis untuk situs komik yang kamu tambahkan
+- Halaman pengaturan "Mode ringan dan notifikasi": satu tombol untuk meringankan aplikasi, plus semua pengaturan kabar bab baru di satu tempat
+- Kabar kalau ada Yoruna versi baru, juga saat aplikasi ditutup
+
+### ⚡ IMPROVED
+
+- Nama komik dan bab dari situs web lebih rapi, tanpa genre, jumlah pembaca, atau tanggal yang ikut menempel
+- Bab baru bisa diperiksa tiap 1, 3, atau 6 jam
+
+### 🔧 FIXED
+
+- Notifikasi bab baru tidak muncul kalau komiknya tidak dibuka. Pemeriksaan otomatis sekarang menyala tiap 6 jam, juga memakai data seluler
+- Notifikasi bab baru telat. Sekarang muncul begitu babnya ditemukan, tidak menunggu semua komik selesai diperiksa
+- Komik yang masih punya bab belum dibaca atau belum mulai dibaca sekarang ikut diperiksa
+- Situs yang pindah alamat atau cuma menampilkan halaman depan sekarang tetap terbuka daftar komiknya
+- Situs yang baru terisi setelah halamannya berjalan sekarang bisa dibaca
+- Alamat yang ditempel bersama teks lain atau berisi spasi tidak ditolak lagi, dan alamat yang salah diberi penjelasan
+- Situs baru tidak lagi dibilang belum terpasang saat langsung dibuka
+
+### 📌 CATATAN
+
+- Sudah dicoba di HP virtual, tapi belum di HP asli
+- Kalau notifikasi masih telat, buka Pengaturan, Mode ringan dan notifikasi, lalu izinkan jalan di latar belakang
+- Pengaturan pembaruan yang pernah kamu ubah sendiri tidak diganti
+- Situs yang minta verifikasi manusia tetap harus dibuka dulu lewat ikon web
+
 ## 1.11.0
 
 ### ✨ NEW

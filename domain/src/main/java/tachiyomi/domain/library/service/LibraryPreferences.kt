@@ -52,21 +52,25 @@ class LibraryPreferences(
         Preference.appStateKey("library_update_last_timestamp"),
         0L,
     )
-    val autoUpdateInterval: Preference<Int> = preferenceStore.getInt("pref_library_update_interval_key", 0)
+    val autoUpdateInterval: Preference<Int> = preferenceStore.getInt(
+        "pref_library_update_interval_key",
+        DEFAULT_UPDATE_INTERVAL_HOURS,
+    )
+
+    /** The entries that an update which was cut short did check, so that the next one starts with the others. */
+    val checkedInCutUpdate: Preference<Set<String>> = preferenceStore.getStringSet(
+        Preference.appStateKey("library_update_checked"),
+        emptySet(),
+    )
 
     val autoUpdateDeviceRestrictions: Preference<Set<String>> = preferenceStore.getStringSet(
         "library_update_restriction",
-        setOf(
-            DEVICE_ONLY_ON_WIFI,
-        ),
+        emptySet(),
     )
     val autoUpdateMangaRestrictions: Preference<Set<String>> = preferenceStore.getStringSet(
         "library_update_manga_restriction",
         setOf(
-            MANGA_HAS_UNREAD,
             MANGA_NON_COMPLETED,
-            MANGA_NON_READ,
-            MANGA_OUTSIDE_RELEASE_PERIOD,
         ),
     )
 
@@ -251,6 +255,8 @@ class LibraryPreferences(
     }
 
     companion object {
+        const val DEFAULT_UPDATE_INTERVAL_HOURS = 6
+
         const val DEVICE_ONLY_ON_WIFI = "wifi"
         const val DEVICE_NETWORK_NOT_METERED = "network_not_metered"
         const val DEVICE_CHARGING = "ac"

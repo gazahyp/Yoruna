@@ -7,6 +7,7 @@ import dev.zacsweers.metro.SingleIn
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.extension.ExtensionManager
 import eu.kanade.tachiyomi.source.online.HttpSource
+import eu.kanade.tachiyomi.source.website.WebsiteBrowser
 import eu.kanade.tachiyomi.source.website.WebsiteSource
 import eu.kanade.tachiyomi.source.website.WebsiteStore
 import kotlinx.coroutines.CoroutineScope
@@ -35,6 +36,7 @@ class AndroidSourceManager(
     private val localSource: LocalSource,
     private val downloadManager: Lazy<DownloadManager>,
     private val websiteStore: WebsiteStore,
+    private val websiteBrowser: WebsiteBrowser,
 ) : SourceManager {
 
     /**
@@ -62,7 +64,7 @@ class AndroidSourceManager(
                         }
                     }
                     websites.forEach {
-                        val source = WebsiteSource(it)
+                        val source = WebsiteSource(it, websiteBrowser)
                         mutableMap[source.id] = source
                         registerStubSource(StubSource.from(source))
                     }

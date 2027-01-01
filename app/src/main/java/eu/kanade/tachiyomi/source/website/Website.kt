@@ -26,11 +26,15 @@ data class Website(
 
         /** Accepts what people type, such as "example.com". Returns null when it can't be an address. */
         fun parseUrl(text: String): HttpUrl? {
-            val trimmed = text.trim()
-            if (trimmed.isEmpty() || trimmed.any(Char::isWhitespace)) return null
-            val url = (if ("://" in trimmed) trimmed else "https://$trimmed").toHttpUrlOrNull() ?: return null
+            // Keyboards like to put a space after a dot, and shared links often come with a sentence around them
+            val address = linkRegex.find(text)?.value ?: text.trim().replace(addressSpaceRegex, "$1")
+            if (address.isEmpty() || address.any(Char::isWhitespace)) return null
+            val url = (if ("://" in address) address else "https://$address").toHttpUrlOrNull() ?: return null
             return url.takeIf { '.' in it.host || it.host == "localhost" }
         }
+
+        private val linkRegex = Regex("""https?://[^\s"'<>]+""", RegexOption.IGNORE_CASE)
+        private val addressSpaceRegex = Regex("""\s*(://|[./])\s*""")
 
         private fun defaultName(url: HttpUrl): String = url.host.removePrefix("www.")
     }

@@ -25,6 +25,8 @@ class WebsiteStore(
         deserializer = { json.decodeFromString(serializer, it) },
     )
 
+    fun find(id: Long): Website? = websites.get().find { it.id == id }
+
     @Synchronized
     fun add(name: String, url: HttpUrl): Website {
         val website = Website.create(name.trim(), url)

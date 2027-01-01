@@ -18,6 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
@@ -48,6 +49,12 @@ import androidx.compose.ui.unit.dp
 /** True inside the themes of the app; false in a plain preview. */
 val LocalGlassTheme = staticCompositionLocalOf { false }
 
+/** False when glass panels should be almost opaque instead of blurring what is behind them. */
+val LocalGlassBlur = staticCompositionLocalOf { true }
+
+/** True when the user wants the app to do as little extra work as possible. */
+val LocalLightMode = staticCompositionLocalOf { false }
+
 /** Room that a screen leaves free at the bottom for the floating navigation bar. */
 val LocalBottomBarPadding = compositionLocalOf { 0.dp }
 
@@ -60,7 +67,7 @@ val TopBarFade = 20.dp
 private val supportsBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
 @Stable
-class GlassSource internal constructor(internal val layer: GraphicsLayer) {
+class GlassSource internal constructor(internal val layer: GraphicsLayer, internal val isBlurred: Boolean) {
     internal var origin by mutableStateOf(Offset.Zero)
 }
 
@@ -69,12 +76,13 @@ class GlassSource internal constructor(internal val layer: GraphicsLayer) {
 fun rememberGlassSource(): GlassSource? {
     if (!LocalGlassTheme.current) return null
     val layer = rememberGraphicsLayer()
-    return remember(layer) { GlassSource(layer) }
+    val isBlurred = supportsBlur && LocalGlassBlur.current
+    return remember(layer, isBlurred) { GlassSource(layer, isBlurred) }
 }
 
 /** Draws the content as usual and keeps a copy that [glassPanel] can blur. */
 fun Modifier.glassSource(source: GlassSource?): Modifier {
-    if (source == null || !supportsBlur) return this
+    if (source == null || !source.isBlurred) return this
     return onGloballyPositioned { source.origin = it.positionInRoot() }
         .drawWithContent {
             source.layer.record { this@drawWithContent.drawContent() }
@@ -83,8 +91,8 @@ fun Modifier.glassSource(source: GlassSource?): Modifier {
 }
 
 /**
- * A pane of frosted glass. It blurs what [source] shows behind it. Before Android 12 there is no fast blur, so the
- * pane is then almost opaque to keep its text readable.
+ * A pane of frosted glass. It blurs what [source] shows behind it. Before Android 12 there is no fast blur, and
+ * the user can turn it off. The pane is then almost opaque to keep its text readable.
  */
 @Composable
 fun Modifier.glassPanel(
@@ -111,7 +119,7 @@ fun Modifier.glassPanel(
             val visible = alpha().coerceIn(0f, 1f)
             if (visible == 0f) return@drawBehind
             drawFadingOut(fadeBottom.toPx()) {
-                if (!supportsBlur) {
+                if (!source.isBlurred) {
                     drawRect(opaque, alpha = visible)
                     return@drawFadingOut
                 }
@@ -147,6 +155,10 @@ private inline fun DrawScope.drawFadingOut(distance: Float, draw: DrawScope.() -
     )
     canvas.restore()
 }
+
+/** Like [blur], but leaves the content sharp when the user turned blur off. */
+@Composable
+fun Modifier.glassBlur(radius: Dp): Modifier = if (LocalGlassBlur.current) blur(radius) else this
 
 /** Background for a custom top bar: glass inside a glass screen, else the plain surface color. */
 @Composable
@@ -224,7 +236,7 @@ fun Modifier.bouncyPress(
     interactionSource: InteractionSource,
     pressedScale: Float = 0.94f,
 ): Modifier {
-    if (!LocalGlassTheme.current) return this
+    if (!LocalGlassTheme.current || LocalLightMode.current) return this
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (isPressed) pressedScale else 1f,
